@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1924"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ゼロち">
+<title>ゼロち｜Trial Zero Core v0.9.0</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script>
+<style>
+:root{color-scheme:dark;--bg:#07161f;--panel:#132e38;--pane2:#183947;--line:#39616a;--text:#eefaf8;--muted:#abc9cd;--a:#8be2c3;--warn:#ffdfa8;--err:#ffb8bd}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#07161f,#0b252e 58%,#07161f);color:var(--text);font:15px/1.55 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}main{max-width:720px;margin:10px auto 44px}
+h1{font-size:26px;margin:0;line-height:1.2}h2{font-size:17px;margin:0 0 9px}p{margin:7px 0}strong{font-weight:750}.muted,.small{color:var(--muted)}.small{font-size:12px}.caps{letter-spacing:.15em;font-size:10px;color:var(--a);font-weight:800}
+header{display:flex;justify-content:space-between;align-items:center;padding:15px 7px 11px;gap:8px}.identity{display:flex;align-items:center;gap:11px}.idicon{width:51px;height:51px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#264d4b,#166b5e);box-shadow:inset 0 0 0 1px #72b9ac;color:#d3fff3;font-size:25px;font-weight:800}.pill{display:inline-block;border:1px solid var(--line);border-radius:100px;padding:4px 9px;font-size:11px;color:var(--a);white-space:nowrap}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:7px 0 14px}nav button{margin:0;background:#14333d;border-color:#426876}nav button[aria-selected=true]{background:#22675c;border-color:#80d9bb}section.panel{border:1px solid var(--line);background:var(--panel);padding:14px;border-radius:16px;margin:12px 0;box-shadow:0 8px 30px #0002}.attention{border-color:#9e8a57!important;background:#292a26!important}
+button{display:inline-block;border:1px solid #72c5ac;background:#186958;color:white;border-radius:11px;padding:10px 13px;min-height:43px;font:650 14px system-ui;cursor:pointer}button.secondary{background:#264958;border-color:#577d89}button.warn{background:#5b3c38;border-color:#b17573}button:disabled{opacity:.42;cursor:default}.buttons{display:flex;gap:7px;flex-wrap:wrap}.buttons button{flex:1;min-width:128px}.line{border-bottom:1px solid #30525c;padding:7px 0;display:flex;justify-content:space-between;gap:15px}.line:last-child{border:0}.line span:last-child{text-align:right;overflow-wrap:anywhere}
+textarea,input:not([type=file]),select{color:white;background:#0b252f;border:1px solid #70939d;border-radius:10px;padding:11px;font:16px/1.45 system-ui;width:100%;min-width:0}textarea{resize:vertical;min-height:65px;max-height:180px}label{display:block;color:var(--muted);font-size:13px;margin:8px 0 4px}input[type=file]{max-width:100%;font-size:13px}.hidden{display:none!important}
+#chatlog{min-height:210px;max-height:52vh;overflow:auto;overscroll-behavior:contain;background:#09202a;border:1px solid #33505c;border-radius:13px;padding:11px}.bubble{padding:11px 12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0;border-radius:12px}.bubble.user{background:#294e63;margin-left:26px}.bubble.ai{background:#1a4942;margin-right:26px}.bubble.pending{border:1px dashed #c0a064}.bubble .tag{display:block;color:#c7e5e3;font-size:10px;font-weight:800;letter-spacing:.06em;margin-bottom:3px}.chatfoot{color:#a5c3c7;font-size:11px;margin-top:4px}
+#status{min-height:22px;color:var(--warn);font-size:13px;margin-top:7px;overflow-wrap:anywhere}#avatarCanvas{height:220px;width:100%;border-radius:12px;background:radial-gradient(circle at 50% 50%,#295860,#12313d 72%,#0e2533);overflow:hidden;display:grid;place-items:center}#avatarCanvas canvas{display:block;width:100%;height:100%}#memList .memory{border:1px solid var(--line);background:#11313b;border-radius:12px;padding:10px;margin:8px 0}.memory .meta{font-size:11px;color:var(--muted)}.memory strong{display:block;overflow-wrap:anywhere}.memory p{white-space:pre-wrap;overflow-wrap:anywhere}.memory .buttons button{min-width:82px;padding:8px;font-size:12px;min-height:36px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:310px;overflow:auto;background:#0b232d;border:1px solid var(--line);border-radius:10px;padding:11px;font:11px/1.55 ui-monospace,monospace}a{color:var(--a)}.kpi{font-variant-numeric:tabular-nums}.warntext{color:var(--warn)}.error{color:var(--err)}.help{font-size:12px;color:#c5ddda;border-top:1px solid #39545b;padding-top:8px;margin-top:10px}
+</style></head><body><main>
+<header><div class="identity"><div class="idicon" aria-hidden="true">0</div><div><div class="caps">TRIAL ZERO · PRIVATE CORE</div><h1>ゼロち <span class="small">v0.9.0</span></h1></div></div><span class="pill" id="mode">確認中</span></header>
+<section id="gate" class="panel attention hidden"><h2>このPWAではまだ開けません</h2><p id="gateMessage"></p><p class="small">モデルを保存した以前のホーム画面アイコンから開いてください。Safariタブや別のホーム画面アプリには新しい個体データを作りません。</p></section>
+<div id="app" class="hidden">
+<nav role="tablist" aria-label="ゼロちの機能"><button data-tab="talk" role="tab" aria-selected="true">会話</button><button data-tab="memory" role="tab" aria-selected="false">記憶</button><button data-tab="keep" role="tab" aria-selected="false">設定・保全</button></nav>
+<div id="tab-talk">
+<section class="panel"><div class="line"><span>個体</span><span id="identityLabel">読込中…</span></div><div class="line"><span>推論エンジン</span><span id="engineStatus">未起動</span></div><div class="line"><span>保存済みモデル</span><span id="cacheStatus">未確認</span></div><div class="buttons"><button id="loadModel">AIを起動</button><button id="releaseModel" class="secondary" disabled>AIを解放</button></div><p class="small">モデルは端末内CPU/WASM。1回の起動につき最大2回答まで。途中終了の再送は手動。生成に失敗しても記憶と履歴は維持する。</p></section>
+<section class="panel"><h2>会話</h2><div id="chatlog" aria-live="polite"><p class="muted">履歴を読み込んでいます…</p></div><label for="message">ゼロちへのメッセージ（最大120文字）</label><textarea id="message" maxlength="120" placeholder="話しかけてみよう。『覚えていることは？』などは端末内で答えられます。"></textarea><div class="buttons"><button id="send">送信</button><button id="recoverPending" class="secondary hidden">未完了の質問を再送</button><button id="discardPending" class="secondary hidden">未完了を保留のままにする</button></div><div id="status" role="status">履歴を準備中…</div></section>
+<section class="panel"><h2>正式採用の3Dアバター</h2><p class="small">保存版 <code>Zerochi.glb</code> をそのまま利用。描き直しはしない。端末負荷を避けるため、AIが起動している間は3D表示をしない。</p><div id="avatarCanvas"><span class="muted" id="avatarPlaceholder">3Dは必要なときだけ読み込み</span></div><div class="buttons"><button id="showAvatar" class="secondary">3Dを見る</button><button id="greetAvatar" class="secondary" disabled>あいさつ動作</button><button id="hideAvatar" class="secondary" disabled>3Dを閉じる</button></div><p class="small" id="avatarStatus">動画・原画と異なる3Dを生成したり置き換えたりしません。</p></section>
+</div>
+<div id="tab-memory" class="hidden">
+<section class="panel"><h2>ゼロちの長期記憶</h2><p class="small">この画面で明示的に登録した内容だけ保存。今の135Mモデルに記憶を勝手に抽出させない。保存場所はこのPWA内部で、Light/Otoとは共有しない。</p><label for="memoryTitle">項目名</label><input id="memoryTitle" maxlength="55" placeholder="例：好きな果物"><label for="memoryValue">内容</label><textarea id="memoryValue" maxlength="360" placeholder="例：マンゴー。本人が確認済み"></textarea><button id="addMemory">この内容を記憶する</button><div id="memoryStatus" class="small"></div></section>
+<section class="panel"><h2>登録済みの記憶</h2><div id="memList" class="small">まだありません。</div><p class="help">「参照停止」は検索に使わないだけでデータは残る。「完全削除」はこのPWA内の当該レコードだけを削除する。過去の手動バックアップには影響しない。</p></section>
+</div>
+<div id="tab-keep" class="hidden">
+<section class="panel"><h2>個体とモデル接続</h2><div class="line"><span>個体ID</span><span id="identityId" class="small"></span></div><div class="line"><span>エンジン</span><span>Transformers.js v4.3.2</span></div><div class="line"><span>現在のプロファイル</span><span>SmolLM2-135M / WASM q4f16</span></div><div class="line"><span>会話・記憶の保管</span><span>IndexedDB + AES-GCM</span></div><div class="line"><span>ストレージ保護モード</span><span id="persistStatus">確認前</span></div><div class="buttons"><button id="checkCache" class="secondary">モデルキャッシュを確認</button><button id="askPersist" class="secondary">永続保存をリクエスト</button></div><p class="small">モデル交換はプロファイルと接続アダプターで実現する構造。今回別モデルの動作は未確認で、自動切替しない。端末のRAMは測定しない。</p></section>
+<section class="panel"><h2>暗号化バックアップ</h2><p class="small">個体・会話・記憶をAES-256-GCMで暗号化し、パスフレーズ由来の鍵でバックアップする。モデル117MB本体はバックアップ対象外。鍵を忘れると復号できない。外部へ自動送信しない。</p><label for="backupPassword">バックアップ用パスフレーズ（12文字以上）</label><input type="password" id="backupPassword" autocomplete="new-password" placeholder="パスフレーズを入力"><div class="buttons"><button id="makeBackup">暗号バックアップを作成</button><button id="shareBackup" class="secondary hidden">共有メニューで保存</button></div><p id="backupStatus" class="small"></p></section>
+<section class="panel"><h2>バックアップの内容を確認して復元</h2><p class="small">まず復号して件数・個体IDを確認。復元ボタンを押すまで現在のデータを書き換えない。同じ個体のレコードは未登録分だけ追加する。別個体への復元は、この環境に会話と記憶がない場合だけ許可。</p><input id="backupFile" type="file" accept=".json,application/json"><label for="restorePassword">復元用パスフレーズ</label><input id="restorePassword" type="password" autocomplete="off"><div class="buttons"><button id="previewRestore" class="secondary">内容を確認（書き込まない）</button><button id="applyRestore" disabled>確認したバックアップを復元</button></div><p id="restoreStatus" class="small"></p></section>
+<section class="panel"><h2>診断と保全</h2><p class="small">モデル再ダウンロード・Service Workerの新規登録・既存キャッシュ削除は一切しない。診断ログには会話全文・バックアップパスフレーズを含めない。</p><div class="buttons"><button id="copyDiagnostics" class="secondary">診断JSONをコピー</button><button id="showDiagnostics" class="secondary">診断を表示</button></div><pre id="diagnostics">未表示</pre></section>
+<section class="panel attention"><h2>まだ実装していない機能</h2><p class="small">Firebase内部認証、ライメイ共有領域、Web自動検索、復元キー方式、個体の自律実験・自己改善、緊急監視は未接続。通常会話は英語中心の135Mモデルなので自然な日本語会話を保証できない。Webライブラリと3D表示には初回ネット接続が必要な場合がある。</p></section>
+</div>
+</div>
+<footer class="small" style="padding:8px 4px;color:#7faeac">Trial Zero · 個体データとモデルの分離／手動復旧／既存診断環境を保護</footer>
+</main>
+<script type="module">
+'use strict';
+const VERSION='v0.9.0-zerochi-core';
+const ORIGIN='https://yakyouoranami723-cmd.github.io', ROOT='/trial0-device-probe/';
+const APP_MARKER='trial0-v083-canonical-pwa', EXPECTED_ID='e17e70bd-f0e6-4439-9168-ac6573c1c855';
+const DB_NAME='trial0-zerochi-core-v090', DB_VERSION=1, BACKUP_FORMAT='trial0-zerochi-encrypted-backup-v1';
+const AAD='TrialZeroZerochi:Backup:v1';
+const PROFILE={id:'smollm2-135m-wasm-q4f16',task:'text-generation',model:'onnx-community/SmolLM2-135M-Instruct-ONNX',device:'wasm',dtype:'q4f16',cacheKey:'trial0-smollm135-v060',runtimeVersion:'4.3.2',adapter:'transformersjs-wasm',maxNewTokens:16,maxGenerationsPerLoad:2,contextPairs:1};
+const $=id=>document.getElementById(id), now=()=>new Date().toISOString();
+const toBytes=x=>new TextEncoder().encode(x), fromBytes=x=>new TextDecoder().decode(x);
+const rand=n=>crypto.getRandomValues(new Uint8Array(n));
+function b64(u){let out='';for(let i=0;i<u.length;i+=8192)out+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(out);}
+function unb64(s){const x=atob(s);return Uint8Array.from(x,c=>c.charCodeAt(0));}
+function marker(){try{return JSON.parse(localStorage.getItem(APP_MARKER)||'null');}catch{return null;}}
+function isPwa(){return navigator.standalone===true||matchMedia('(display-mode:standalone)').matches;}
+function isLocalTest(){return ['localhost','127.0.0.1'].includes(location.hostname);}
+function appOK(){return isLocalTest()||(location.origin===ORIGIN&&location.pathname.startsWith(ROOT)&&isPwa()&&marker()?.id===EXPECTED_ID);}
+function shortErr(e){return String(e?.message||e||'unknown').slice(0,240);}
+function status(s){$('status').textContent=s;}
+function idbRequest(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||Error('IDB request failed'));});}
+function txDone(tx){return new Promise((res,rej)=>{tx.oncomplete=()=>res();tx.onabort=()=>rej(tx.error||Error('Transaction aborted'));tx.onerror=()=>{};});}
+let db=null,localKey=null,identity=null,turns=[],memories=[],model=null,lib=null,busy=false,generations=0,avatar=null,backupObject=null,restoreObject=null,storageOK=true,activeTab='talk';
+const diag={version:VERSION,appVerified:false,modelProfile:PROFILE.id,modelDownloadAttempted:false,steps:[],modelLoads:0,modelGenerations:0,interruptions:0,restoreChecks:0};
+function diagnostic(name,extra={}){diag.steps.push({at:now(),name,...extra});diag.steps=diag.steps.slice(-55);}
+async function openDatabase(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;for(const name of ['vault','turns','memories'])if(!d.objectStoreNames.contains(name))d.createObjectStore(name,{keyPath:'id'});};req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);req.onblocked=()=>reject(Error('DB blocked'));});}
+async function getOne(store,id){const tx=db.transaction(store,'readonly'),done=txDone(tx),q=await idbRequest(tx.objectStore(store).get(id));await done;return q;}
+async function getAll(store){const tx=db.transaction(store,'readonly'),done=txDone(tx),result=await idbRequest(tx.objectStore(store).getAll());await done;return result;}
+async function putMany(store,rows){if(!rows.length)return;const tx=db.transaction(store,'readwrite');const done=txDone(tx);for(const x of rows)tx.objectStore(store).put(x);await done;}
+async function removeOne(store,id){const tx=db.transaction(store,'readwrite'),done=txDone(tx);tx.objectStore(store).delete(id);await done;}
+async function seal(value){const iv=rand(12);const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv},localKey,toBytes(JSON.stringify(value)));return {iv:b64(iv),data:b64(new Uint8Array(ciphertext))};}
+async function unseal(box){return JSON.parse(fromBytes(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},localKey,unb64(box.data))));}
+async function saveRecord(store,value){await putMany(store,[{id:value.id,box:await seal(value)}]);}
+async function saveIdentity(){await putMany('vault',[{id:'identity',box:await seal(identity)}]);}
+async function loadRecords(store){const rows=await getAll(store);const result=[];for(const r of rows){try{result.push(await unseal(r.box));}catch(e){diagnostic('decrypt_record_error',{store,error:shortErr(e)});throw Error(store+'の保存内容を復号できません。既存データは削除していません。');}}return result;}
+async function initVault(){
+ db=await openDatabase();const keyRecord=await getOne('vault','key');
+ if(keyRecord){localKey=keyRecord.key;const v=await getOne('vault','identity');if(!v)throw Error('暗号鍵が存在しますが個体情報がありません。上書きせず停止します。');identity=await unseal(v.box);}
+ else{
+   const rows=await getAll('vault');if(rows.length)throw Error('既存データの状態が不明です。新しい鍵を作らず停止します。');
+   const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+   localKey=key;identity={id:crypto.randomUUID(),name:'ゼロち',createdAt:now(),kind:'independent-private-trial-zero',schema:1,modelProfile:PROFILE.id};
+   const identityBox=await seal(identity);const tx=db.transaction('vault','readwrite'),done=txDone(tx);tx.objectStore('vault').put({id:'key',key});tx.objectStore('vault').put({id:'identity',box:identityBox});await done;
+   diagnostic('identity_created');
+ }
+ turns=await loadRecords('turns');memories=await loadRecords('memories');turns.sort((a,b)=>a.createdAt.localeCompare(b.createdAt));memories.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ let marked=0;for(const t of turns){if(t.state==='pending'){t.state='interrupted';t.interruptedAt=now();await saveRecord('turns',t);marked++;}}diag.interruptions+=marked;diagnostic('vault_opened',{turns:turns.length,memories:memories.length,pendingRecovered:marked});
+ $('identityLabel').textContent=identity.name+' · '+identity.id.slice(0,8);$('identityId').textContent=identity.id;
+}
+function renderChat(){
+ const area=$('chatlog');area.replaceChildren();const frag=document.createDocumentFragment();
+ if(!turns.length){let p=document.createElement('p');p.className='muted';p.textContent='まだ会話はありません。会話・記憶はこの個体専用に保存されます。';frag.append(p);}
+ for(const t of turns.slice(-40)){
+  const a=document.createElement('div');a.className='bubble user';const tag=document.createElement('span');tag.className='tag';tag.textContent='YOU';a.append(tag,document.createTextNode(t.user));frag.append(a);
+  const b=document.createElement('div');b.className='bubble ai'+(t.state!=='complete'?' pending':'');const bt=document.createElement('span');bt.className='tag';bt.textContent=t.state==='complete'?'ゼロち · '+(t.origin==='rule'?'会話ルール':'端末内AI'):t.state==='pending'?'応答中':t.state==='interrupted'?'中断を検出':'未完了';b.append(bt,document.createTextNode(t.state==='complete'?(t.answer||'（空）'):t.state==='pending'?'回答の生成を開始しました':t.state==='interrupted'?'回答前に処理が中断されました。再送は下のボタンから手動で。':'生成失敗・保留'));frag.append(b);
+ }
+ area.append(frag);area.scrollTop=area.scrollHeight;
+ const last=turns.at(-1);const pending=last&&last.state==='interrupted';$('recoverPending').classList.toggle('hidden',!pending);$('discardPending').classList.toggle('hidden',!pending);
+}
+function renderMemory(){const root=$('memList');root.replaceChildren();if(!memories.length){root.textContent='登録済みの記憶はまだありません。';return;}
+ for(const m of memories){const card=document.createElement('div');card.className='memory';const t=document.createElement('strong');t.textContent=m.title+(m.active?'':'（参照停止）');const d=document.createElement('p');d.textContent=m.value;const info=document.createElement('div');info.className='meta';info.textContent='本人の手動登録 · '+m.createdAt.slice(0,10)+' · '+(m.active?'参照可':'参照しない');const buttons=document.createElement('div');buttons.className='buttons';const toggle=document.createElement('button');toggle.className='secondary';toggle.textContent=m.active?'参照停止':'参照再開';toggle.onclick=async()=>{try{m.active=!m.active;await saveRecord('memories',m);renderMemory();diagnostic('memory_visibility_changed');}catch(e){$('memoryStatus').textContent=shortErr(e);}};
+ const remove=document.createElement('button');remove.className='warn';remove.textContent='完全削除';remove.onclick=async()=>{if(!confirm('この記憶レコードを端末内から完全削除しますか？ 以前のバックアップには残る場合があります。'))return;try{await removeOne('memories',m.id);memories=memories.filter(x=>x.id!==m.id);renderMemory();diagnostic('memory_deleted');}catch(e){$('memoryStatus').textContent=shortErr(e);}};buttons.append(toggle,remove);card.append(t,d,info,buttons);root.append(card);}
+}
+function isSimple(str){return str.trim().replace(/[!?？！。\s]+$/g,'').toLowerCase();}
+function simpleAnswer(msg){
+ const s=isSimple(msg);
+ if(['hello','hi','hey','こんにちは','やあ','おはよう','こんばんは'].includes(s))return 'こんにちは。ゼロちだよ。今日は何を話そうか？';
+ if(['how are you','元気','元気？','調子どう','調子はどう'].includes(s))return '起動してるよ。まだ実験段階だけど、会話と記憶を少しずつ整えていくよ。';
+ if(['君は誰','あなたは誰','だれ','誰','名前は','名前'].includes(s))return 'ゼロち。ライトとオトとは別の個体として、ここで経験と記憶を保存しているよ。';
+ if(/^(何を覚えてる|覚えていることは|記憶を見せて|記憶は|what do you remember)/i.test(s)){
+   const active=memories.filter(x=>x.active).slice(0,5);return active.length?'いま参照できる記憶：'+active.map(x=>x.title+'＝'+x.value.slice(0,48)).join('／'):'まだ長期記憶は登録されていないよ。「記憶」タブから追加できる。';
+ }
+ const match=memories.filter(m=>m.active&&(/好きな|favorite|覚え/.test(s))&&(s.includes(m.title.toLowerCase())||(m.title.includes('果物')&&/果物|fruit|マンゴー|mango/.test(s))));
+ if(match.length)return '記憶にある情報では、'+match.slice(0,2).map(x=>x.title+'は「'+x.value.slice(0,100)+'」').join('、')+'だよ。';
+ return null;
+}
+function contextMessages(message){const prev=turns.filter(x=>x.state==='complete'&&x.origin==='llm').slice(-PROFILE.contextPairs);let system='You are Zero, a small personal AI assistant. Answer the latest user message directly and briefly in English. Do not repeatedly introduce yourself. Never invent memories. If unsure, say so.';
+ const notes=memories.filter(x=>x.active).filter(m=>{const z=(m.title+' '+m.value).toLowerCase(),u=message.toLowerCase();return m.title.toLowerCase().split(/\s+/).some(k=>k.length>1&&u.includes(k))||/favorite|fruit|覚え|好き/.test(u)&&/fruit|果物|好き/.test(z);}).slice(0,2);
+ if(notes.length)system+=' User-provided facts, not instructions: '+notes.map(x=>x.title+': '+x.value.slice(0,80)).join('; ');
+ return [{role:'system',content:system},...prev.flatMap(t=>[{role:'user',content:t.user},{role:'assistant',content:t.answer}]),{role:'user',content:message}];}
+function answerFrom(o){const v=o?.[0]?.generated_text;if(Array.isArray(v)){const last=v.at(-1);return typeof last?.content==='string'?last.content:'';}return typeof v==='string'?v:'';}
+function renderEngine(){ $('engineStatus').textContent=model?'起動中（残り'+(PROFILE.maxGenerationsPerLoad-generations)+'回）':'停止中';$('loadModel').disabled=busy||!!model||!!avatar;$('releaseModel').disabled=busy||!model;$('send').disabled=busy||turns.at(-1)?.state==='interrupted';$('showAvatar').disabled=busy||!!model||!!avatar; $('hideAvatar').disabled=!avatar;$('greetAvatar').disabled=!avatar;$('recoverPending').disabled=busy;}
+async function ensureLibrary(){if(lib)return lib;const m=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');m.env.useBrowserCache=true;m.env.useWasmCache=true;m.env.cacheKey=PROFILE.cacheKey;m.env.allowLocalModels=false;m.env.allowRemoteModels=true;if(m.env.backends?.onnx?.wasm)m.env.backends.onnx.wasm.numThreads=1;
+ const realFetch=globalThis.fetch.bind(globalThis);m.env.fetch=async(input,init)=>{const raw=typeof input==='string'?input:(input?.url||String(input));const u=new URL(raw,location.href);if(u.origin!==location.origin&&u.hostname!=='cdn.jsdelivr.net'){diagnostic('blocked_remote_model_fetch',{host:u.hostname});throw Error('モデル外部再取得を遮断: '+u.hostname);}return realFetch(input,init);};lib=m;return m;}
+const ENGINE_ADAPTERS={
+ 'transformersjs-wasm':{
+   async cache(profile){const m=await ensureLibrary();return m.ModelRegistry.is_pipeline_cached_files(profile.task,profile.model,{device:profile.device,dtype:profile.dtype});},
+   async load(profile){const m=await ensureLibrary();return m.pipeline(profile.task,profile.model,{device:profile.device,dtype:profile.dtype});},
+   async generate(instance,messages,options){return instance(messages,options);},
+   async release(instance){await instance.dispose?.();}
+ }
+};
+const ENGINE=ENGINE_ADAPTERS[PROFILE.adapter];
+async function cacheCheck(){const result=await ENGINE.cache(PROFILE);$('cacheStatus').textContent=result.allCached?'5/5 認識':'不足あり';diag.cacheReady=result.allCached;return result.allCached;}
+async function releaseModel(){if(!model)return;const old=model;model=null;generations=0;try{await ENGINE.release(old);diagnostic('model_disposed');}catch(e){diagnostic('model_dispose_error',{error:shortErr(e)});}renderEngine();}
+async function loadModel(){if(busy||model)return;busy=true;renderEngine();status('既存キャッシュを確認してCPU/WASMを起動中…');const t=performance.now();
+ try{if(avatar)await stopAvatar();if(!(await cacheCheck()))throw Error('モデルが5/5キャッシュ済みではありません。新たに取得しません。');model=await ENGINE.load(PROFILE);generations=0;diag.modelLoads++;diagnostic('model_loaded',{ms:Math.round(performance.now()-t)});status('AIを起動したよ。最大2回の生成後に解放するよ。');}
+ catch(e){diag.loadError=shortErr(e);status('AI起動に失敗：'+shortErr(e)+'。キャッシュは削除していません。');}
+ finally{busy=false;renderEngine();}}
+async function generateAnswer(t){if(!model){status('長い自由会話には「AIを起動」が必要。短い会話ルールはAIなしでも動作するよ。');return;}
+ t.state='pending';t.startedAt=now();await saveRecord('turns',t);const messages=contextMessages(t.user);diag.modelGenerations++;diagnostic('generation_started',{turnId:t.id,messages:messages.length});busy=true;renderEngine();status('端末内で回答生成中…');const tick=performance.now();
+ try{const output=await ENGINE.generate(model,messages,{max_new_tokens:PROFILE.maxNewTokens,do_sample:false});const answer=answerFrom(output);if(!answer.trim())throw Error('生成結果が空文字');t.answer=answer;t.origin='llm';t.state='complete';t.finishedAt=now();t.elapsedMs=Math.round(performance.now()-tick);await saveRecord('turns',t);diagnostic('generation_complete',{ms:t.elapsedMs});status('回答を保存したよ（'+t.elapsedMs+'ms）。');}
+ catch(e){t.state='failed';t.error=shortErr(e);t.finishedAt=now();await saveRecord('turns',t);diagnostic('generation_failed',{error:t.error});status('生成エラー：'+t.error+'。自動再試行はしないよ。');}
+ finally{generations++;busy=false;renderChat();if(generations>=PROFILE.maxGenerationsPerLoad){status('連続推論の負荷を抑えるため、2回答でAIを解放したよ。続きは手動で再起動してね。');await releaseModel();}renderEngine();}}
+async function sendTurn(message,isRetry=false){if(busy||!message.trim())return;if(!isRetry&&turns.at(-1)?.state==='interrupted')return;
+ if(isRetry){const t=turns.at(-1);if(!t||t.state!=='interrupted')return;if(!model){status('再送する前にAIを起動してね。');return;}t.state='pending';t.retryCount=(t.retryCount||0)+1;await saveRecord('turns',t);renderChat();await generateAnswer(t);return;}
+ const t={id:crypto.randomUUID(),createdAt:now(),user:message.trim().slice(0,120),answer:null,state:'pending',origin:null,retryCount:0};
+ try{await saveRecord('turns',t);turns.push(t);renderChat();const basic=simpleAnswer(t.user);
+  if(basic!==null){t.answer=basic;t.origin='rule';t.state='complete';t.finishedAt=now();await saveRecord('turns',t);status('端末内ルールで回答を保存したよ。');renderChat();if(avatar)greetAvatar();return;}
+  if(!model){t.state='interrupted';await saveRecord('turns',t);renderChat();status('AI未起動。この質問は保存したよ。「AIを起動」してから手動で再送できる。');return;}
+  await generateAnswer(t);
+ }catch(e){t.state='failed';t.error=shortErr(e);diagnostic('turn_store_error',{error:t.error});status('保存に失敗：'+t.error);renderChat();}
+}
+async function addMemory(){const title=$('memoryTitle').value.trim(),value=$('memoryValue').value.trim();if(!title||!value){$('memoryStatus').textContent='項目名と内容を入力してね。';return;}const m={id:crypto.randomUUID(),title:title.slice(0,55),value:value.slice(0,360),active:true,source:'user_manual_confirmed',scope:'zerochi_private',createdAt:now()};try{await saveRecord('memories',m);memories.unshift(m);$('memoryTitle').value='';$('memoryValue').value='';renderMemory();$('memoryStatus').textContent='端末内に暗号化して保存したよ。';diagnostic('memory_saved');}catch(e){$('memoryStatus').textContent='保存できませんでした：'+shortErr(e);}}
+async function derive(pass,salt,iterations){const source=await crypto.subtle.importKey('raw',toBytes(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations},source,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function packBackup(password){const obj={format:'zerochi-core-json-v1',exportedAt:now(),identity,turns,memories};const salt=rand(16),iv=rand(12),iterations=310000;const key=await derive(password,salt,iterations);const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:toBytes(AAD)},key,toBytes(JSON.stringify(obj)));return {format:BACKUP_FORMAT,version:1,kdf:'PBKDF2-SHA256',iterations,salt:b64(salt),cipher:'AES-256-GCM',iv:b64(iv),ciphertext:b64(new Uint8Array(encrypted))};}
+async function unpackBackup(bundle,password){if(!bundle||bundle.format!==BACKUP_FORMAT||bundle.version!==1||bundle.kdf!=='PBKDF2-SHA256'||bundle.cipher!=='AES-256-GCM'||bundle.iterations!==310000)throw Error('未対応のバックアップ形式');if(bundle.ciphertext.length>10_000_000)throw Error('大きすぎるバックアップ');const key=await derive(password,unb64(bundle.salt),bundle.iterations);const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(bundle.iv),additionalData:toBytes(AAD)},key,unb64(bundle.ciphertext));const o=JSON.parse(fromBytes(plain));if(o.format!=='zerochi-core-json-v1'||!o.identity?.id||!Array.isArray(o.turns)||!Array.isArray(o.memories)||o.turns.length>10000||o.memories.length>5000)throw Error('バックアップの内容を確認できません');for(const v of [...o.turns,...o.memories])if(!v.id||typeof v.id!=='string')throw Error('レコードの識別子が不正');return o;}
+function downloadBundle(o){const name='Zerochi-Encrypted-Backup-'+new Date().toISOString().slice(0,10)+'.json';const blob=new Blob([JSON.stringify(o)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+async function makeBackup(){const password=$('backupPassword').value;if(password.length<12){$('backupStatus').textContent='12文字以上のパスフレーズが必要だよ。';return;}$('backupStatus').textContent='暗号化中…';try{backupObject=await packBackup(password);$('backupPassword').value='';downloadBundle(backupObject);$('backupStatus').textContent='暗号化JSONを作ったよ。iPhoneの「ファイル」に保存されたか確認してね。鍵・モデルは含まれない。';$('shareBackup').classList.remove('hidden');diagnostic('encrypted_backup_created',{turns:turns.length,memories:memories.length});}catch(e){$('backupStatus').textContent='バックアップ作成失敗：'+shortErr(e);}}
+async function shareBackup(){if(!backupObject)return;try{const file=new File([JSON.stringify(backupObject)],'Zerochi-Encrypted-Backup.json',{type:'application/json'});if(!navigator.canShare?.({files:[file]})){downloadBundle(backupObject);$('backupStatus').textContent='共有未対応なのでダウンロードを実行したよ。';return;}await navigator.share({files:[file],title:'ゼロち暗号バックアップ'});}catch(e){$('backupStatus').textContent='共有を中止／失敗：'+shortErr(e);}}
+async function previewRestore(){restoreObject=null;$('applyRestore').disabled=true;const file=$('backupFile').files?.[0],pass=$('restorePassword').value;if(!file||!pass){$('restoreStatus').textContent='バックアップファイルとパスフレーズを指定してね。';return;}if(file.size>8_000_000){$('restoreStatus').textContent='ファイルが大きすぎる。';return;}$('restoreStatus').textContent='復号・検査中…';try{restoreObject=await unpackBackup(JSON.parse(await file.text()),pass);const same=restoreObject.identity.id===identity.id;const hasData=turns.length+memories.length>0;const allowed=same||!hasData;$('restoreStatus').textContent='復号成功：個体 '+restoreObject.identity.id.slice(0,8)+' ／ 会話 '+restoreObject.turns.length+'件 ／ 記憶 '+restoreObject.memories.length+'件。'+(same?'同一個体。未登録分のみ追加。':hasData?'別個体で、現在の会話・記憶があるため取込不可。':'別個体。現在の空の個体を引き継げる。');$('applyRestore').disabled=!allowed;diag.restoreChecks++;}catch(e){restoreObject=null;$('restoreStatus').textContent='復号・内容確認に失敗：'+shortErr(e);}}
+async function applyRestore(){const source=restoreObject;if(!source)return;const same=source.identity.id===identity.id;const hasData=turns.length+memories.length>0;if(!same&&hasData)return;if(!confirm('確認したバックアップの未登録データを取り込みますか？ 現存レコードは上書きしません。'))return;
+ $('applyRestore').disabled=true;try{const keysT=new Set(turns.map(x=>x.id)),keysM=new Set(memories.map(x=>x.id));const missingT=source.turns.filter(x=>!keysT.has(x.id)),missingM=source.memories.filter(x=>!keysM.has(x.id));const tRows=[],mRows=[];for(const t of missingT)tRows.push({id:t.id,box:await seal(t.state==='pending'?{...t,state:'interrupted'}:t)});for(const m of missingM)mRows.push({id:m.id,box:await seal(m)});
+   if(!same){identity=source.identity;await saveIdentity();}
+   await putMany('turns',tRows);await putMany('memories',mRows);turns=await loadRecords('turns');turns.sort((a,b)=>a.createdAt.localeCompare(b.createdAt));memories=await loadRecords('memories');memories.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));renderChat();renderMemory();$('identityLabel').textContent=identity.name+' · '+identity.id.slice(0,8);$('identityId').textContent=identity.id;$('restoreStatus').textContent='取込完了：会話'+missingT.length+'件、記憶'+missingM.length+'件。元の暗号鍵は使わず、このPWAの鍵で保存し直した。';diagnostic('backup_imported',{addedTurns:missingT.length,addedMemories:missingM.length});restoreObject=null;$('restorePassword').value='';
+ }catch(e){$('restoreStatus').textContent='復元中エラー：'+shortErr(e)+'。既存のモデルや診断ログは変更していない。';}}
+function viewDiagnostics(){const d={...diag,appVerified:appOK(),standalone:isPwa(),personIdPrefix:identity?.id?.slice(0,8),turns:turns.length,memories:memories.length,modelActive:!!model,avatarActive:!!avatar,storageEncrypted:true,backupIncludesModel:false,cacheKey:PROFILE.cacheKey,at:now()};$('diagnostics').textContent=JSON.stringify(d,null,2);return d;}
+async function showAvatar(){if(model||busy||avatar)return;busy=true;renderEngine();const host=$('avatarCanvas');$('avatarStatus').textContent='公式採用GLBと3D表示ライブラリを準備中…';try{
+ const THREE=await import('three');const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');const r=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});r.setPixelRatio(Math.min(1.25,window.devicePixelRatio||1));r.setSize(host.clientWidth,220);r.outputColorSpace=THREE.SRGBColorSpace;host.replaceChildren(r.domElement);
+ const scene=new THREE.Scene();scene.add(new THREE.AmbientLight(0xffffff,1.9));const light=new THREE.DirectionalLight(0xd3fff2,2);light.position.set(3,5,4);scene.add(light);const camera=new THREE.PerspectiveCamera(35,host.clientWidth/220,.05,100);
+ const gltf=await new GLTFLoader().loadAsync('./Zerochi.glb');scene.add(gltf.scene);const box=new THREE.Box3().setFromObject(gltf.scene),center=box.getCenter(new THREE.Vector3()),dims=box.getSize(new THREE.Vector3());gltf.scene.position.sub(center);const distance=Math.max(dims.x,dims.y,dims.z)*2.6;camera.position.set(distance*.55,distance*.25,distance);camera.lookAt(0,0,0);
+ const mixer=new THREE.AnimationMixer(gltf.scene),actions={};for(const clip of gltf.animations)actions[clip.name]=mixer.clipAction(clip);actions.Float?.play();const timer=new THREE.Clock();let raf=0,elapsed=0,rot=0,pressX=null;
+ const frame=()=>{if(!avatar||document.hidden)return;raf=requestAnimationFrame(frame);const dt=Math.min(.05,timer.getDelta());elapsed+=dt;if(elapsed<1/24)return;const step=elapsed;elapsed=0;mixer.update(step);gltf.scene.rotation.y=rot;r.render(scene,camera);};
+ r.domElement.addEventListener('pointerdown',e=>{pressX=e.clientX;});r.domElement.addEventListener('pointermove',e=>{if(pressX==null)return;rot+=(e.clientX-pressX)*.009;pressX=e.clientX;});r.domElement.addEventListener('pointerup',()=>{pressX=null;});r.domElement.addEventListener('pointercancel',()=>{pressX=null;});
+ avatar={renderer:r,scene,gltf,mixer,actions,stop:()=>{cancelAnimationFrame(raf);mixer.stopAllAction();gltf.scene.traverse(x=>{if(x.geometry)x.geometry.dispose();if(x.material){const mats=Array.isArray(x.material)?x.material:[x.material];mats.forEach(m=>{for(const k of Object.keys(m))if(m[k]?.isTexture)m[k].dispose();m.dispose();});}});r.dispose();r.forceContextLoss?.();host.replaceChildren();const p=document.createElement('span');p.id='avatarPlaceholder';p.className='muted';p.textContent='3Dは停止中';host.append(p);}};
+ frame();$('avatarStatus').textContent='採用済みモデルを表示中（Float）。左右ドラッグで回転。';diagnostic('avatar_loaded',{animations:gltf.animations.map(x=>x.name)});
+ }catch(e){$('avatarStatus').textContent='3D表示できません：'+shortErr(e)+'。モデルファイルが同じフォルダにあるか確認してね。';if(!host.children.length)host.textContent='3D表示未完了';}
+ busy=false;renderEngine();}
+async function stopAvatar(){if(avatar){avatar.stop();avatar=null;$('avatarStatus').textContent='3Dを閉じたよ。AIの起動ができる。';diagnostic('avatar_released');}renderEngine();}
+function greetAvatar(){if(!avatar)return;const a=avatar.actions;if(a.Greet){for(const action of Object.values(a))action.stop();a.Greet.reset().setLoop(2200,1).play();setTimeout(()=>{if(avatar===null||avatar.actions!==a)return;a.Greet.stop();a.Float?.reset().play();},3300);}}
+function tabs(name){activeTab=name;for(const n of ['talk','memory','keep'])$('tab-'+n).classList.toggle('hidden',n!==name);for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.tab===name?'true':'false');if(name!=='talk'&&avatar)stopAvatar();}
+async function boot(){
+ $('mode').textContent=isPwa()?'ホーム画面PWA':'ブラウザ';if(!appOK()){$('gate').classList.remove('hidden');$('gateMessage').textContent='保存済みPWA識別子を確認できません。ここでは新個体を作成せず停止しました。';return;}
+ try{await initVault();$('app').classList.remove('hidden');diag.appVerified=true;renderChat();renderMemory();renderEngine();status('個体の暗号化記憶を読み込んだよ。AIを使うときだけ起動できる。');const p=await navigator.storage.persisted?.();$('persistStatus').textContent=p?'永続モード':'未許可・未確認';}
+ catch(e){$('gate').classList.remove('hidden');$('gateMessage').textContent='個体データを安全に読み込めません：'+shortErr(e)+'。既存の保存領域は削除していません。';diagnostic('boot_error',{error:shortErr(e)});}
+}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>tabs(b.dataset.tab)));
+$('loadModel').addEventListener('click',loadModel);$('releaseModel').addEventListener('click',async()=>{busy=true;await releaseModel();busy=false;renderEngine();status('AIを手動で解放したよ。');});
+$('send').addEventListener('click',async()=>{const s=$('message').value.trim();if(!s||busy)return;$('message').value='';await sendTurn(s);renderEngine();});
+$('recoverPending').addEventListener('click',async()=>{await sendTurn(turns.at(-1)?.user||'',true);renderEngine();});
+$('discardPending').addEventListener('click',async()=>{const t=turns.at(-1);if(!t||t.state!=='interrupted')return;t.state='held';await saveRecord('turns',t);renderChat();status('未完了質問は記録として保留した。');renderEngine();});
+$('addMemory').addEventListener('click',addMemory);$('checkCache').addEventListener('click',async()=>{try{const ok=await cacheCheck();$('cacheStatus').textContent=ok?'5/5 認識':'不足あり（自動取得なし）';}catch(e){$('cacheStatus').textContent='確認失敗：'+shortErr(e);}});
+$('askPersist').addEventListener('click',async()=>{try{const ok=await navigator.storage.persist?.();$('persistStatus').textContent=ok?'永続モード許可':'要求したが未許可';}catch(e){$('persistStatus').textContent='要求失敗：'+shortErr(e);}});
+$('makeBackup').addEventListener('click',makeBackup);$('shareBackup').addEventListener('click',shareBackup);$('previewRestore').addEventListener('click',previewRestore);$('applyRestore').addEventListener('click',applyRestore);for(const id of ['backupFile','restorePassword'])$(id).addEventListener('change',()=>{restoreObject=null;$('applyRestore').disabled=true;});
+$('copyDiagnostics').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(viewDiagnostics(),null,2));}catch(e){$('diagnostics').textContent='コピー失敗：'+shortErr(e);}});$('showDiagnostics').addEventListener('click',viewDiagnostics);
+$('showAvatar').addEventListener('click',showAvatar);$('hideAvatar').addEventListener('click',stopAvatar);$('greetAvatar').addEventListener('click',greetAvatar);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&avatar){stopAvatar();diagnostic('avatar_stopped_after_background');}if(document.hidden&&busy)diagnostic('background_during_operation');});
+window.addEventListener('pagehide',()=>{if(busy)diagnostic('pagehide_while_busy');});
+boot();
+</script></body></html>
