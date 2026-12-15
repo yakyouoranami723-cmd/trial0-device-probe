@@ -31,10 +31,31 @@
 3. **IndexedDB transaction handling**
    - transaction error / abortの両方をrejectし、versionchange時にDB接続を閉じます。
 
+4. **バックアップ検証の強化**
+   - Base64の正規形式、salt 16 bytes、IV 12 bytes、GCM ciphertextの最小長と上限を確認。
+   - 個体情報、会話状態、時刻、文字数、記憶のsource/scope、ID重複を検証。未対応・破損・不正レコードは復元前に拒否。
+   - 誤ったパスフレーズはAES-GCM認証で拒否されることを自動テスト。
+
+5. **復元を一括IndexedDBトランザクション化**
+   - identity / turns / memoriesを同じreadwrite transactionで処理。
+   - すべてのレコードを端末内鍵で暗号化してからトランザクションを開始。
+   - 異なる個体の復元は、現在のturns/memoriesが空であることと端末内暗号鍵が存在することを同じトランザクション内で確認。
+   - add()で既存IDとの衝突を拒否。重複や保存エラーでabortしたとき、identityだけ変更される・記憶だけ途中追加される状態を防ぐ。
+
+6. **操作時の失敗処理**
+   - 記憶の参照停止/再開は保存成功後に画面状態を変更。
+   - 手動再送の保存失敗を中断状態として表示し、未処理例外を放置しない。
+   - GLB読み込み途中で失敗した場合、作成済みWebGL rendererをdispose / forceContextLoss。
+
+7. **診断・端末容量表示**
+   - 診断履歴はホーム画面PWAの識別子確認後にのみ読み書き。
+   - ModelRegistryの実際のcached / required数を表示。固定の「5/5」表示は廃止。
+   - StorageManager.estimate()が利用可能なブラウザでは、サイト保存領域の使用量・上限・概算残量を端末内だけで表示・記録。これはRAM/GPUメモリ量ではない。
+
 ## 推論と保存の現在仕様
 
 - Transformers.js 4.3.2 / SmolLM2-135M-Instruct-ONNX / CPU-WASM / q4f16。
-- 既存の trial0-smollm135-v060 キャッシュ5/5がない場合は起動を拒否し、新しいモデルを取得しません。
+- Transformers.js の ModelRegistry.is_pipeline_cached_files() で実際の必要ファイルとキャッシュ状態を確認。画面には「保存済み数 / 必要数」を動的表示し、allCached=false なら起動を拒否してモデルを新規取得しません。
 - 1回のモデル起動につき最大2回の自由生成後に自動解放。3回目は同じ起動で実行しません。
 - 送信前にpending状態を端末内保存。処理中断時は自動再送せず、本人が確認して手動再送。
 - 日本語の簡単な挨拶・記憶照会は決定的ルール。135Mモデルの自由会話は英語中心で、日本語の品質を保証しません。
@@ -47,6 +68,7 @@
 - ファイル名: Zerochi.glb
 - サイズ: 2,193,252 bytes
 - SHA-256: bc3c237f9384c449a17c3683bcec60b0aa2c4e96205806e76cd6ee2272a08021
+- Git blob SHA-1: 615959a006ec4cc66f90081c21c0bff7bd40cd75（GitHub上でアップロード後に同一バイナリか照合するための値）
 - 13 meshes / 1 skin / 27 joints / Float・Swim・Greet
 - Core ZIP内のGLB、Libraryに保存されていた単体GLBの両方で同じSHA-256を確認。
 - 元バイナリを再生成・変換しない。
@@ -68,17 +90,18 @@
 2. 「こんにちは」でルール応答を確認（LLMではない）。
 3. 記憶タブでテスト用の無害な項目を1つ手動登録し、記憶照会を確認。
 4. PWAを再読み込みし、履歴と記憶を確認。
-5. 暗号バックアップを作成し、ファイル保存を確認。「内容を確認」で復号だけ試す。最初の検証では復元を実行しない。
+5. 設定・保全で保存容量の概算を確認。暗号バックアップを作成し、ファイル保存を確認。「内容を確認」で復号だけ試す。最初の検証では復元を実行しない。
 6. 採用GLBのFloatを表示し、Greetを試し、3Dを閉じる。
 7. AIを起動して短い英語で1〜2回だけ生成。3回目は試さない。異常な発熱、画面停止、アプリ終了があれば中断。
 8. 「診断JSON」をコピーして共有。会話内容、記憶本文、パスフレーズは含めません。
 
-## 静的検証結果（2026-12-15）
+## 最新の静的・回帰検証（2026-12-15）
 
-- GitHub Actions Run #4: SUCCESS
-- 9 tests passed / 0 failed
-- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49445280055
-- Verified static properties only; no iPhone execution, model inference, Key persistence, or GLB rendering has been proven by this run.
+- GitHub Actions Run #18: **SUCCESS / 30 tests passed / 0 failed**
+- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49452780363
+- Tested: inline JS syntax, import map, unique DOM IDs, PWA identity gate, key-missing fail-closed behavior, diagnostics gate/privacy, model cache counts and no-auto-download behavior, generation limit, strict encrypted backup validation, PBKDF2/AES-GCM round trip and wrong-password rejection, atomic restore transaction with abort/duplicate scenarios, memory persistence ordering, retry error handling, WebGL renderer cleanup, and local storage estimate UI.
+- The restore tests use a deterministic IndexedDB mock. They validate transaction control flow, not Safari's real IndexedDB implementation.
+- Static/regression success does **not** verify iPhone Safari, real CryptoKey persistence, actual model inference, WebGL/GLB rendering, FPS, or storage quota behavior.
 
 ## 未確認
 
