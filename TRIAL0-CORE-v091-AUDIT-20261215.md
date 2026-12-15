@@ -246,3 +246,11 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 ### 公開条件
 - GLB原本のPCアップロードとSHA照合が完了するまで、Pages branchへはCore / index / swのいずれも反映しない。
 - 公開時はCore HTML・GLBが揃っていることを確認してから、index + swの同一リリース更新を行う。これにより新しいリンクだけが先に表示される状態を避ける。
+
+
+### 起動導線ステージの追加検証（追記 2026-12-15）
+- Service Workerソースの構文検査を追加。ブラウザAPIは実行せず、構文のみ検査。
+- GitHub Actions Run #39: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49455139493
+- Commit: `ca0bfac6c015bc4bdbc8d9d58ed7f18888564dc8`
+- Result: **SUCCESS / 47 tests passed / 0 failed**
+- 現在のindex.html / sw.js変更は作業branch内だけ。Pages公開branchとmainは未変更。
