@@ -145,3 +145,26 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - 追加テスト: interrupted→heldの保存順序、復元commit後のエラー表示区別、heldAtのバックアップ保持。
 - Run #25–#27の失敗は変更に追従していないテスト期待文言が残っていたことによる。実装変更に合わせてテストを更新し、Run #28で39件すべて成功。
 - 実機SafariのIndexedDB / CryptoKey / iPhone上の復元操作は依然未確認。
+
+
+---
+
+## v0.9.1 第5回監査・未認証ページからの診断イベント遮断（2026-12-15）
+
+### 発見した問題
+- 診断履歴の復元とpage_open記録はPWA識別子確認後に移動済みだったが、pagehide / window error / unhandledrejection / visibilitychangeのイベントリスナー登録自体はグローバルに残っていた。
+- そのため、正規PWAでないSafariタブでも、ページ終了やエラー時に診断ログがlocalStorageへ書かれる可能性が残っていた。
+
+### 修正
+- 診断イベントリスナーを `installAppListeners()` にまとめた。
+- `boot()` 内で `appOK()` のゲートを通過した後だけ、診断履歴復元・リスナー登録・page_open記録を行う。
+- Safari通常タブや別オリジンからは、診断localStorageに触れず、診断イベントリスナーも登録しない。
+- 通常のアプリ機能イベント登録は従来どおりだが、個体初期化はゲート通過後のみ。
+
+### 検証
+- 自動テストで、pagehide / error / unhandledrejection / visibilitychange listenerがinstallAppListeners内にだけ存在すること、installAppListeners呼び出しがappOK確認後であることを確認。
+- GitHub Actions Run #31: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49454299994
+- Commit: `ae11e705fc53ffc46cb76a83e0f56aea0a65a55a`
+- Result: **SUCCESS / 39 tests passed / 0 failed**
+- Run #29–#30は移動後のテスト境界と古い期待値を調整する過程の失敗。Run #31で修正済みの現行テストが全件成功。
+- これは静的な登録位置検査。iPhone SafariでのlocalStorageアクセス監視や実機挙動は未検証。
