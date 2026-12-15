@@ -153,6 +153,14 @@ test("model cache UI reports actual cached and required file counts", () => {
   assert.doesNotMatch(source, /5\/5 認識/);
 });
 
+test("model cache check fails closed on missing or malformed file inventories and logs missing file names", () => {
+  assert.match(source, /const validFiles=files\.length>0&&files\.every\(x=>typeof x\?\.file==='string'&&typeof x\?\.cached==='boolean'\)/);
+  assert.match(source, /result\?\.allCached===true&&validFiles&&cached===total/);
+  assert.match(source, /model_cache_check_finished:\['allCached','cached','total','missingFiles'\]/);
+  assert.match(source, /missingFiles=files\.filter\(x=>x\?\.cached!==true\)\.map\(x=>x\.file\)\.slice\(0,10\)/);
+  assert.match(source, /必要ファイル一覧を確認できず・起動拒否/);
+});
+
 test("storage estimate is displayed locally and only numeric capacity metadata is logged", () => {
   assert.match(html, /id="storageEstimate"/);
   assert.match(html, /id="checkStorage"/);
