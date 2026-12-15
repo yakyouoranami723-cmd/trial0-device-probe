@@ -45,3 +45,20 @@ The user's screenshot identifies WebLLM + Qwen2.5-1.5B as a promising candidate.
 - Verified from public docs/issues: Safari iOS 26 has WebGPU availability; Transformers.js v4.3 supports Safari 26 WebGPU; Qwen2.5-1.5B q4f16_1 catalog estimate is about 1.6 GB VRAM; larger-model Safari crashes have been reported.
 - Not verified: WebGPU adapter on this user's iPhone 16 / iOS 26.6; actual VRAM headroom; Qwen2.5-1.5B load/inference; real Japanese quality; Safari process memory behavior; sustained performance.
 - No production HTML, published Pages branch, manifest, Service Worker, existing caches, GLB, or user data were changed for this audit.
+
+
+## Isolated WebGPU probe implementation (2026-12-15)
+
+- Added `zerochi-webgpu-probe-v01.html` on the work branch only.
+- The page performs no model/runtime import, no network fetch, no inference, and no persistent storage access. On explicit tap it checks secure-context status, requests a low-power WebGPU adapter/device, reports exposed feature names and selected limits, then destroys the device.
+- It deliberately does not report vendor/device identifiers or user-agent strings.
+- It warns that adapter/device success does not establish available VRAM, Safari process headroom, model loadability, inference stability, or Japanese response quality.
+- Added `tests/zerochi-webgpu-probe.test.mjs` to check script syntax and these privacy/safety boundaries.
+- Updated CI to run all `tests/*.test.mjs` (the first CI invocation did not include the newly named test due to the older filename glob; this was corrected before treating the run as verification).
+- GitHub Actions Run #42: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49456731572
+- Result: **SUCCESS / 51 tests passed / 0 failed**.
+- This is source/static test coverage only. The probe has not been deployed to Pages and has not run on the user's iPhone. No production branch, PWA shell, Service Worker, model cache, encrypted database, or GLB was changed.
+
+## Current stop point
+
+The next meaningful evidence must come from the actual iPhone WebGPU probe. Until the probe is made available in the existing PWA scope, it cannot be run by the user. Deployment is intentionally held because the user still needs to add the verified original `Zerochi.glb` to the Pages branch from the Chromebook/PC, and the production release sequence must not be reordered. No background process continues after this session; further repository work resumes when the user sends another message.
