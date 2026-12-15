@@ -174,14 +174,15 @@ test("avatar teardown nulls the active instance first and retries renderer dispo
   assert.match(fn, /diagnostic\('avatar_release_error'/);
 });
 
-test("maintenance failures are recorded using error-only diagnostic fields", () => {
+test("maintenance failures are recorded using privacy-safe diagnostic fields", () => {
   for (const event of [
     "storage_estimate_failed", "backup_creation_failed", "restore_preview_failed",
-    "restore_failed", "memory_save_failed", "memory_visibility_failed",
-    "memory_delete_failed", "avatar_load_failed", "avatar_release_error", "turn_hold_failed"
+    "memory_save_failed", "memory_visibility_failed", "memory_delete_failed",
+    "avatar_load_failed", "avatar_release_error", "turn_hold_failed"
   ]) {
     assert.match(source, new RegExp(event + ":\\['error'\\]"));
   }
+  assert.match(source, /restore_failed:\['committed','error'\]/);
   assert.match(source, /diagnostic\('storage_estimate_failed',\{error:shortErr\(e\)\}\)/);
   assert.match(source, /diagnostic\('restore_failed',\{committed,error:shortErr\(e\)\}\)/);
   assert.doesNotMatch(source, /(?:storage_estimate_failed|backup_creation_failed|restore_preview_failed):\[[^\]]*(?:user|prompt|answer|content|text)[^\]]*\]/);
