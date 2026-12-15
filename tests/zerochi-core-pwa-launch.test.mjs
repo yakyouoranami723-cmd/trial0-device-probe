@@ -50,7 +50,9 @@ test("the existing PWA exposes the isolated no-download WebGPU probe", () => {
   assert.ok(index.includes('href="./zerochi-webgpu-probe-v01.html"'));
   assert.ok(index.includes("WebGPU端末診断（モデルDLなし）"));
   assert.ok(sw.includes("'./zerochi-webgpu-probe-v01.html'"));
-  const shellLine = sw.split("\\n").find(line => line.startsWith("const SHELL_FILES")) || "";
+  const shellStart = sw.indexOf("const SHELL_FILES = ");
+  const shellEnd = sw.indexOf(";", shellStart);
+  const shellLine = shellStart >= 0 && shellEnd > shellStart ? sw.slice(shellStart, shellEnd) : "";
   assert.ok(shellLine.includes("zerochi-webgpu-probe-v01.html"));
   assert.ok(!shellLine.includes("Zerochi.glb"));
 });
