@@ -48,3 +48,49 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - Verified: inline JavaScript parse (without app execution), import map JSON, unique DOM IDs and literal reference resolution, installed-PWA identity gate, fail-closed missing-key recovery, local bounded diagnostic persistence and event allowlist, cached-model-only loading, two-generation limit, and exclusion of chat/memory contents from diagnostics.
 - This is static/regression verification in GitHub Actions. It does **not** verify iPhone Safari, IndexedDB persistence, WebCrypto key reloading, WASM inference, Three.js/GLB rendering, or performance.
 - Earlier CI failures #1–#3 were test harness issues (bad regex escaping and an assertion checking UI copy in the script rather than HTML); those were fixed. They did not indicate failure of the v0.9.1 runtime.
+
+
+---
+
+## v0.9.1 第2回監査・復旧/操作耐性の強化（2026-12-15）
+
+### 暗号バックアップ・復元
+- Base64の正規形式、salt 16 bytes、IV 12 bytes、ciphertext長を検査する strictBackupBytes を追加。
+- identityのkind/schema/date/name/modelProfile、conversationのstate/origin/date/text limits/retryCount、memoryのactive/source/scope/date/size、各store内のID重複を復号直後に検証。
+- 誤パスフレーズ、壊れたsalt/IV、短いciphertext、重複ID、不正state/schemaは復元前に拒否。
+- identity・turns・memoriesを同じIndexedDB readwrite transactionで処理。
+- 端末内CryptoKeyの存在、別個体の復元先が空かどうかをtransaction内で確認。
+- identity/turns/memoriesをすべて端末内Keyで暗号化してからtransactionを開始し、既存レコードは add() で上書きせず衝突時abort。
+- 異なる個体の復元先に既存データがある場合、鍵がない場合、ID重複の場合は全体をabortする。
+
+### UI・操作エラー処理
+- 記憶の参照状態はIndexedDB保存成功後にUI側オブジェクトへ反映。
+- 会話再送の保存失敗はinterruptedとして画面へ表示し、unhandled rejectionを避ける。
+- 生成開始前のpending保存と生成完了後の保存に失敗した場合、未保存回答を完了扱いにしない。
+- GLB読み込み中に失敗した際は、作成済みWebGL rendererをdispose / forceContextLossする。
+
+### 端末診断・キャッシュ表示
+- 固定の5/5表示を廃止し、ModelRegistry.is_pipeline_cached_files() の実際のfiles[]から cached / required countを表示。
+- allCached=falseならモデルを起動せず、新規モデル取得もしない。
+- StorageManager.estimate()対応時に、サイト保存領域の使用量・上限・概算残量を端末内で表示。これはRAM/GPUメモリではない。
+- 診断ログはappOK()（既存のホーム画面PWA識別子確認）後に初めて復元・書き込み。通常Safariタブや無関係なページではlocalStorage診断領域に触れない。
+
+### 自動検証
+- GitHub Actions Run #18: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49452780363
+- Commit: ab4f2ff31d24e31d4864cc9b4d907bbe322d0e53
+- Result: **SUCCESS / 30 tests passed / 0 failed**
+- 暗号バックアップのPBKDF2-SHA256 310,000回 + AES-256-GCMの実暗号往復、wrong-passphrase拒否、malformed payload拒否、restore transaction mockでの正常/abort/duplicate/missing-key境界、DOM/JS/static invariants、cache/storage UI、PWA diagnostics gateを確認。
+- ただしrestore transaction mockはSafari実IndexedDBではない。iPhone SafariのCryptoKey永続性、IndexedDB、WASM推論、WebGL/GLB表示、FPS、端末メモリは未確認。
+
+## 公開ブランチとの差分保全（2026-12-15 最終照合）
+- `main` head: `81e1053498d3a0ce015a5a553d9772f609248773`（変更なし）
+- Pages `trial0-v0.2.1-diagnostics` head: `1bf73b025a49f4ef74c579eb1523a5971fd5b2be`（変更なし）
+- 作業branchでのみv0.9.1 HTML・説明書・テストを更新。
+- Pages公開branchには `Zerochi.glb` と `trial0-zerochi-core-v091.html` はまだ存在しない。
+- 3D-lightはユーザーがアップロードした別HTML。削除・変更していない。
+
+## 次の必要操作（PCから1回）
+1. Repository `yakyouoranami723-cmd/trial0-device-probe` を開き、branch `trial0-v0.2.1-diagnostics` を選ぶ。
+2. ルート直下へファイル名を変えず `Zerochi.glb` 単体をアップロード（ZIPではない）。Commitはこのbranchに限定し、`main`へ直接コミットしない。
+3. 期待サイズ `2,193,252 bytes`、SHA-256 `bc3c237f9384c449a17c3683bcec60b0aa2c4e96205806e76cd6ee2272a08021`、Git blob SHA-1 `615959a006ec4cc66f90081c21c0bff7bd40cd75` を照合する。
+4. GLB一致が確認できてから、こちらが同じPages branchに `trial0-zerochi-core-v091.html` を追加する。index.html / sw.js / manifest / existing PWA cacheは変更しない。
