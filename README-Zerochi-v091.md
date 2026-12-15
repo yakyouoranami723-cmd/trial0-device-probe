@@ -97,10 +97,10 @@
 
 ## 最新の静的・回帰検証（2026-12-15）
 
-- GitHub Actions Run #31: **SUCCESS / 39 tests passed / 0 failed**
-- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49454299994
-- Commit: `ae11e705fc53ffc46cb76a83e0f56aea0a65a55a`
-- Tested: inline JS syntax, import map, unique DOM IDs, PWA identity gate, key-missing fail-closed behavior, diagnostics storage and event-listener gating, strict model-cache inventory validation (empty/malformed/partial/full-cache/API-error cases), missing-file diagnostic logging, generation limit, strict encrypted backup validation, PBKDF2/AES-GCM round trip and wrong-password rejection, atomic restore transaction with abort/duplicate scenarios, memory persistence ordering, retry and pending-turn hold error handling, committed-restore vs UI-reload error distinction, WebGL renderer cleanup, and local storage estimate UI.
+- GitHub Actions Run #35: **SUCCESS / 41 tests passed / 0 failed**
+- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49454613590
+- Commit: `2d10917ecdcb73a433843727980baa4834b5b77d`
+- Tested: inline JS syntax, import map, unique DOM IDs, PWA identity gate, key-missing fail-closed behavior, diagnostics storage and event-listener gating, strict model-cache inventory validation (empty/malformed/partial/full-cache/API-error cases), missing-file diagnostic logging, generation limit, strict encrypted backup validation, PBKDF2/AES-GCM round trip and wrong-password rejection, atomic restore transaction with abort/duplicate scenarios, memory persistence ordering, retry and pending-turn hold error handling, committed-restore vs UI-reload error distinction, privacy-safe maintenance failure logs, WebGL renderer cleanup and teardown fallback, and local storage estimate UI.
 - The restore tests use a deterministic IndexedDB mock. They validate transaction control flow, not Safari's real IndexedDB implementation.
 - Static/regression success does **not** verify iPhone Safari, real CryptoKey persistence, actual model inference, WebGL/GLB rendering, FPS, or storage quota behavior.
 
