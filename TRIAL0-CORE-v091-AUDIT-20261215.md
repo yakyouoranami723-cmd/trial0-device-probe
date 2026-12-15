@@ -190,3 +190,29 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - 追加テスト: 3D解放時のactive参照先行null化とrenderer解放再試行、保全操作のエラーログが許可リストの短いエラー項目だけであること。
 - Run #34はrestore_failedの診断フィールドがcommitted + errorの2項目である点をテストが反映していなかった。テスト期待値を合わせ、Run #35ですべて成功。
 - これも静的/VM検査。実機GPUの完全解放やSafariの実エラー挙動は未検証。
+
+
+---
+
+## 公開時の起動導線・再確認（2026-12-15）
+
+公開ブランチの既存ファイルを直接確認した結果、READMEの以前の案内に誤りがあったため訂正した。
+
+### 確認した現行ファイル
+- `index.html` blob: `d4159bac7d0f6d76ad8f3a016881fea593925514`
+- `model-test.html` blob: `853372cae0bd26cf12c45c586a52b60ba39b821`
+- `sw.js` blob: `da494652384408c5889c02cc06d7bf9331818835`
+- `manifest.webmanifest` blob: `28895fa519965bffd840bceee19abd5f1d58b6e3`
+
+### 実際に分かったこと
+- `index.html` には `model-test.html` へのリンクはあるが、URL入力欄やCoreへのリンクはない。
+- `model-test.html` にもCoreへのリンクやURL入力欄はない。
+- Manifestのscopeは `./`、displayはstandalone。
+- Service Workerは同一オリジンのGETをcache-firstで扱い、shell cacheにindex / model-test / model-test.js等を登録。Core HTMLとGLBはshell precache対象ではない。
+- したがって「既存PWAのページ移動欄へCore HTML名を入力する」という従来のREADME手順は成立しない。誤案内をREADMEから削除・訂正した。
+
+### 保全方針
+- 現行Pages branchのindex / sw / manifest / cacheは未変更。
+- 新規ホーム画面アイコン追加も行わない。
+- 公開時に、既存PWAのscope内でCoreへ到達できるリンク導線と、Service Worker更新時に既存モデルキャッシュを消さない方法を追加検証する。
+- 起動導線の方法が確定するまでは、Core HTML/GLBをPages branchへ公開しない。
