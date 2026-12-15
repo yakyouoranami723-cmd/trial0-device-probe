@@ -188,9 +188,34 @@ test("cache check rejects empty file inventories even if allCached is true", asy
   assert.equal(JSON.stringify(h.logs.at(-1).details), JSON.stringify({ allCached: false, cached: 0, total: 0, missingFiles: [] }));
 });
 
+
+test("cache check allows loading only when every required file is confirmed cached", async () => {
+  const h = makeCacheCheckHarness({
+    allCached: true,
+    files: [
+      { file: "config.json", cached: true },
+      { file: "onnx/model_q4.onnx", cached: true }
+    ]
+  });
+  assert.equal(await h.run(), true);
+  assert.equal(h.diag.cacheReady, true);
+  assert.match(h.status.textContent, /2\/2 ファイル認識・全保存済み/);
+  assert.equal(h.logs.at(-1).details.allCached, true);
+});
+
+test("cache check rejects malformed per-file status", async () => {
+  const h = makeCacheCheckHarness({
+    allCached: true,
+    files: [{ file: "config.json", cached: "true" }]
+  });
+  assert.equal(await h.run(), false);
+  assert.equal(h.diag.cacheReady, false);
+  assert.match(h.status.textContent, /必要ファイル一覧を確認できず/);
+});
+
 test("cache check rejects partial cache and records missing model file names", async () => {
   const h = makeCacheCheckHarness({
-    allCached: false,
+    allCached: true,
     files: [
       { file: "config.json", cached: true },
       { file: "onnx/model_q4.onnx", cached: false }
