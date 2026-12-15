@@ -5,10 +5,11 @@
 <meta name="theme-color" content="#0b1924"><title>ゼロち WebGPU 診断 v0.1</title>
 <style>
 :root{color-scheme:dark;--bg:#07161f;--panel:#132e38;--line:#39616a;--text:#eefaf8;--muted:#abc9cd;--ok:#8be2c3;--warn:#ffdfa8;--err:#ffb8bd}
-*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,sans-serif}main{max-width:680px;margin:22px auto 48px}h1{font-size:24px;margin:0 0 5px}.muted{color:var(--muted)}section{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;margin:13px 0}button{width:100%;padding:13px;border:1px solid #72c5ac;background:#186958;color:white;border-radius:11px;font:700 15px system-ui;min-height:48px}button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#091f28;border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.55 ui-monospace,monospace;min-height:120px}.status{font-weight:700}.ok{color:var(--ok)}.warn{color:var(--warn)}.err{color:var(--err)}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,sans-serif}main{max-width:680px;margin:22px auto 48px}h1{font-size:24px;margin:0 0 5px}.muted{color:var(--muted)}.back{display:inline-block;color:var(--ok);text-decoration:none;font-size:13px;margin:2px 0 14px}section{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;margin:13px 0}button{width:100%;padding:13px;border:1px solid #72c5ac;background:#186958;color:white;border-radius:11px;font:700 15px system-ui;min-height:48px}button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#091f28;border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.55 ui-monospace,monospace;min-height:120px}.status{font-weight:700}.ok{color:var(--ok)}.warn{color:var(--warn)}.err{color:var(--err)}
 </style></head>
 <body><main>
 <p class="muted">TRIAL ZERO / ISOLATED DEVICE CHECK</p>
+<a class="back" href="./">← 診断トップへ戻る</a>
 <h1>WebGPU 利用可否診断</h1>
 <p class="muted">AIモデルはダウンロードしません。推論もしません。WebGPU API・Adapter・Deviceを確認して、終了時にDeviceを解放するだけの診断です。</p>
 <section><p id="status" class="status">まだ診断していません。</p><button id="run">WebGPU診断を実行</button><p class="muted">診断中に画面を閉じたり、アプリを切り替えたりせずに待ってください。失敗しても自動再試行はしません。</p></section>
