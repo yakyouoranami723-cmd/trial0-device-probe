@@ -67,7 +67,7 @@ const DIAG_FIELDS={
  blocked_remote_model_fetch:['host'],boot_error:['error'],decrypt_record_error:['store','error'],
  vault_key_missing_with_data:['vaultRecords','turns','memories'],
  vault_opened:['turns','memories','pendingRecovered'],identity_created:[],
- model_load_started:[],model_cache_check_started:[],model_cache_check_finished:['allCached'],
+ model_load_started:[],model_cache_check_started:[],model_cache_check_finished:['allCached','cached','total','missingFiles'],
  model_engine_init_started:[],model_loaded:['ms'],model_load_failed:['stage','error'],
  generation_started:['turnId','messages'],generation_complete:['ms'],generation_failed:['error'],
  turn_store_error:['error'],memory_saved:[],memory_visibility_changed:[],memory_deleted:[],
@@ -200,9 +200,12 @@ async function checkStorage(){
 async function cacheCheck(){
  diagnostic('model_cache_check_started');
  const result=await ENGINE.cache(PROFILE),files=Array.isArray(result?.files)?result.files:[];
- const cached=files.filter(x=>x?.cached===true).length,total=files.length,allCached=Boolean(result?.allCached);
- $('cacheStatus').textContent=total?cached+'/'+total+' ファイル認識'+(allCached?'・全保存済み':'・不足あり'):(allCached?'全ファイル保存済み':'不足あり・自動取得なし');
- diag.cacheReady=allCached;diagnostic('model_cache_check_finished',{allCached,cached,total});return allCached;
+ const validFiles=files.length>0&&files.every(x=>typeof x?.file==='string'&&typeof x?.cached==='boolean');
+ const cached=files.filter(x=>x?.cached===true).length,total=files.length;
+ const allCached=result?.allCached===true&&validFiles&&cached===total;
+ const missingFiles=files.filter(x=>x?.cached!==true).map(x=>x.file).slice(0,10);
+ $('cacheStatus').textContent=validFiles?cached+'/'+total+' ファイル認識'+(allCached?'・全保存済み':'・不足あり'): '必要ファイル一覧を確認できず・起動拒否';
+ diag.cacheReady=allCached;diagnostic('model_cache_check_finished',{allCached,cached,total,missingFiles});return allCached;
  }
 async function releaseModel(){if(!model)return;const old=model;model=null;generations=0;try{await ENGINE.release(old);diagnostic('model_disposed');}catch(e){diagnostic('model_dispose_error',{error:shortErr(e)});}renderEngine();}
 async function loadModel(){if(busy||model)return;busy=true;renderEngine();status('既存キャッシュを確認してCPU/WASMを起動中…');const t=performance.now();let stage='cache_check';diagnostic('model_load_started');
