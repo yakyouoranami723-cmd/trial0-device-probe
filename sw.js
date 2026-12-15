@@ -1,8 +1,8 @@
 'use strict';
-const CACHE_NAME = 'trial0-phase0-shell-v09';
+const CACHE_NAME = 'trial0-phase0-shell-v10';
 const LIB_CACHE_NAME = 'trial0-runtime-jsdelivr-v01';
 const ZEROCHI_ASSET_CACHE = 'trial0-zerochi-assets-v01';
-const SHELL_FILES = ['./', './index.html', './model-test.html', './model-test.js', './cache-inspector.js', './manifest.webmanifest', './icon.svg', './trial0-zerochi-core-v091.html', './trial0-zerochi-core-v092-ja-test.html', './trial0-zerochi-core-v093-repeat-test.html', './zerochi-webgpu-probe-v01.html'];
+const SHELL_FILES = ['./', './index.html', './model-test.html', './model-test.js', './cache-inspector.js', './manifest.webmanifest', './icon.svg', './trial0-zerochi-core-v091.html', './trial0-zerochi-core-v092-ja-test.html', './trial0-zerochi-core-v093-repeat-test.html', './trial0-zerochi-core-v094-stability-probe.html', './zerochi-webgpu-probe-v01.html'];
 const TRANSFORMERS_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
