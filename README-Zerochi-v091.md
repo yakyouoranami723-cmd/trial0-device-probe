@@ -97,10 +97,10 @@
 
 ## 最新の静的・回帰検証（2026-12-15）
 
-- GitHub Actions Run #24: **SUCCESS / 36 tests passed / 0 failed**
-- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49453773319
-- Commit: `f85e68369c969c02c398df6080a99092266f9716`
-- Tested: inline JS syntax, import map, unique DOM IDs, PWA identity gate, key-missing fail-closed behavior, diagnostics gate/privacy, strict model-cache inventory validation (empty/malformed/partial/full-cache/API-error cases), missing-file diagnostic logging, generation limit, strict encrypted backup validation, PBKDF2/AES-GCM round trip and wrong-password rejection, atomic restore transaction with abort/duplicate scenarios, memory persistence ordering, retry error handling, WebGL renderer cleanup, and local storage estimate UI.
+- GitHub Actions Run #28: **SUCCESS / 39 tests passed / 0 failed**
+- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49454003588
+- Commit: `20ef87d6057f82aa323fefc4b0d8110c11d05106`
+- Tested: inline JS syntax, import map, unique DOM IDs, PWA identity gate, key-missing fail-closed behavior, diagnostics gate/privacy, strict model-cache inventory validation (empty/malformed/partial/full-cache/API-error cases), missing-file diagnostic logging, generation limit, strict encrypted backup validation, PBKDF2/AES-GCM round trip and wrong-password rejection, atomic restore transaction with abort/duplicate scenarios, memory persistence ordering, retry and pending-turn hold error handling, committed-restore vs UI-reload error distinction, WebGL renderer cleanup, and local storage estimate UI.
 - The restore tests use a deterministic IndexedDB mock. They validate transaction control flow, not Safari's real IndexedDB implementation.
 - Static/regression success does **not** verify iPhone Safari, real CryptoKey persistence, actual model inference, WebGL/GLB rendering, FPS, or storage quota behavior.
 
