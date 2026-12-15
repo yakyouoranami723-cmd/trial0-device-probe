@@ -273,13 +273,22 @@ test("storage estimate is displayed locally and only numeric capacity metadata i
 });
 
 
-test("diagnostic history is opened only after the installed-PWA identity gate", () => {
+test("diagnostic history and all diagnostic event listeners are gated by installed-PWA identity", () => {
   const start = source.indexOf("async function boot()");
   const end = source.indexOf("document.querySelectorAll('nav button')", start);
-  assert.ok(start >= 0 && end > start);
+  const listenerStart = source.indexOf("function installAppListeners()");
+  const listenerEnd = source.indexOf("async function boot()", listenerStart);
+  assert.ok(start >= 0 && end > start && listenerStart >= 0 && listenerEnd > listenerStart);
   const boot = source.slice(start, end);
+  const listeners = source.slice(listenerStart, listenerEnd);
   assert.ok(boot.indexOf("if(!appOK())") < boot.indexOf("restoreDiagnosticHistory()"));
+  assert.ok(boot.indexOf("if(!appOK())") < boot.indexOf("installAppListeners()"));
   assert.ok(boot.indexOf("restoreDiagnosticHistory()") < boot.indexOf("diagnostic('page_open'"));
-  const diagnosticCall = source.indexOf("restoreDiagnosticHistory();diagnostic('page_open'");
-  assert.ok(diagnosticCall > start && diagnosticCall < end, "diagnostics must initialize only inside the verified PWA boot path");
+  assert.match(listeners, /document\.addEventListener\('visibilitychange'/);
+  assert.match(listeners, /window\.addEventListener\('pagehide'/);
+  assert.match(listeners, /window\.addEventListener\('error'/);
+  assert.match(listeners, /window\.addEventListener\('unhandledrejection'/);
+  assert.ok(source.indexOf("window.addEventListener('pagehide'") > listenerStart);
+  assert.ok(source.indexOf("window.addEventListener('pagehide'") < listenerEnd);
+  assert.doesNotMatch(source.slice(0, listenerStart), /window\.addEventListener\('(pagehide|error|unhandledrejection)'/);
 });
