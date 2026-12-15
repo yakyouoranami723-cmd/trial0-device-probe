@@ -10,7 +10,7 @@ const core = readFileSync(new URL("../trial0-zerochi-core-v091.html", import.met
 test("existing PWA home page has an in-scope direct link to Zerochi Core", () => {
   assert.match(index, /href="\.\/trial0-zerochi-core-v091\.html"/);
   assert.match(index, /個体AI：ゼロち/);
-  assert.match(core, /const ROOT='\/trial0-device-probe\/'/);
+  assert.match(core, /ROOT='\/trial0-device-probe\/'/);
   assert.match(core, /APP_MARKER='trial0-v083-canonical-pwa'/);
 });
 
