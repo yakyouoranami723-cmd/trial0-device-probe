@@ -82,7 +82,7 @@
 
 ファイル名は変更しません。新しいホーム画面アイコンは追加しません。
 
-**重要：既存PWAからCoreを開く導線は未解決です。** 公開ブランチの現行 index.html と model-test.html を確認したところ、URL入力欄もCoreへのリンクもありません。したがって「既存PWAのページ移動欄にファイル名を入力する」という以前の案内は誤りです。Service Workerもcache-firstで既存HTMLを配信するため、単にSafariからURLを開けば既存PWA内で動くとは限りません。公開時に既存PWA内の安全なリンク導線をどう用意するか、既存キャッシュとモデルデータを消さない更新方法を別途検証します。
+**PWA内の起動導線は作業ブランチで準備済み、Pages公開前です。** 既存のindex.htmlにCoreへのリンクを追加し、Service Workerをv07へ更新する案を作業ブランチにステージしました。v07は以前のshell cacheを削除せず残し、既存キャッシュをfallbackとして参照します。モデルキャッシュやTransformers.js runtime cacheには触れません。Core HTMLはshellへ追加し、2.19MBのGLBはinstall時に一括取得せず、初回3D表示時に別cacheへ保存する設計です。Manifestのid / start_url / scope / displayは変更しません。
 
 現在の作業ブランチにはHTML・README・テスト・監査記録がありますが、この接続では2.19MBのGLB原本をファイルとして直接渡すバイナリアップロード経路が使えないため、こちらからPagesブランチへ追加できていません。**次の必要操作は、採用済みGLBを診断ブランチのルートへバイナリとして追加すること**です。アップロードには解凍した Zerochi.glb 単体を使います。
 
@@ -99,12 +99,12 @@
 
 ## 最新の静的・回帰検証（2026-12-15）
 
-- GitHub Actions Run #35: **SUCCESS / 41 tests passed / 0 failed**
-- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49454613590
-- Commit: `2d10917ecdcb73a433843727980baa4834b5b77d`
-- Tested: inline JS syntax, import map, unique DOM IDs, PWA identity gate, key-missing fail-closed behavior, diagnostics storage and event-listener gating, strict model-cache inventory validation (empty/malformed/partial/full-cache/API-error cases), missing-file diagnostic logging, generation limit, strict encrypted backup validation, PBKDF2/AES-GCM round trip and wrong-password rejection, atomic restore transaction with abort/duplicate scenarios, memory persistence ordering, retry and pending-turn hold error handling, committed-restore vs UI-reload error distinction, privacy-safe maintenance failure logs, WebGL renderer cleanup and teardown fallback, and local storage estimate UI.
+- GitHub Actions Run #38: **SUCCESS / 46 tests passed / 0 failed**
+- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49455035102
+- Commit: `391e7a0d5cf3fbf1671e7354c308dc9118866a51`
+- Tested: inline JS syntax, import map, unique DOM IDs, PWA identity gate, key-missing fail-closed behavior, diagnostics storage and event-listener gating, strict model-cache inventory validation, encrypted backup and atomic restore behavior, retry/hold error handling, privacy-safe failure logs, WebGL cleanup, storage estimate UI, PWA in-scope Core link, v07 shell precache, separate GLB cache, preservation of old shell/model/runtime caches, and unchanged manifest identity/scope.
 - The restore tests use a deterministic IndexedDB mock. They validate transaction control flow, not Safari's real IndexedDB implementation.
-- Static/regression success does **not** verify iPhone Safari, real CryptoKey persistence, actual model inference, WebGL/GLB rendering, FPS, or storage quota behavior.
+- Static/regression success does **not** verify iPhone Safari, real CryptoKey persistence, actual model inference, WebGL/GLB rendering, FPS, storage quota behavior, or Service Worker update behavior on the actual iPhone.
 
 ## 未確認
 
