@@ -127,3 +127,21 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - API reference: https://huggingface.co/docs/transformers.js/api/utils/model_registry
 - v4.3.2 release notes: https://github.com/huggingface/transformers.js/releases/tag/4.3.2
 - この外部仕様確認はAPIの形を裏付けるもの。iPhone実機のキャッシュ状態を確認したものではない。
+
+
+---
+
+## v0.9.1 第4回監査・中断保留と復元完了状態の正確化（2026-12-15）
+
+- 未完了会話を「保留」にする操作で、IndexedDB保存成功前にメモリ上のstateを書き換えないよう修正。
+- 保留保存に失敗した場合はinterrupted状態を維持し、画面に失敗を表示。未処理Promise rejectionを残さない。
+- 保留日時 `heldAt` を暗号バックアップの検証・復元対象に追加。
+- バックアップ復元では、一括IndexedDB transactionが成功した時点を `committed` として明示。
+- transaction commit後の画面再読込で失敗した場合に「復元自体が失敗し、部分反映していない」と誤表示しないよう分岐。保存済みなのでページ再読込による確認を案内する。
+- `backup_imported` 診断イベントをtransaction commit直後へ移動し、commit後にUI再読込が失敗しても保存済みの事実をログに残す。
+- GitHub Actions Run #28: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49454003588
+- Commit: `20ef87d6057f82aa323fefc4b0d8110c11d05106`
+- Result: **SUCCESS / 39 tests passed / 0 failed**
+- 追加テスト: interrupted→heldの保存順序、復元commit後のエラー表示区別、heldAtのバックアップ保持。
+- Run #25–#27の失敗は変更に追従していないテスト期待文言が残っていたことによる。実装変更に合わせてテストを更新し、Run #28で39件すべて成功。
+- 実機SafariのIndexedDB / CryptoKey / iPhone上の復元操作は依然未確認。
