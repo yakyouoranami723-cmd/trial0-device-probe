@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
+
+const html = readFileSync(new URL("../trial0-zerochi-core-v091.html", import.meta.url), "utf8");
+const moduleMatch = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
+const importMapMatch = html.match(/<script type="importmap">([\\s\\S]*?)<\\/script>/);
+assert.ok(moduleMatch, "module script must exist");
+assert.ok(importMapMatch, "Three.js import map must exist");
+const source = moduleMatch[1];
+
+test("inline JavaScript parses without executing the app", () => {
+  assert.doesNotThrow(() => new Script(source));
+});
+
+test("import map is valid JSON and pins Three.js 0.160.1", () => {
+  const map = JSON.parse(importMapMatch[1]);
+  assert.equal(map.imports.three, "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js");
+  assert.equal(map.imports["three/addons/"], "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/");
+});
+
+test("HTML IDs are unique and every literal DOM reference resolves", () => {
+  const ids = [...html.matchAll(/\\bid="([^"]+)"/g)].map(x => x[1]);
+  assert.equal(new Set(ids).size, ids.length, "duplicate DOM IDs found");
+  const refs = [...source.matchAll(/\\$\\('([^']+)'\\)/g)].map(x => x[1]);
+  const missing = [...new Set(refs)].filter(id => !ids.includes(id));
+  assert.deepEqual(missing, []);
+});
+
+test("the existing installed-PWA identity gate is preserved", () => {
+  assert.match(source, /APP_MARKER='trial0-v083-canonical-pwa'/);
+  assert.match(source, /EXPECTED_ID='e17e70bd-f0e6-4439-9168-ac6573c1c855'/);
+  assert.match(source, /if\\(!appOK\\(\\)\\)/);
+});
+
+test("missing encryption key plus existing rows fails closed before key creation", () => {
+  const start = source.indexOf("async function initVault()");
+  const end = source.indexOf("function renderChat()", start);
+  assert.ok(start >= 0 && end > start);
+  const init = source.slice(start, end);
+  const guard = init.indexOf("vault_key_missing_with_data");
+  const keyCreation = init.indexOf("crypto.subtle.generateKey");
+  assert.ok(guard >= 0);
+  assert.ok(keyCreation > guard, "new key must not be generated before orphan-data check");
+  assert.match(init, /getAll\\('turns'\\).*getAll\\('memories'/s);
+});
+
+test("diagnostic history persists locally, is bounded, and uses an allowlist", () => {
+  assert.match(source, /DIAG_STORAGE_KEY='trial0-zerochi-diagnostics-v091'/);
+  assert.match(source, /DIAG_LIMIT=55/);
+  assert.match(source, /restoreDiagnosticHistory\\(\\)/);
+  assert.match(source, /localStorage\\.setItem\\(DIAG_STORAGE_KEY/);
+  assert.match(source, /generation_started:\\['turnId','messages'\\]/);
+  assert.doesNotMatch(source, /generation_started:\\[[^\\]]*(?:user|prompt|answer|content|text)[^\\]]*\\]/);
+});
+
+test("model loading requires the pre-existing cache and refuses a cache miss", () => {
+  assert.match(source, /is_pipeline_cached_files/);
+  assert.match(source, /if\\(u\\.origin!==location\\.origin&&u\\.hostname!=='cdn\\.jsdelivr\\.net'\\)/);
+  const start = source.indexOf("async function loadModel()");
+  const end = source.indexOf("async function generateAnswer", start);
+  const load = source.slice(start, end);
+  assert.ok(load.indexOf("cacheCheck()") < load.indexOf("ENGINE.load(PROFILE)"));
+  assert.match(load, /モデルが5\\/5キャッシュ済みではありません。新たに取得しません。/);
+});
+
+test("model generation cap remains two replies per load", () => {
+  assert.match(source, /maxGenerationsPerLoad:2/);
+  assert.match(source, /if\\(generations>=PROFILE\\.maxGenerationsPerLoad\\)/);
+});
+
+test("diagnostic event allowlist excludes message and memory content", () => {
+  assert.match(source, /会話本文・AI回答・長期記憶・パスフレーズは記録しない/);
+  assert.match(source, /const fields=DIAG_FIELDS\\[name\\]\\|\\|\\[\\]/);
+  assert.doesNotMatch(source, /diagnostic\\('generation_started',\\{[^}]*user:/);
+  assert.doesNotMatch(source, /diagnostic\\('memory_saved',\\{[^}]*value:/);
+});
