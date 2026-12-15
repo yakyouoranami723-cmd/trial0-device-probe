@@ -254,3 +254,31 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - Commit: `ca0bfac6c015bc4bdbc8d9d58ed7f18888564dc8`
 - Result: **SUCCESS / 47 tests passed / 0 failed**
 - 現在のindex.html / sw.js変更は作業branch内だけ。Pages公開branchとmainは未変更。
+
+
+---
+
+## 最新状態の追記：GLB本人アップロード完了・作業ブランチへの取り込み（2026-12-15）
+
+### アップロード確認
+- 本人が `trial0-v0.2.1-diagnostics` ブランチのリポジトリルートへ `Zerochi.glb` を追加済み。Pages branchのheadは `19e35a22de7deaef04f0bbb8ca0dd12a3ed15d46`（commit message: Add files via upload）。
+- GitHub上のファイルサイズ: **2,193,252 bytes**。
+- Git blob SHA-1: `615959a006ec4cc66f90081c21c0bff7bd40cd75`。過去のCore ZIP / Library原本監査に記録された値と一致。
+- base64で取得した元データから改行・空白だけを除去してGit blob APIへ登録。作成されたblob SHAも同値であり、バイナリ再エンコード・変換なしで同一Git blobを参照できることを確認。
+
+### GLB構造確認
+- Magic `glTF`、version 2、headerの宣言サイズと実サイズが一致。
+- Scene `Zerochi`、40 nodes、13 meshes、1 skin / 27 joints。
+- Animation clip: `Float` / `Swim` / `Greet`。Materials 4、textures 1、images 1。
+- この確認はGLBコンテナとJSONメタデータの検査であり、Three.js描画、アニメーション再生、FPS、Safariメモリを検証したものではない。
+
+### 作業ブランチへの取り込みと追加CI
+- 同一Git blob SHAの `Zerochi.glb` を作業ブランチのルートへ追加。
+- `tests/zerochi-avatar-asset.test.mjs` を追加し、サイズ・SHA-256・GLBヘッダー/JSON chunk・scene・mesh/skin/joints・animation clip・Core側の参照名を検査。
+- CI path filterへ `Zerochi.glb` を追加し、後日GLBだけ更新された場合にも検査が起動するようにした。
+- 公開ブランチへの反映前に、まずこのCIを実行する。成功した後、Core HTML・index.html・sw.jsを一体でPages branchへ更新する。
+
+### 現在の停止条件
+- GLBアップロード待ちは解除。
+- 次の停止地点は、asset-integrity CI成功後にPages deployment成功を確認した時点。そこから先はiPhone 16 / iOS 26.6の既存ホーム画面PWAで本人の実機操作が必要。
+- WebGPU probeは別ページのままで、モデルを自動ダウンロードしない。実機でGPU adapter結果を得てから低メモリ候補の推論試験を検討する。

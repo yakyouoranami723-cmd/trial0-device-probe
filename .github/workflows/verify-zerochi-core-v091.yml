@@ -6,6 +6,7 @@ on:
       - work/zerochi-core-v090-integration-20261205
     paths:
       - "trial0-zerochi-core-v091.html"
+      - "Zerochi.glb"
       - "zerochi-webgpu-probe-v01.html"
       - "index.html"
       - "sw.js"
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - "trial0-zerochi-core-v091.html"
+      - "Zerochi.glb"
       - "index.html"
       - "sw.js"
       - "manifest.webmanifest"

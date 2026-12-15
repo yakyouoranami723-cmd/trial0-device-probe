@@ -84,7 +84,7 @@
 
 **PWA内の起動導線は作業ブランチで準備済み、Pages公開前です。** 既存のindex.htmlにCoreへのリンクを追加し、Service Workerをv07へ更新する案を作業ブランチにステージしました。v07は以前のshell cacheを削除せず残し、既存キャッシュをfallbackとして参照します。モデルキャッシュやTransformers.js runtime cacheには触れません。Core HTMLはshellへ追加し、2.19MBのGLBはinstall時に一括取得せず、初回3D表示時に別cacheへ保存する設計です。Manifestのid / start_url / scope / displayは変更しません。
 
-現在の作業ブランチにはHTML・README・テスト・監査記録がありますが、この接続では2.19MBのGLB原本をファイルとして直接渡すバイナリアップロード経路が使えないため、こちらからPagesブランチへ追加できていません。**次の必要操作は、採用済みGLBを診断ブランチのルートへバイナリとして追加すること**です。アップロードには解凍した Zerochi.glb 単体を使います。
+2026-12-15、本人が `trial0-v0.2.1-diagnostics` ブランチのルートへ `Zerochi.glb` をアップロード済み。サイズは2,193,252 bytes、Git blob SHA-1は `615959a006ec4cc66f90081c21c0bff7bd40cd75` で、採用済み原本として以前記録した値と一致する。今回、同じGit blobを作業ブランチのルートにも追加し、CIでSHA-256・GLBヘッダー・JSON・リグ・アニメーション名を検査する。アップロード作業は完了しており、再アップロードは不要。公開ブランチへの反映は、この追加検査成功後にCore HTML・index.html・sw.jsを一体で行う。
 
 ## iPhoneでの実機検証順
 
