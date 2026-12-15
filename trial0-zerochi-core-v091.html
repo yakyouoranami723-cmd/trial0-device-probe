@@ -205,16 +205,120 @@ async function sendTurn(message,isRetry=false){if(busy||!message.trim())return;i
 async function addMemory(){const title=$('memoryTitle').value.trim(),value=$('memoryValue').value.trim();if(!title||!value){$('memoryStatus').textContent='項目名と内容を入力してね。';return;}const m={id:crypto.randomUUID(),title:title.slice(0,55),value:value.slice(0,360),active:true,source:'user_manual_confirmed',scope:'zerochi_private',createdAt:now()};try{await saveRecord('memories',m);memories.unshift(m);$('memoryTitle').value='';$('memoryValue').value='';renderMemory();$('memoryStatus').textContent='端末内に暗号化して保存したよ。';diagnostic('memory_saved');}catch(e){$('memoryStatus').textContent='保存できませんでした：'+shortErr(e);}}
 async function derive(pass,salt,iterations){const source=await crypto.subtle.importKey('raw',toBytes(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations},source,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
 async function packBackup(password){const obj={format:'zerochi-core-json-v1',exportedAt:now(),identity,turns,memories};const salt=rand(16),iv=rand(12),iterations=310000;const key=await derive(password,salt,iterations);const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:toBytes(AAD)},key,toBytes(JSON.stringify(obj)));return {format:BACKUP_FORMAT,version:1,kdf:'PBKDF2-SHA256',iterations,salt:b64(salt),cipher:'AES-256-GCM',iv:b64(iv),ciphertext:b64(new Uint8Array(encrypted))};}
-async function unpackBackup(bundle,password){if(!bundle||bundle.format!==BACKUP_FORMAT||bundle.version!==1||bundle.kdf!=='PBKDF2-SHA256'||bundle.cipher!=='AES-256-GCM'||bundle.iterations!==310000)throw Error('未対応のバックアップ形式');if(bundle.ciphertext.length>10_000_000)throw Error('大きすぎるバックアップ');const key=await derive(password,unb64(bundle.salt),bundle.iterations);const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(bundle.iv),additionalData:toBytes(AAD)},key,unb64(bundle.ciphertext));const o=JSON.parse(fromBytes(plain));if(o.format!=='zerochi-core-json-v1'||!o.identity?.id||!Array.isArray(o.turns)||!Array.isArray(o.memories)||o.turns.length>10000||o.memories.length>5000)throw Error('バックアップの内容を確認できません');for(const v of [...o.turns,...o.memories])if(!v.id||typeof v.id!=='string')throw Error('レコードの識別子が不正');return o;}
+function strictBackupBytes(value,label,expectedLength=null,maxLength=10_000_000){
+ if(typeof value!=='string'||value.length>maxLength||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value))throw Error(label+'の形式が不正');
+ const bytes=unb64(value);
+ if(b64(bytes)!==value||(expectedLength!==null&&bytes.length!==expectedLength))throw Error(label+'の長さまたは形式が不正');
+ return bytes;
+}
+function validBackupDate(value){return typeof value==='string'&&value.length<=40&&Number.isFinite(Date.parse(value));}
+function validateBackupIdentity(v){
+ if(!v||typeof v!=='object'||Array.isArray(v)||typeof v.id!=='string'||v.id.length<8||v.id.length>128||
+    typeof v.name!=='string'||!v.name.trim()||v.name.length>60||!validBackupDate(v.createdAt)||
+    v.kind!=='independent-private-trial-zero'||v.schema!==1||
+    typeof v.modelProfile!=='string'||v.modelProfile.length>100)throw Error('個体情報の形式が不正');
+ return {id:v.id,name:v.name,createdAt:v.createdAt,kind:v.kind,schema:1,modelProfile:v.modelProfile};
+}
+function validateBackupTurn(v,ids){
+ if(!v||typeof v!=='object'||Array.isArray(v)||typeof v.id!=='string'||v.id.length<8||v.id.length>128||ids.has(v.id)||
+    !validBackupDate(v.createdAt)||typeof v.user!=='string'||!v.user.trim()||v.user.length>120||
+    !(v.answer===null||typeof v.answer==='string'&&v.answer.length<=10000)||
+    !['pending','interrupted','held','failed','complete'].includes(v.state)||
+    !(v.origin===null||v.origin==='rule'||v.origin==='llm')||
+    !Number.isInteger(v.retryCount??0)||(v.retryCount??0)<0||(v.retryCount??0)>100)throw Error('会話レコードの形式が不正');
+ const out={id:v.id,createdAt:v.createdAt,user:v.user,answer:v.answer,state:v.state,origin:v.origin??null,retryCount:v.retryCount??0};
+ for(const key of ['startedAt','finishedAt','interruptedAt'])if(v[key]!==undefined){if(!validBackupDate(v[key]))throw Error('会話日時の形式が不正');out[key]=v[key];}
+ if(v.elapsedMs!==undefined){if(!Number.isFinite(v.elapsedMs)||v.elapsedMs<0||v.elapsedMs>86_400_000)throw Error('会話時間の形式が不正');out.elapsedMs=v.elapsedMs;}
+ if(v.error!==undefined){if(typeof v.error!=='string'||v.error.length>240)throw Error('会話エラー情報の形式が不正');out.error=v.error;}
+ ids.add(v.id);return out;
+}
+function validateBackupMemory(v,ids){
+ if(!v||typeof v!=='object'||Array.isArray(v)||typeof v.id!=='string'||v.id.length<8||v.id.length>128||ids.has(v.id)||
+    typeof v.title!=='string'||!v.title.trim()||v.title.length>55||
+    typeof v.value!=='string'||!v.value.trim()||v.value.length>360||
+    typeof v.active!=='boolean'||v.source!=='user_manual_confirmed'||v.scope!=='zerochi_private'||
+    !validBackupDate(v.createdAt))throw Error('記憶レコードの形式が不正');
+ ids.add(v.id);return {id:v.id,title:v.title,value:v.value,active:v.active,source:v.source,scope:v.scope,createdAt:v.createdAt};
+}
+async function unpackBackup(bundle,password){
+ if(!bundle||typeof bundle!=='object'||bundle.format!==BACKUP_FORMAT||bundle.version!==1||bundle.kdf!=='PBKDF2-SHA256'||
+    bundle.cipher!=='AES-256-GCM'||bundle.iterations!==310000)throw Error('未対応のバックアップ形式');
+ if(typeof password!=='string'||!password.length)throw Error('パスフレーズが空です');
+ const salt=strictBackupBytes(bundle.salt,'salt',16,128),iv=strictBackupBytes(bundle.iv,'IV',12,128);
+ const ciphertext=strictBackupBytes(bundle.ciphertext,'暗号データ',null,10_000_000);
+ if(ciphertext.length<16)throw Error('暗号データが短すぎます');
+ const key=await derive(password,salt,bundle.iterations);
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:toBytes(AAD)},key,ciphertext);
+ const o=JSON.parse(fromBytes(plain));
+ if(!o||typeof o!=='object'||Array.isArray(o)||o.format!=='zerochi-core-json-v1'||
+    !validBackupDate(o.exportedAt)||!Array.isArray(o.turns)||!Array.isArray(o.memories)||
+    o.turns.length>10000||o.memories.length>5000)throw Error('バックアップの内容を確認できません');
+ const identity=validateBackupIdentity(o.identity),turnIds=new Set(),memoryIds=new Set();
+ const turns=o.turns.map(v=>validateBackupTurn(v,turnIds));
+ const memories=o.memories.map(v=>validateBackupMemory(v,memoryIds));
+ return {format:o.format,exportedAt:o.exportedAt,identity,turns,memories};
+}
 function downloadBundle(o){const name='Zerochi-Encrypted-Backup-'+new Date().toISOString().slice(0,10)+'.json';const blob=new Blob([JSON.stringify(o)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 async function makeBackup(){const password=$('backupPassword').value;if(password.length<12){$('backupStatus').textContent='12文字以上のパスフレーズが必要だよ。';return;}$('backupStatus').textContent='暗号化中…';try{backupObject=await packBackup(password);$('backupPassword').value='';downloadBundle(backupObject);$('backupStatus').textContent='暗号化JSONを作ったよ。iPhoneの「ファイル」に保存されたか確認してね。鍵・モデルは含まれない。';$('shareBackup').classList.remove('hidden');diagnostic('encrypted_backup_created',{turns:turns.length,memories:memories.length});}catch(e){$('backupStatus').textContent='バックアップ作成失敗：'+shortErr(e);}}
 async function shareBackup(){if(!backupObject)return;try{const file=new File([JSON.stringify(backupObject)],'Zerochi-Encrypted-Backup.json',{type:'application/json'});if(!navigator.canShare?.({files:[file]})){downloadBundle(backupObject);$('backupStatus').textContent='共有未対応なのでダウンロードを実行したよ。';return;}await navigator.share({files:[file],title:'ゼロち暗号バックアップ'});}catch(e){$('backupStatus').textContent='共有を中止／失敗：'+shortErr(e);}}
 async function previewRestore(){restoreObject=null;$('applyRestore').disabled=true;const file=$('backupFile').files?.[0],pass=$('restorePassword').value;if(!file||!pass){$('restoreStatus').textContent='バックアップファイルとパスフレーズを指定してね。';return;}if(file.size>8_000_000){$('restoreStatus').textContent='ファイルが大きすぎる。';return;}$('restoreStatus').textContent='復号・検査中…';try{restoreObject=await unpackBackup(JSON.parse(await file.text()),pass);const same=restoreObject.identity.id===identity.id;const hasData=turns.length+memories.length>0;const allowed=same||!hasData;$('restoreStatus').textContent='復号成功：個体 '+restoreObject.identity.id.slice(0,8)+' ／ 会話 '+restoreObject.turns.length+'件 ／ 記憶 '+restoreObject.memories.length+'件。'+(same?'同一個体。未登録分のみ追加。':hasData?'別個体で、現在の会話・記憶があるため取込不可。':'別個体。現在の空の個体を引き継げる。');$('applyRestore').disabled=!allowed;diag.restoreChecks++;}catch(e){restoreObject=null;$('restoreStatus').textContent='復号・内容確認に失敗：'+shortErr(e);}}
-async function applyRestore(){const source=restoreObject;if(!source)return;const same=source.identity.id===identity.id;const hasData=turns.length+memories.length>0;if(!same&&hasData)return;if(!confirm('確認したバックアップの未登録データを取り込みますか？ 現存レコードは上書きしません。'))return;
- $('applyRestore').disabled=true;try{const keysT=new Set(turns.map(x=>x.id)),keysM=new Set(memories.map(x=>x.id));const missingT=source.turns.filter(x=>!keysT.has(x.id)),missingM=source.memories.filter(x=>!keysM.has(x.id));const tRows=[],mRows=[];for(const t of missingT)tRows.push({id:t.id,box:await seal(t.state==='pending'?{...t,state:'interrupted'}:t)});for(const m of missingM)mRows.push({id:m.id,box:await seal(m)});
-   if(!same){identity=source.identity;await saveIdentity();}
-   await putMany('turns',tRows);await putMany('memories',mRows);turns=await loadRecords('turns');turns.sort((a,b)=>a.createdAt.localeCompare(b.createdAt));memories=await loadRecords('memories');memories.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));renderChat();renderMemory();$('identityLabel').textContent=identity.name+' · '+identity.id.slice(0,8);$('identityId').textContent=identity.id;$('restoreStatus').textContent='取込完了：会話'+missingT.length+'件、記憶'+missingM.length+'件。元の暗号鍵は使わず、このPWAの鍵で保存し直した。';diagnostic('backup_imported',{addedTurns:missingT.length,addedMemories:missingM.length});restoreObject=null;$('restorePassword').value='';
- }catch(e){$('restoreStatus').textContent='復元中エラー：'+shortErr(e)+'。既存のモデルや診断ログは変更していない。';}}
+function commitRestoreTransaction(same,identityBox,turnRows,memoryRows){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(['vault','turns','memories'],'readwrite');let abortReason=null,finished=false;
+  const abort=(reason)=>{if(finished)return;abortReason=reason;try{tx.abort();}catch{reject(reason);finished=true;}};
+  tx.oncomplete=()=>{if(finished)return;finished=true;resolve();};
+  tx.onabort=()=>{if(finished)return;finished=true;reject(abortReason||tx.error||Error('復元トランザクションが中断されました'));};
+  tx.onerror=()=>{};
+  const addRows=()=>{
+   try{
+    if(!same)tx.objectStore('vault').put({id:'identity',box:identityBox});
+    for(const row of turnRows)tx.objectStore('turns').add(row);
+    for(const row of memoryRows)tx.objectStore('memories').add(row);
+   }catch(e){abort(e);}
+  };
+  const keyReq=tx.objectStore('vault').get('key');
+  keyReq.onerror=()=>abort(keyReq.error||Error('端末内暗号鍵を確認できません'));
+  if(same){keyReq.onsuccess=()=>{if(!keyReq.result)abort(Error('端末内暗号鍵が見つかりません。既存データは変更していません'));else addRows();};return;}
+  let pending=3,turnKeys,memoryKeys,keyExists=false;
+  const complete=()=>{
+   pending--;
+   if(pending!==0)return;
+   if(!keyExists){abort(Error('端末内暗号鍵が見つかりません。既存データは変更していません'));return;}
+   if(turnKeys.length||memoryKeys.length){abort(Error('別個体の復元先に既存データが見つかりました。上書きせず中止しました'));return;}
+   addRows();
+  };
+  keyReq.onsuccess=()=>{keyExists=!!keyReq.result;complete();};
+  const turnsReq=tx.objectStore('turns').getAllKeys();
+  turnsReq.onsuccess=()=>{turnKeys=turnsReq.result;complete();};
+  turnsReq.onerror=()=>abort(turnsReq.error||Error('会話データを確認できません'));
+  const memoriesReq=tx.objectStore('memories').getAllKeys();
+  memoriesReq.onsuccess=()=>{memoryKeys=memoriesReq.result;complete();};
+  memoriesReq.onerror=()=>abort(memoriesReq.error||Error('記憶データを確認できません'));
+ });
+}
+async function applyRestore(){
+ const source=restoreObject;if(!source)return;
+ const same=source.identity.id===identity.id,hasData=turns.length+memories.length>0;
+ if(!same&&hasData)return;
+ if(!confirm('確認したバックアップの未登録データを取り込みますか？ 現存レコードは上書きしません。'))return;
+ $('applyRestore').disabled=true;
+ try{
+  const keysT=new Set(turns.map(x=>x.id)),keysM=new Set(memories.map(x=>x.id));
+  const missingT=source.turns.filter(x=>!keysT.has(x.id)),missingM=source.memories.filter(x=>!keysM.has(x.id));
+  const tRows=[],mRows=[];
+  for(const t of missingT){const record=t.state==='pending'?{...t,state:'interrupted',interruptedAt:now()}:t;tRows.push({id:record.id,box:await seal(record)});}
+  for(const m of missingM)mRows.push({id:m.id,box:await seal(m)});
+  const identityBox=same?null:await seal(source.identity);
+  await commitRestoreTransaction(same,identityBox,tRows,mRows);
+  if(!same)identity=source.identity;
+  turns=await loadRecords('turns');turns.sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
+  memories=await loadRecords('memories');memories.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  renderChat();renderMemory();$('identityLabel').textContent=identity.name+' · '+identity.id.slice(0,8);$('identityId').textContent=identity.id;
+  $('restoreStatus').textContent='取込完了：会話'+missingT.length+'件、記憶'+missingM.length+'件。すべて端末内暗号鍵で保存した。';
+  diagnostic('backup_imported',{addedTurns:missingT.length,addedMemories:missingM.length});
+  restoreObject=null;$('restorePassword').value='';
+ }catch(e){$('restoreStatus').textContent='復元に失敗：'+shortErr(e)+'。保存は一括トランザクションで行い、中断時は部分反映しない。バックアップ内容や保存容量を確認してね。';}
+}
 function viewDiagnostics(){const d={...diag,appVerified:appOK(),standalone:isPwa(),personIdPrefix:identity?.id?.slice(0,8),turns:turns.length,memories:memories.length,modelActive:!!model,avatarActive:!!avatar,storageEncrypted:true,backupIncludesModel:false,cacheKey:PROFILE.cacheKey,at:now()};$('diagnostics').textContent=JSON.stringify(d,null,2);return d;}
 async function showAvatar(){if(model||busy||avatar)return;busy=true;renderEngine();const host=$('avatarCanvas');$('avatarStatus').textContent='公式採用GLBと3D表示ライブラリを準備中…';try{
  const THREE=await import('three');const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');const r=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});r.setPixelRatio(Math.min(1.25,window.devicePixelRatio||1));r.setSize(host.clientWidth,220);r.outputColorSpace=THREE.SRGBColorSpace;host.replaceChildren(r.domElement);
