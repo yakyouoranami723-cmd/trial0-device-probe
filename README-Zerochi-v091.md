@@ -99,10 +99,10 @@
 
 ## 最新の静的・回帰検証（2026-12-15）
 
-- GitHub Actions Run #38: **SUCCESS / 46 tests passed / 0 failed**
-- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49455035102
-- Commit: `391e7a0d5cf3fbf1671e7354c308dc9118866a51`
-- Tested: inline JS syntax, import map, unique DOM IDs, PWA identity gate, key-missing fail-closed behavior, diagnostics storage and event-listener gating, strict model-cache inventory validation, encrypted backup and atomic restore behavior, retry/hold error handling, privacy-safe failure logs, WebGL cleanup, storage estimate UI, PWA in-scope Core link, v07 shell precache, separate GLB cache, preservation of old shell/model/runtime caches, and unchanged manifest identity/scope.
+- GitHub Actions Run #39: **SUCCESS / 47 tests passed / 0 failed**
+- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49455139493
+- Commit: `ca0bfac6c015bc4bdbc8d9d58ed7f18888564dc8`
+- Tested: inline JS syntax, import map, unique DOM IDs, PWA identity gate, key-missing fail-closed behavior, diagnostics storage and event-listener gating, strict model-cache inventory validation, encrypted backup and atomic restore behavior, retry/hold error handling, privacy-safe failure logs, WebGL cleanup, storage estimate UI, PWA in-scope Core link, service-worker JavaScript syntax, v07 shell precache, separate GLB cache, preservation of old shell/model/runtime caches, and unchanged manifest identity/scope.
 - The restore tests use a deterministic IndexedDB mock. They validate transaction control flow, not Safari's real IndexedDB implementation.
 - Static/regression success does **not** verify iPhone Safari, real CryptoKey persistence, actual model inference, WebGL/GLB rendering, FPS, storage quota behavior, or Service Worker update behavior on the actual iPhone.
 
