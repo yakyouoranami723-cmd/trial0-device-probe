@@ -37,3 +37,14 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - v0.9.1はGitHub Actionsの Verify Zerochi Core v0.9.1 で inline JS syntax / DOM refs / safety invariantsを検証する。
 - iPhone実機 / PWA / IndexedDB / CryptoKey / WASM推論 / Three.js表示 / FPSは未確認。
 - Pages公開元への本番ファイル配置は未実施。v0.9.1 HTMLとGLBは同時に配置する必要がある。現状GitHub書込コネクタはUTF-8テキストのみであり、GLBバイナリの追加は本人のGitHub操作待ち。
+
+
+## v0.9.1 GitHub Actions（2026-12-15）
+
+- Workflow: Verify Zerochi Core v0.9.1
+- Run #4: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49445280055
+- Commit: `faaff2a08d9249b410e27123b8cbc0053a4ffa05`
+- Result: **SUCCESS / 9 tests passed / 0 failed**
+- Verified: inline JavaScript parse (without app execution), import map JSON, unique DOM IDs and literal reference resolution, installed-PWA identity gate, fail-closed missing-key recovery, local bounded diagnostic persistence and event allowlist, cached-model-only loading, two-generation limit, and exclusion of chat/memory contents from diagnostics.
+- This is static/regression verification in GitHub Actions. It does **not** verify iPhone Safari, IndexedDB persistence, WebCrypto key reloading, WASM inference, Three.js/GLB rendering, or performance.
+- Earlier CI failures #1–#3 were test harness issues (bad regex escaping and an assertion checking UI copy in the script rather than HTML); those were fixed. They did not indicate failure of the v0.9.1 runtime.
