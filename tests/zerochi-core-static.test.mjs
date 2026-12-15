@@ -115,3 +115,33 @@ test("restore encrypts all records before opening the write transaction", () => 
   assert.ok(fn.indexOf("await seal(source.identity)") < fn.indexOf("commitRestoreTransaction("));
   assert.match(fn, /保存は一括トランザクションで行い/);
 });
+
+test("memory visibility changes are persisted before mutating the in-memory row", () => {
+  const start = source.indexOf("toggle.onclick=async()");
+  const end = source.indexOf("const remove=", start);
+  assert.ok(start >= 0 && end > start);
+  const fn = source.slice(start, end);
+  assert.match(fn, /const next=\{\.\.\.m,active:!m\.active\}/);
+  assert.ok(fn.indexOf("await saveRecord('memories',next)") < fn.indexOf("Object.assign(m,next)"));
+});
+
+test("failed retry persistence remains visible as an interrupted turn", () => {
+  const start = source.indexOf("if(isRetry){");
+  const end = source.indexOf("const t={id:crypto.randomUUID()", start);
+  assert.ok(start >= 0 && end > start);
+  const fn = source.slice(start, end);
+  assert.match(fn, /catch\(e\)/);
+  assert.match(fn, /t\.state='interrupted'/);
+  assert.match(fn, /再送を開始できませんでした/);
+});
+
+test("failed avatar loading releases a partially created WebGL renderer", () => {
+  const start = source.indexOf("async function showAvatar()");
+  const end = source.indexOf("async function stopAvatar()", start);
+  assert.ok(start >= 0 && end > start);
+  const fn = source.slice(start, end);
+  assert.match(fn, /let renderer=null/);
+  assert.match(fn, /renderer\.dispose\(\)/);
+  assert.match(fn, /renderer\.forceContextLoss\?\.\(\)/);
+  assert.match(fn, /finally\{busy=false;renderEngine\(\);\}/);
+});
