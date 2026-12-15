@@ -6,11 +6,17 @@ on:
       - work/zerochi-core-v090-integration-20261205
     paths:
       - "trial0-zerochi-core-v091.html"
+      - "index.html"
+      - "sw.js"
+      - "manifest.webmanifest"
       - "tests/**"
       - ".github/workflows/verify-zerochi-core-v091.yml"
   pull_request:
     paths:
       - "trial0-zerochi-core-v091.html"
+      - "index.html"
+      - "sw.js"
+      - "manifest.webmanifest"
       - "tests/**"
       - ".github/workflows/verify-zerochi-core-v091.yml"
 
