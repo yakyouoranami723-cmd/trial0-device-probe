@@ -70,7 +70,7 @@ const DIAG_FIELDS={
  model_load_started:[],model_cache_check_started:[],model_cache_check_finished:['allCached','cached','total','missingFiles'],model_cache_check_failed:['error'],
  model_engine_init_started:[],model_loaded:['ms'],model_load_failed:['stage','error'],
  generation_started:['turnId','messages'],generation_complete:['ms'],generation_failed:['error'],
- turn_store_error:['error'],memory_saved:[],memory_visibility_changed:[],memory_deleted:[],
+ turn_store_error:['error'],turn_held:[],memory_saved:[],memory_visibility_changed:[],memory_deleted:[],
  encrypted_backup_created:['turns','memories'],backup_imported:['addedTurns','addedMemories'],
  model_dispose_error:['error'],model_disposed:[],avatar_loaded:['animations'],avatar_released:[],
  avatar_stopped_after_background:[],background_during_operation:[],pagehide:['busy','persisted'],
@@ -346,6 +346,7 @@ function commitRestoreTransaction(same,identityBox,turnRows,memoryRows){
 }
 async function applyRestore(){
  const source=restoreObject;if(!source)return;
+ let committed=false;
  const same=source.identity.id===identity.id,hasData=turns.length+memories.length>0;
  if(!same&&hasData)return;
  if(!confirm('確認したバックアップの未登録データを取り込みますか？ 現存レコードは上書きしません。'))return;
@@ -357,15 +358,15 @@ async function applyRestore(){
   for(const t of missingT){const record=t.state==='pending'?{...t,state:'interrupted',interruptedAt:now()}:t;tRows.push({id:record.id,box:await seal(record)});}
   for(const m of missingM)mRows.push({id:m.id,box:await seal(m)});
   const identityBox=same?null:await seal(source.identity);
-  await commitRestoreTransaction(same,identityBox,tRows,mRows);
+  await commitRestoreTransaction(same,identityBox,tRows,mRows);committed=true;
+  diagnostic('backup_imported',{addedTurns:missingT.length,addedMemories:missingM.length});
   if(!same)identity=source.identity;
   turns=await loadRecords('turns');turns.sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
   memories=await loadRecords('memories');memories.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
   renderChat();renderMemory();$('identityLabel').textContent=identity.name+' · '+identity.id.slice(0,8);$('identityId').textContent=identity.id;
   $('restoreStatus').textContent='取込完了：会話'+missingT.length+'件、記憶'+missingM.length+'件。すべて端末内暗号鍵で保存した。';
-  diagnostic('backup_imported',{addedTurns:missingT.length,addedMemories:missingM.length});
   restoreObject=null;$('restorePassword').value='';
- }catch(e){$('restoreStatus').textContent='復元に失敗：'+shortErr(e)+'。保存は一括トランザクションで行い、中断時は部分反映しない。バックアップ内容や保存容量を確認してね。';}
+ }catch(e){$('restoreStatus').textContent=committed?'復元データは端末内へ保存済みですが、画面への再読込に失敗しました。アプリを再読み込みして状態を確認してください：'+shortErr(e):'復元に失敗：'+shortErr(e)+'。保存トランザクションは完了前に中断され、部分反映していません。バックアップ内容や保存容量を確認してね。';}
 }
 function viewDiagnostics(){const d={...diag,appVerified:appOK(),standalone:isPwa(),personIdPrefix:identity?.id?.slice(0,8),turns:turns.length,memories:memories.length,modelActive:!!model,avatarActive:!!avatar,storageEncrypted:true,backupIncludesModel:false,cacheKey:PROFILE.cacheKey,at:now()};$('diagnostics').textContent=JSON.stringify(d,null,2);return d;}
 async function showAvatar(){
@@ -414,7 +415,7 @@ $('loadModel').addEventListener('click',loadModel);$('releaseModel').addEventLis
 $('checkStorage').addEventListener('click',checkStorage);
 $('send').addEventListener('click',async()=>{const s=$('message').value.trim();if(!s||busy)return;$('message').value='';await sendTurn(s);renderEngine();});
 $('recoverPending').addEventListener('click',async()=>{await sendTurn(turns.at(-1)?.user||'',true);renderEngine();});
-$('discardPending').addEventListener('click',async()=>{const t=turns.at(-1);if(!t||t.state!=='interrupted')return;t.state='held';await saveRecord('turns',t);renderChat();status('未完了質問は記録として保留した。');renderEngine();});
+$('discardPending').addEventListener('click',async()=>{const t=turns.at(-1);if(!t||t.state!=='interrupted')return;const next={...t,state:'held',heldAt:now()};try{await saveRecord('turns',next);Object.assign(t,next);diagnostic('turn_held');renderChat();status('未完了質問は記録として保留した。');}catch(e){status('保留状態を保存できませんでした。中断状態は変更していません：'+shortErr(e));renderChat();}renderEngine();});
 $('addMemory').addEventListener('click',addMemory);$('checkCache').addEventListener('click',async()=>{try{await cacheCheck();}catch(e){$('cacheStatus').textContent='確認失敗：'+shortErr(e);}});
 $('askPersist').addEventListener('click',async()=>{try{const ok=await navigator.storage.persist?.();$('persistStatus').textContent=ok?'永続モード許可':'要求したが未許可';}catch(e){$('persistStatus').textContent='要求失敗：'+shortErr(e);}});
 $('makeBackup').addEventListener('click',makeBackup);$('shareBackup').addEventListener('click',shareBackup);$('previewRestore').addEventListener('click',previewRestore);$('applyRestore').addEventListener('click',applyRestore);for(const id of ['backupFile','restorePassword'])$(id).addEventListener('change',()=>{restoreObject=null;$('applyRestore').disabled=true;});
