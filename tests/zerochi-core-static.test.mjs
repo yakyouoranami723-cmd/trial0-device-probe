@@ -4,24 +4,31 @@ import { readFileSync } from "node:fs";
 import { Script } from "node:vm";
 
 const html = readFileSync(new URL("../trial0-zerochi-core-v091.html", import.meta.url), "utf8");
-const moduleMatch = html.match(/<script type="module">([\s\S]*?)<\/script>/);
-const importMapMatch = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
-assert.ok(moduleMatch, "module script must exist");
-assert.ok(importMapMatch, "Three.js import map must exist");
-const source = moduleMatch[1];
+const moduleOpen = '<script type="module">';
+const moduleStart = html.indexOf(moduleOpen);
+const moduleBodyStart = moduleStart + moduleOpen.length;
+const moduleEnd = html.indexOf("</script>", moduleBodyStart);
+const importMapOpen = '<script type="importmap">';
+const importMapStart = html.indexOf(importMapOpen);
+const importMapBodyStart = importMapStart + importMapOpen.length;
+const importMapEnd = html.indexOf("</script>", importMapBodyStart);
+assert.ok(moduleStart >= 0 && moduleEnd > moduleBodyStart, "module script must exist");
+assert.ok(importMapStart >= 0 && importMapEnd > importMapBodyStart, "import map must exist");
+const source = html.slice(moduleBodyStart, moduleEnd);
+const importMapText = html.slice(importMapBodyStart, importMapEnd);
 
 test("inline JavaScript parses without executing the app", () => {
   assert.doesNotThrow(() => new Script(source));
 });
 
 test("import map is valid JSON and pins Three.js 0.160.1", () => {
-  const map = JSON.parse(importMapMatch[1]);
+  const map = JSON.parse(importMapText);
   assert.equal(map.imports.three, "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js");
   assert.equal(map.imports["three/addons/"], "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/");
 });
 
 test("HTML IDs are unique and every literal DOM reference resolves", () => {
-  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x => x[1]);
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(x => x[1]);
   assert.equal(new Set(ids).size, ids.length, "duplicate DOM IDs found");
   const refs = [...source.matchAll(/\$\('([^']+)'\)/g)].map(x => x[1]);
   const missing = [...new Set(refs)].filter(id => !ids.includes(id));
