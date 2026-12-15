@@ -168,3 +168,25 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - Result: **SUCCESS / 39 tests passed / 0 failed**
 - Run #29–#30は移動後のテスト境界と古い期待値を調整する過程の失敗。Run #31で修正済みの現行テストが全件成功。
 - これは静的な登録位置検査。iPhone SafariでのlocalStorageアクセス監視や実機挙動は未検証。
+
+
+---
+
+## v0.9.1 第6回監査・保全操作の失敗ログと3D解放処理（2026-12-15）
+
+### 診断ログの拡張
+- 保存容量の確認失敗、バックアップ作成失敗、復元プレビュー失敗、復元失敗、記憶保存/参照切替/削除失敗、3D読込失敗、3D解放失敗、未完了会話の保留失敗を、エラー短文だけ許可するイベントとして追加。
+- 復元失敗ログは `committed` の真偽と短いエラー情報のみ。会話本文・記憶本文・パスフレーズは含めない。
+- 復元プレビュー成功時は同一個体か、会話件数、記憶件数を記録。内容そのものは記録しない。
+
+### 3D解放耐性
+- 3Dアバターのactive参照を解放処理より先にnull化し、アニメーションループが継続しないようにする。
+- 解放処理が例外になった場合、renderer.dispose() / forceContextLoss()を追加で試み、エラーを端末内診断ログへ記録する。
+
+### 検証
+- GitHub Actions Run #35: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49454613590
+- Commit: `2d10917ecdcb73a433843727980baa4834b5b77d`
+- Result: **SUCCESS / 41 tests passed / 0 failed**
+- 追加テスト: 3D解放時のactive参照先行null化とrenderer解放再試行、保全操作のエラーログが許可リストの短いエラー項目だけであること。
+- Run #34はrestore_failedの診断フィールドがcommitted + errorの2項目である点をテストが反映していなかった。テスト期待値を合わせ、Run #35ですべて成功。
+- これも静的/VM検査。実機GPUの完全解放やSafariの実エラー挙動は未検証。
