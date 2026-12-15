@@ -1,0 +1,28 @@
+name: Verify Zerochi Core v0.9.1
+
+on:
+  push:
+    branches:
+      - work/zerochi-core-v090-integration-20261205
+    paths:
+      - "trial0-zerochi-core-v091.html"
+      - "tests/**"
+      - ".github/workflows/verify-zerochi-core-v091.yml"
+  pull_request:
+    paths:
+      - "trial0-zerochi-core-v091.html"
+      - "tests/**"
+      - ".github/workflows/verify-zerochi-core-v091.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test tests/zerochi-core-static.test.mjs
