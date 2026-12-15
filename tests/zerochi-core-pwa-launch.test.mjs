@@ -56,3 +56,9 @@ test("the existing PWA exposes the isolated no-download WebGPU probe", () => {
   assert.ok(shellLine.includes("zerochi-webgpu-probe-v01.html"));
   assert.ok(!shellLine.includes("Zerochi.glb"));
 });
+
+test("the Core and WebGPU probe both have a direct route back to the existing PWA home", () => {
+  assert.ok(core.includes('<a href="./">診断トップへ戻る</a>'));
+  const probeHtml = readFileSync(new URL("../zerochi-webgpu-probe-v01.html", import.meta.url), "utf8");
+  assert.ok(probeHtml.includes('<a class="back" href="./">← 診断トップへ戻る</a>'));
+});
