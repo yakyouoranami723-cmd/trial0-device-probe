@@ -113,7 +113,7 @@ test("restore encrypts all records before opening the write transaction", () => 
   assert.ok(fn.indexOf("for(const t of missingT)") < fn.indexOf("commitRestoreTransaction("));
   assert.ok(fn.indexOf("for(const m of missingM)") < fn.indexOf("commitRestoreTransaction("));
   assert.ok(fn.indexOf("await seal(source.identity)") < fn.indexOf("commitRestoreTransaction("));
-  assert.match(fn, /保存は一括トランザクションで行い/);
+  assert.match(fn, /保存トランザクションは完了前に中断され/);
 });
 
 test("memory visibility changes are persisted before mutating the in-memory row", () => {
