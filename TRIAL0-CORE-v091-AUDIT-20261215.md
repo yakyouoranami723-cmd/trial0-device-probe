@@ -36,7 +36,7 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - v0.9.0の静的検査: Node --check; HTML IDs 45個・重複なし; literal $() refs 41個・missing 0; import map JSON valid; GLB header/length/JSON/mesh/joint/animation/hash checks pass。
 - v0.9.1はGitHub Actionsの Verify Zerochi Core v0.9.1 で inline JS syntax / DOM refs / safety invariantsを検証する。
 - iPhone実機 / PWA / IndexedDB / CryptoKey / WASM推論 / Three.js表示 / FPSは未確認。
-- Pages公開元への本番ファイル配置は未実施。v0.9.1 HTMLとGLBは同時に配置する必要がある。現状GitHub書込コネクタはUTF-8テキストのみであり、GLBバイナリの追加は本人のGitHub操作待ち。
+- Pages公開元への本番ファイル配置は未実施。v0.9.1 HTMLとGLBは同時に配置する必要がある。この接続ではGLB原本をファイルとして直接渡すバイナリアップロード経路が使えず、GLB追加は本人のGitHub操作待ち。
 
 
 ## v0.9.1 GitHub Actions（2026-12-15）
