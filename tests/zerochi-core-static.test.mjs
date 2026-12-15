@@ -160,3 +160,14 @@ test("storage estimate is displayed locally and only numeric capacity metadata i
   assert.match(source, /storage_estimate:\['usageBytes','quotaBytes','remainingBytes'\]/);
   assert.doesNotMatch(source, /storage_estimate:\[[^\]]*(?:user|prompt|answer|content|text)[^\]]*\]/);
 });
+
+
+test("diagnostic history is opened only after the installed-PWA identity gate", () => {
+  const start = source.indexOf("async function boot()");
+  const end = source.indexOf("document.querySelectorAll('nav button')", start);
+  assert.ok(start >= 0 && end > start);
+  const boot = source.slice(start, end);
+  assert.ok(boot.indexOf("if(!appOK())") < boot.indexOf("restoreDiagnosticHistory()"));
+  assert.ok(boot.indexOf("restoreDiagnosticHistory()") < boot.indexOf("diagnostic('page_open'"));
+  assert.doesNotMatch(source.slice(source.indexOf("window.addEventListener('unhandledrejection'")), /restoreDiagnosticHistory\\(\\);\\s*diagnostic\\('page_open'/);
+});
