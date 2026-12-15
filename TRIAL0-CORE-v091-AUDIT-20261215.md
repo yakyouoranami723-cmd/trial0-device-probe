@@ -282,3 +282,10 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - GLBアップロード待ちは解除。
 - 次の停止地点は、asset-integrity CI成功後にPages deployment成功を確認した時点。そこから先はiPhone 16 / iOS 26.6の既存ホーム画面PWAで本人の実機操作が必要。
 - WebGPU probeは別ページのままで、モデルを自動ダウンロードしない。実機でGPU adapter結果を得てから低メモリ候補の推論試験を検討する。
+
+
+### WebGPU診断ページの既存PWA導線（2026-12-15）
+- 作業branchのindex.htmlから `zerochi-webgpu-probe-v01.html` を開けるリンクを追加。
+- Service Worker v07のshell precacheに診断ページを追加。Core会話機能へ混ぜず、明示操作の時だけ実行される独立診断を維持。
+- 診断ページはモデルDL・推論・永続ストレージアクセスなし。adapter/device確認後にdeviceをdestroyする。
+- PWA launch testでリンクとshell登録を確認する。Pages branchへの公開は未実施。

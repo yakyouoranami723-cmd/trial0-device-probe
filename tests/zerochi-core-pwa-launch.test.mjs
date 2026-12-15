@@ -45,3 +45,12 @@ test("manifest identity and installed-PWA scope remain unchanged", () => {
   assert.equal(manifest.scope, "./");
   assert.equal(manifest.display, "standalone");
 });
+
+test("the existing PWA exposes the isolated no-download WebGPU probe", () => {
+  assert.ok(index.includes('href="./zerochi-webgpu-probe-v01.html"'));
+  assert.ok(index.includes("WebGPU端末診断（モデルDLなし）"));
+  assert.ok(sw.includes("'./zerochi-webgpu-probe-v01.html'"));
+  const shellLine = sw.split("\\n").find(line => line.startsWith("const SHELL_FILES")) || "";
+  assert.ok(shellLine.includes("zerochi-webgpu-probe-v01.html"));
+  assert.ok(!shellLine.includes("Zerochi.glb"));
+});

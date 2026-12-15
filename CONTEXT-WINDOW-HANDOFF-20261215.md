@@ -38,8 +38,8 @@ Repository: https://github.com/yakyouoranami723-cmd/trial0-device-probe
 
 ## 5. PWA接続のステージ状態
 作業branchには以下の案がある:
-- `index.html`: 既存PWAの中にCoreへの同一scopeリンク。
-- `sw.js`: shell v07。旧shell cacheは削除せず残す。Core HTMLはshell precache。GLBはinstall時にprecacheせず、初回取得成功時だけ専用cache `trial0-zerochi-assets-v01` に保存。model/runtime cacheに触れない。
+- `index.html`: 既存PWAの中にCoreとWebGPU診断への同一scopeリンク。
+- `sw.js`: shell v07。旧shell cacheは削除せず残す。Core HTMLとno-download WebGPU診断HTMLはshell precache。GLBはinstall時にprecacheせず、初回取得成功時だけ専用cache `trial0-zerochi-assets-v01` に保存。model/runtime cacheに触れない。
 - `manifest.webmanifest`: identity/scope変更なし。
 - Pages branchにはGLBが存在するが、Core HTMLとv07/indexリンクはまだ未反映。mainも触っていない。
 

@@ -2,7 +2,7 @@
 const CACHE_NAME = 'trial0-phase0-shell-v07';
 const LIB_CACHE_NAME = 'trial0-runtime-jsdelivr-v01';
 const ZEROCHI_ASSET_CACHE = 'trial0-zerochi-assets-v01';
-const SHELL_FILES = ['./', './index.html', './model-test.html', './model-test.js', './cache-inspector.js', './manifest.webmanifest', './icon.svg', './trial0-zerochi-core-v091.html'];
+const SHELL_FILES = ['./', './index.html', './model-test.html', './model-test.js', './cache-inspector.js', './manifest.webmanifest', './icon.svg', './trial0-zerochi-core-v091.html', './zerochi-webgpu-probe-v01.html'];
 const TRANSFORMERS_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
