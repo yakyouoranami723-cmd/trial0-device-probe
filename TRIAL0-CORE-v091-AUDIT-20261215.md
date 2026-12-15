@@ -71,11 +71,14 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 
 ### 端末診断・キャッシュ表示
 - 固定の5/5表示を廃止し、ModelRegistry.is_pipeline_cached_files() の実際のfiles[]から cached / required countを表示。
+- 必要ファイル一覧が空、またはfile名/cached状態の型が不正ならfail-closed。
+- allCached=trueだけでは起動を許可せず、files[]が非空で全ファイルcached=trueであることも要求。
+- 診断ログへallCached、cached数、required数、不足ファイル名（最大10件）を記録。会話内容は記録しない。
 - allCached=falseならモデルを起動せず、新規モデル取得もしない。
 - StorageManager.estimate()対応時に、サイト保存領域の使用量・上限・概算残量を端末内で表示。これはRAM/GPUメモリではない。
 - 診断ログはappOK()（既存のホーム画面PWA識別子確認）後に初めて復元・書き込み。通常Safariタブや無関係なページではlocalStorage診断領域に触れない。
 
-### 自動検証
+## 自動検証
 - GitHub Actions Run #18: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49452780363
 - Commit: ab4f2ff31d24e31d4864cc9b4d907bbe322d0e53
 - Result: **SUCCESS / 30 tests passed / 0 failed**
