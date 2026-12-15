@@ -398,7 +398,9 @@ async function stopAvatar(){if(avatar){avatar.stop();avatar=null;$('avatarStatus
 function greetAvatar(){if(!avatar)return;const a=avatar.actions;if(a.Greet){for(const action of Object.values(a))action.stop();a.Greet.reset().setLoop(2200,1).play();setTimeout(()=>{if(avatar===null||avatar.actions!==a)return;a.Greet.stop();a.Float?.reset().play();},3300);}}
 function tabs(name){activeTab=name;for(const n of ['talk','memory','keep'])$('tab-'+n).classList.toggle('hidden',n!==name);for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.tab===name?'true':'false');if(name!=='talk'&&avatar)stopAvatar();}
 async function boot(){
- $('mode').textContent=isPwa()?'ホーム画面PWA':'ブラウザ';if(!appOK()){$('gate').classList.remove('hidden');$('gateMessage').textContent='保存済みPWA識別子を確認できません。ここでは新個体を作成せず停止しました。';return;}
+ $('mode').textContent=isPwa()?'ホーム画面PWA':'ブラウザ';
+ if(!appOK()){$('gate').classList.remove('hidden');$('gateMessage').textContent='保存済みPWA識別子を確認できません。ここでは新個体を作成せず停止しました。';return;}
+ restoreDiagnosticHistory();diagnostic('page_open',{standalone:isPwa(),online:Boolean(navigator.onLine)});
  try{await initVault();$('app').classList.remove('hidden');diag.appVerified=true;renderChat();renderMemory();renderEngine();status('個体の暗号化記憶を読み込んだよ。AIを使うときだけ起動できる。');const p=await navigator.storage.persisted?.();$('persistStatus').textContent=p?'永続モード':'未許可・未確認';}
  catch(e){$('gate').classList.remove('hidden');$('gateMessage').textContent='個体データを安全に読み込めません：'+shortErr(e)+'。既存の保存領域は削除していません。';diagnostic('boot_error',{error:shortErr(e)});}
 }
@@ -417,7 +419,5 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&avatar){s
 window.addEventListener('pagehide',(event)=>{diagnostic('pagehide',{busy,persisted:Boolean(event.persisted)});});
 window.addEventListener('error',(event)=>{diagnostic('window_error',{message:String(event.message||'').slice(0,160),file:String(event.filename||'').split('/').pop(),line:Number(event.lineno)||0,column:Number(event.colno)||0});});
 window.addEventListener('unhandledrejection',(event)=>{diagnostic('unhandled_rejection',{error:shortErr(event.reason)});});
-restoreDiagnosticHistory();
-diagnostic('page_open',{standalone:isPwa(),online:Boolean(navigator.onLine)});
 boot();
 </script></body></html>
