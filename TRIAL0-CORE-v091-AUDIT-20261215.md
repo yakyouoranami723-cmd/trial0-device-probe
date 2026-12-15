@@ -97,3 +97,33 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 2. ルート直下へファイル名を変えず `Zerochi.glb` 単体をアップロード（ZIPではない）。Commitはこのbranchに限定し、`main`へ直接コミットしない。
 3. 期待サイズ `2,193,252 bytes`、SHA-256 `bc3c237f9384c449a17c3683bcec60b0aa2c4e96205806e76cd6ee2272a08021`、Git blob SHA-1 `615959a006ec4cc66f90081c21c0bff7bd40cd75` を照合する。
 4. GLB一致が確認できてから、こちらが同じPages branchに `trial0-zerochi-core-v091.html` を追加する。index.html / sw.js / manifest / existing PWA cacheは変更しない。
+
+
+---
+
+## v0.9.1 第3回監査・モデルキャッシュ判定のfail-closed化（2026-12-15）
+
+### 変更
+- ModelRegistryの結果が `allCached: true` でも、必要ファイル一覧が空なら起動不可。
+- files[]の各要素について、file名が文字列、cachedがbooleanであることを要求。
+- files[]が非空で、全要素cached=true、かつallCached=trueの3条件を満たす場合だけ起動許可。
+- 不足ファイル名を最大10件、cached数、required数、allCachedを端末内診断ログへ記録。
+- ModelRegistry API自体が例外を返した場合、cacheReady=falseに戻し、model_cache_check_failedとして短いエラー情報を記録して呼び出し元へ再throw。
+- 会話本文、回答、記憶本文は引き続き診断ログ対象外。
+
+### 追加検証
+- 空files + allCached=true → 拒否
+- すべてcached=true + allCached=true → 許可
+- malformed cached type → 拒否
+- allCached=trueだが1ファイル不足 → 拒否
+- ModelRegistry API例外 → cacheReady=false / failure log / callerへthrow
+- GitHub Actions Run #24: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49453773319
+- Commit: `f85e68369c969c02c398df6080a99092266f9716`
+- Result: **SUCCESS / 36 tests passed / 0 failed**
+- Run #22はVMの別realmで生成された配列・オブジェクトをNode assert.deepEqualで比較したテストハーネス側の問題。実装側ではなくJSON値比較に修正し、Run #24で全テスト成功。
+
+### 外部仕様確認
+- Transformers.js v4 ModelRegistry公式APIは `is_pipeline_cached_files()` が `allCached` と `files: [{file,cached}]` を返すと説明。
+- API reference: https://huggingface.co/docs/transformers.js/api/utils/model_registry
+- v4.3.2 release notes: https://github.com/huggingface/transformers.js/releases/tag/4.3.2
+- この外部仕様確認はAPIの形を裏付けるもの。iPhone実機のキャッシュ状態を確認したものではない。
