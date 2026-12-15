@@ -185,7 +185,7 @@ test("cache check rejects empty file inventories even if allCached is true", asy
   assert.equal(await h.run(), false);
   assert.equal(h.diag.cacheReady, false);
   assert.match(h.status.textContent, /必要ファイル一覧を確認できず/);
-  assert.deepEqual(h.logs.at(-1).details, { allCached: false, cached: 0, total: 0, missingFiles: [] });
+  assert.equal(JSON.stringify(h.logs.at(-1).details), JSON.stringify({ allCached: false, cached: 0, total: 0, missingFiles: [] }));
 });
 
 test("cache check rejects partial cache and records missing model file names", async () => {
@@ -199,9 +199,9 @@ test("cache check rejects partial cache and records missing model file names", a
   assert.equal(await h.run(), false);
   assert.equal(h.diag.cacheReady, false);
   assert.match(h.status.textContent, /1\/2 ファイル認識・不足あり/);
-  assert.deepEqual(h.logs.at(-1).details, {
+  assert.equal(JSON.stringify(h.logs.at(-1).details), JSON.stringify({
     allCached: false, cached: 1, total: 2, missingFiles: ["onnx/model_q4.onnx"]
-  });
+  }));
 });
 
 test("cache check records API failures and rethrows them to the caller", async () => {
