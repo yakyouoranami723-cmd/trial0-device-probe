@@ -73,6 +73,13 @@
 7. AIを起動して短い英語で1〜2回だけ生成。3回目は試さない。異常な発熱、画面停止、アプリ終了があれば中断。
 8. 「診断JSON」をコピーして共有。会話内容、記憶本文、パスフレーズは含めません。
 
+## 静的検証結果（2026-12-15）
+
+- GitHub Actions Run #4: SUCCESS
+- 9 tests passed / 0 failed
+- Run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49445280055
+- Verified static properties only; no iPhone execution, model inference, Key persistence, or GLB rendering has been proven by this run.
+
 ## 未確認
 
 - iPhone実機での個体初期化、CryptoKey再読込、localStorage診断ログの永続性。
