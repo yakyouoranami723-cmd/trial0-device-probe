@@ -7,9 +7,9 @@ Investigate why v0.9.3 loads the cached SmolLM2-135M model successfully but the 
 ## External technical research
 
 - WebKit Bug 304810 reports a WebAssembly compilation memory spike that caused the WebContent process to be killed on iOS 26.6.2 / iPhone 16 Pro. The report describes transient compiler allocations and distinguishes them from an application-level leak: https://bugs.webkit.org/show_bug.cgi?id=304810
-- ONNX Runtime issue #26827 reports severe CPU and memory usage in Safari/WebKit with WASM/JSEP execution, with iOS process termination: https://github.com/microsoft/onnxruntime/issues/26827
+- ONNX Runtime issue #26827 is primarily a JSEP-mode report; it explicitly says the standard non-JSEP WASM backend worked in its test. The current Zerochi profile sets Transformers.js `device:'wasm'`, so this issue is contextual only, not a direct match until the exact runtime bundle selected by v4.3.2 is confirmed: https://github.com/microsoft/onnxruntime/issues/26827
 - ONNX Runtime's browser support matrix lists WASM/CPU as supported on Safari iOS, but that is a compatibility statement, not a guarantee against memory-pressure termination: https://onnxruntime.ai/docs/get-started/with-javascript/web.html
-- These reports make WebKit/WASM execution pressure a credible hypothesis, not a proven cause for this specific device or model. The user device reports iOS 26.6, while the WebKit report cited iOS 26.6.2.
+- WebKit Bug 304810 is an SQLite/WebAssembly reproduction, not Transformers.js. It makes compiler-related WebKit memory pressure a plausible mechanism, but not a proven cause for this device/model. The user device reports iOS 26.6, while the repro cited iOS 26.6.2. The JSEP issue above must not be treated as a direct match for the current WASM profile.
 
 ## Candidate changes from v0.9.3
 
