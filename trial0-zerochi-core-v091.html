@@ -406,7 +406,7 @@ function tabs(name){activeTab=name;for(const n of ['talk','memory','keep'])$('ta
 async function boot(){
  $('mode').textContent=isPwa()?'ホーム画面PWA':'ブラウザ';
  if(!appOK()){$('gate').classList.remove('hidden');$('gateMessage').textContent='保存済みPWA識別子を確認できません。ここでは新個体を作成せず停止しました。';return;}
- restoreDiagnosticHistory();diagnostic('page_open',{standalone:isPwa(),online:Boolean(navigator.onLine)});
+ restoreDiagnosticHistory();installAppListeners();diagnostic('page_open',{standalone:isPwa(),online:Boolean(navigator.onLine)});
  try{await initVault();$('app').classList.remove('hidden');diag.appVerified=true;renderChat();renderMemory();renderEngine();status('個体の暗号化記憶を読み込んだよ。AIを使うときだけ起動できる。');const p=await navigator.storage.persisted?.();$('persistStatus').textContent=p?'永続モード':'未許可・未確認';}
  catch(e){$('gate').classList.remove('hidden');$('gateMessage').textContent='個体データを安全に読み込めません：'+shortErr(e)+'。既存の保存領域は削除していません。';diagnostic('boot_error',{error:shortErr(e)});}
 }
@@ -421,9 +421,11 @@ $('askPersist').addEventListener('click',async()=>{try{const ok=await navigator.
 $('makeBackup').addEventListener('click',makeBackup);$('shareBackup').addEventListener('click',shareBackup);$('previewRestore').addEventListener('click',previewRestore);$('applyRestore').addEventListener('click',applyRestore);for(const id of ['backupFile','restorePassword'])$(id).addEventListener('change',()=>{restoreObject=null;$('applyRestore').disabled=true;});
 $('copyDiagnostics').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(viewDiagnostics(),null,2));}catch(e){$('diagnostics').textContent='コピー失敗：'+shortErr(e);}});$('showDiagnostics').addEventListener('click',viewDiagnostics);
 $('showAvatar').addEventListener('click',showAvatar);$('hideAvatar').addEventListener('click',stopAvatar);$('greetAvatar').addEventListener('click',greetAvatar);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&avatar){stopAvatar();diagnostic('avatar_stopped_after_background');}if(document.hidden&&busy)diagnostic('background_during_operation');});
-window.addEventListener('pagehide',(event)=>{diagnostic('pagehide',{busy,persisted:Boolean(event.persisted)});});
-window.addEventListener('error',(event)=>{diagnostic('window_error',{message:String(event.message||'').slice(0,160),file:String(event.filename||'').split('/').pop(),line:Number(event.lineno)||0,column:Number(event.colno)||0});});
-window.addEventListener('unhandledrejection',(event)=>{diagnostic('unhandled_rejection',{error:shortErr(event.reason)});});
+function installAppListeners(){
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&avatar){stopAvatar();diagnostic('avatar_stopped_after_background');}if(document.hidden&&busy)diagnostic('background_during_operation');});
+ window.addEventListener('pagehide',(event)=>{diagnostic('pagehide',{busy,persisted:Boolean(event.persisted)});});
+ window.addEventListener('error',(event)=>{diagnostic('window_error',{message:String(event.message||'').slice(0,160),file:String(event.filename||'').split('/').pop(),line:Number(event.lineno)||0,column:Number(event.colno)||0});});
+ window.addEventListener('unhandledrejection',(event)=>{diagnostic('unhandled_rejection',{error:shortErr(event.reason)});});
+}
 boot();
 </script></body></html>
