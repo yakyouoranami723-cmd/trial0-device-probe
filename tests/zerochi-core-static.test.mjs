@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Script } from "node:vm";
+import { Script, runInNewContext } from "node:vm";
 
 const html = readFileSync(new URL("../trial0-zerochi-core-v091.html", import.meta.url), "utf8");
 const moduleOpen = '<script type="module">';
@@ -159,6 +159,57 @@ test("model cache check fails closed on missing or malformed file inventories an
   assert.match(source, /model_cache_check_finished:\['allCached','cached','total','missingFiles'\]/);
   assert.match(source, /missingFiles=files\.filter\(x=>x\?\.cached!==true\)\.map\(x=>x\.file\)\.slice\(0,10\)/);
   assert.match(source, /必要ファイル一覧を確認できず・起動拒否/);
+});
+
+
+function makeCacheCheckHarness(cacheResult, cacheError = null) {
+  const start = source.indexOf("async function cacheCheck()");
+  const end = source.indexOf("async function releaseModel()", start);
+  assert.ok(start >= 0 && end > start);
+  const logs = [];
+  const status = { textContent: "" };
+  const sandbox = {
+    ENGINE: { cache: async () => { if (cacheError) throw cacheError; return cacheResult; } },
+    PROFILE: { id: "test-profile" },
+    diag: {},
+    diagnostic: (name, details) => logs.push({ name, details }),
+    shortErr: (error) => String(error?.message || error),
+    $: () => status
+  };
+  runInNewContext(source.slice(start, end) + "\nglobalThis.testApi=cacheCheck;", sandbox);
+  return { run: sandbox.testApi, logs, status, diag: sandbox.diag };
+}
+
+test("cache check rejects empty file inventories even if allCached is true", async () => {
+  const h = makeCacheCheckHarness({ allCached: true, files: [] });
+  assert.equal(await h.run(), false);
+  assert.equal(h.diag.cacheReady, false);
+  assert.match(h.status.textContent, /必要ファイル一覧を確認できず/);
+  assert.deepEqual(h.logs.at(-1).details, { allCached: false, cached: 0, total: 0, missingFiles: [] });
+});
+
+test("cache check rejects partial cache and records missing model file names", async () => {
+  const h = makeCacheCheckHarness({
+    allCached: false,
+    files: [
+      { file: "config.json", cached: true },
+      { file: "onnx/model_q4.onnx", cached: false }
+    ]
+  });
+  assert.equal(await h.run(), false);
+  assert.equal(h.diag.cacheReady, false);
+  assert.match(h.status.textContent, /1\/2 ファイル認識・不足あり/);
+  assert.deepEqual(h.logs.at(-1).details, {
+    allCached: false, cached: 1, total: 2, missingFiles: ["onnx/model_q4.onnx"]
+  });
+});
+
+test("cache check records API failures and rethrows them to the caller", async () => {
+  const h = makeCacheCheckHarness(null, new Error("cache API unavailable"));
+  await assert.rejects(() => h.run(), /cache API unavailable/);
+  assert.equal(h.diag.cacheReady, false);
+  assert.equal(h.logs.at(-1).name, "model_cache_check_failed");
+  assert.equal(h.logs.at(-1).details.error, "cache API unavailable");
 });
 
 test("storage estimate is displayed locally and only numeric capacity metadata is logged", () => {
