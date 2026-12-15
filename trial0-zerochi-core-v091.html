@@ -400,7 +400,7 @@ async function showAvatar(){
   diagnostic('avatar_load_failed',{error:shortErr(e)});$('avatarStatus').textContent='3D表示できません：'+shortErr(e)+'。モデルファイルが同じフォルダにあるか確認してね。';
  }finally{busy=false;renderEngine();}
 }
-async function stopAvatar(){if(avatar){avatar.stop();avatar=null;$('avatarStatus').textContent='3Dを閉じたよ。AIの起動ができる。';diagnostic('avatar_released');}renderEngine();}
+async function stopAvatar(){if(avatar){const current=avatar;avatar=null;try{current.stop();$('avatarStatus').textContent='3Dを閉じたよ。AIの起動ができる。';diagnostic('avatar_released');}catch(e){try{current.renderer?.dispose();current.renderer?.forceContextLoss?.();}catch{}diagnostic('avatar_release_error',{error:shortErr(e)});$('avatarStatus').textContent='3D停止処理でエラー：'+shortErr(e)+'。GPUリソースの解放を再試行した。';}}renderEngine();}
 function greetAvatar(){if(!avatar)return;const a=avatar.actions;if(a.Greet){for(const action of Object.values(a))action.stop();a.Greet.reset().setLoop(2200,1).play();setTimeout(()=>{if(avatar===null||avatar.actions!==a)return;a.Greet.stop();a.Float?.reset().play();},3300);}}
 function tabs(name){activeTab=name;for(const n of ['talk','memory','keep'])$('tab-'+n).classList.toggle('hidden',n!==name);for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.tab===name?'true':'false');if(name!=='talk'&&avatar)stopAvatar();}
 async function boot(){
