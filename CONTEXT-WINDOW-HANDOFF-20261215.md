@@ -71,3 +71,17 @@ Repository: https://github.com/yakyouoranami723-cmd/trial0-device-probe
 - ツールが動いていない時にバックグラウンドで作業継続していると説明しない。
 - 次のセッションでは最初にこのhandoffと最新Work logを読み、GitHub branch headを再確認する。
 - 古い監査記録の「GLB upload待ち」は2026-12-15のアップロードによって解消。後続の最新追記を優先。
+
+
+## 10. Latest final release state (2026-12-15; supersedes earlier "not deployed" notes)
+- Pages branch `trial0-v0.2.1-diagnostics` final HEAD: `4358548dfdabe5c9e237a49b9184f1d7883299cd`.
+- Pages deployment Run #37 success: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49503136131.
+- Final published root contains `index.html`, `sw.js` v07, `manifest.webmanifest`, `Zerochi.glb`, `trial0-zerochi-core-v091.html`, and `zerochi-webgpu-probe-v01.html`.
+- Work branch final HEAD: `967551e5bc792e9295f6c35214b16992fd1c572b`; final CI #46: 57 passed / 0 failed — https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49502984960.
+- Both Core and WebGPU diagnostic now link back to `./`. Existing PWA home contains separate links to Core and no-download probe.
+- Manifest blob unchanged: `28895fa519965bffd840bceee19abd5f1d58b6e3`; GLB blob unchanged: `615959a006ec4cc66f90081c21c0bff7bd40cd75` (2,193,252 bytes). `main` remains unchanged.
+
+### Exact user operation now required
+Use the **existing iPhone Home Screen PWA**, not a fresh icon or standalone Safari tab. Re-open it once if its home screen does not yet show the two new links, allowing the v07 Service Worker to take over. Then run `WebGPU端末診断（モデルDLなし）` and copy the JSON. Return to the PWA home and open Core; check PWA marker / individual ID before touching stored data. Next render Float/Greet from the original GLB and close the avatar. Check memory/backup without restoring. Leave model inference until after, and only start the pre-existing 135M profile if cache inventory says all files are already present. If anything fails, stop and share only the diagnostic JSON / screen, not a password or private memory content.
+
+The probe's PASS does not guarantee a model will fit. 57 CI tests and successful Pages deployment are static/source hosting validation, not real device validation.

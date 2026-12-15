@@ -289,3 +289,29 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - Service Worker v07のshell precacheに診断ページを追加。Core会話機能へ混ぜず、明示操作の時だけ実行される独立診断を維持。
 - 診断ページはモデルDL・推論・永続ストレージアクセスなし。adapter/device確認後にdeviceをdestroyする。
 - PWA launch testでリンクとshell登録を確認する。Pages branchへの公開は未実施。
+
+
+---
+
+## Pages deployment completed and next real-device gate (2026-12-15)
+
+### Published release
+- Final Pages branch: `trial0-v0.2.1-diagnostics`
+- Final Pages commit: `4358548dfdabe5c9e237a49b9184f1d7883299cd`
+- GitHub Pages Run #37: **SUCCESS** — https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49503136131
+- Initial Pages Run #36: **SUCCESS** — https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49502687514
+- Published assets: existing index.html, SW v07, Core v0.9.1, WebGPU probe v0.1, approved Zerochi.glb; original manifest unchanged.
+- Both Core and WebGPU probe now have an explicit link back to the PWA root.
+- No change to `main`.
+
+### Verification
+- Work branch final commit: `967551e5bc792e9295f6c35214b16992fd1c572b`
+- CI Run #43: 55/55 success, including GLB SHA-256, GLB header/JSON/rig/animation tests.
+- CI Run #44: 55/56; one newly added test assertion failed because it parsed the shell list using an incorrectly escaped newline literal. This was a test-harness-only failure, not an application/runtime failure.
+- CI Run #45 after correction: 56/56 success.
+- CI Run #46 after adding Core/probe return-home links: **57/57 success** — https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49502984960
+
+### Manual iPhone gate
+Next validation must use the existing Home Screen PWA on iPhone 16 / iOS 26.6. First execute the no-download WebGPU probe and copy its JSON. Then verify the Core's PWA/identity gate, render the original GLB and play Float/Greet, close the avatar, then perform non-destructive memory/backup checks. Backup restore remains prohibited for the first pass. Existing 135M WASM inference may only be tried if the pre-existing model cache is fully present; no model download is triggered. Stop on any cache-miss, PWA identity-gate failure, blank avatar, WebGL error, or page termination and collect the diagnostics.
+
+GitHub CI success and Pages deployment success do not imply iPhone runtime success.

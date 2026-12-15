@@ -116,3 +116,30 @@
 - 完全オフライン稼働、Firebase、音声、検索、Light/Otoとの共有。
 
 静的検査やGitHub Actions成功はiPhone実機合格を意味しません。
+
+## 公開状態の最終確認（2026-12-15）
+
+<badge>2026-12-15 公開成功</badge>
+
+既存のGitHub Pages / Home Screen PWA内にTrial Zero Core v0.9.1と、独立したWebGPU診断ページを公開済みです。公開先は新規アプリや新しいアイコンではなく、これまでのPWAと同じorigin / scopeです。
+
+- PWA公開ブランチの最終commit: `4358548dfdabe5c9e237a49b9184f1d7883299cd`
+- GitHub Pages deployment Run #37: **SUCCESS** — https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49503136131
+- 直前の初回公開 Run #36もSUCCESS — https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49502687514
+- 最終回帰検査 Run #46: **57 tests passed / 0 failed** — https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49502984960
+- 作業ブランチ最終commit: `967551e5bc792e9295f6c35214b16992fd1c572b`
+- `main` は変更していません。
+
+公開したファイルは既存 `index.html`、Service Worker v07、Core v0.9.1、no-download WebGPU probe、既にアップロードされていたGLBです。CoreとWebGPU診断の両方にPWAトップへ戻るリンクも追加しました。Manifestはid/start_url/scope/displayを含め、元のblob SHA `28895fa519965bffd840bceee19abd5f1d58b6e3` のまま変更していません。GLBも元ファイルのままで、2,193,252 bytes / Git blob SHA `615959a006ec4cc66f90081c21c0bff7bd40cd75` です。
+
+### 次の段階はiPhone実機確認
+
+1. **これまで使っていた同じホーム画面PWAのアイコン**から開く。新しいアイコンを追加したり、Safariの通常タブを新しく作ったり、サイトデータを消したりしない。
+2. トップ画面に「WebGPU端末診断（モデルDLなし）」が出ていることを確認。表示されない場合はアプリを一度閉じて同じアイコンから再度開く。まだ出なければ操作を止めて画面を共有する。
+3. WebGPU診断を実行し、表示されたJSONをコピーする。診断はモデルDL・推論を行わず、Adapter/Device確認後にDeviceを解放する。成功してもQwen 0.5B/1.5Bがロードできるという意味ではない。
+4. トップへ戻り「ゼロちCore v0.9.1」を開く。個体IDと「ホーム画面PWA」の状態が確認できなければ先へ進まず、画面を共有する。
+5. Coreの3D欄で正式採用GLBのFloat/Greetを確認し、最後に「3Dを閉じる」。これはWebGL描画・メモリの実機検証。失敗時は診断JSONをコピーし、何度も再試行しない。
+6. 会話・記憶のテストは機密情報を使わずに行う。バックアップは作成と復号プレビューまで。**復元ボタンはまだ押さない。**
+7. AI起動は最後。既存のSmolLM2-135Mモデルが完全にキャッシュ済みと確認できたときだけ試す。Coreは不足モデルを自動DLしない。キャッシュ不足の表示なら起動を繰り返さず停止する。起動できた場合も一度につき最大2回答。
+
+今回の57件はNode上の静的・回帰テストです。iPhone Safari/WebKit実機のWebGPU、暗号鍵永続性、GLB表示、FPS、WASM推論・速度、バックグラウンド復帰はまだ検証されていません。
