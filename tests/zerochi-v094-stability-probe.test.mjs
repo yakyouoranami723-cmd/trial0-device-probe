@@ -88,3 +88,9 @@ test("v0.9.3 source and diagnostics are not modified by the v0.9.4 candidate", (
   assert.match(source, /trial0-zerochi-diagnostics-v094/);
   assert.doesNotMatch(source, /trial0-zerochi-diagnostics-v093/);
 });
+
+test("diagnostic counters can be reconstructed from the retained event trail", () => {
+  assert.match(source, /diag\.modelLoads=diag\.steps\.filter\(x=>x\.name==='model_loaded'\)\.length/);
+  assert.match(source, /diag\.modelGenerations=diag\.steps\.filter\(x=>x\.name==='generation_started'\)\.length/);
+  assert.match(source, /diag\.interruptions=diag\.steps\.reduce/);
+});
