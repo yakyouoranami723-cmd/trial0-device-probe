@@ -78,7 +78,7 @@ test("model generation cap remains two replies per load", () => {
 });
 
 test("diagnostic event allowlist excludes message and memory content", () => {
-  assert.match(source, /会話本文・AI回答・長期記憶・パスフレーズは記録しない/);
+  assert.match(html, /会話本文・AI回答・長期記憶・パスフレーズは記録しない/);
   assert.match(source, /const fields=DIAG_FIELDS\[name\]\|\|\[\]/);
   assert.doesNotMatch(source, /diagnostic\('generation_started',\{[^}]*user:/);
   assert.doesNotMatch(source, /diagnostic\('memory_saved',\{[^}]*value:/);
