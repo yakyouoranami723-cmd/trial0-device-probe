@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
 
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -12,6 +13,10 @@ test("existing PWA home page has an in-scope direct link to Zerochi Core", () =>
   assert.match(index, /個体AI：ゼロち/);
   assert.match(core, /ROOT='\/trial0-device-probe\/'/);
   assert.match(core, /APP_MARKER='trial0-v083-canonical-pwa'/);
+});
+
+test("staged service worker source parses without executing browser APIs", () => {
+  assert.doesNotThrow(() => new Script(sw));
 });
 
 test("service worker v07 precaches the Core HTML but not the large GLB", () => {
