@@ -83,3 +83,35 @@ test("diagnostic event allowlist excludes message and memory content", () => {
   assert.doesNotMatch(source, /diagnostic\('generation_started',\{[^}]*user:/);
   assert.doesNotMatch(source, /diagnostic\('memory_saved',\{[^}]*value:/);
 });
+
+test("backup payload validation rejects malformed base64 and oversized records", () => {
+  assert.match(source, /function strictBackupBytes/);
+  assert.match(source, /function validateBackupIdentity/);
+  assert.match(source, /function validateBackupTurn/);
+  assert.match(source, /function validateBackupMemory/);
+  assert.match(source, /turns.length>10000/);
+  assert.match(source, /memories.length>5000/);
+});
+
+test("restore writes identity, conversations and memories in one transaction", () => {
+  const start = source.indexOf("function commitRestoreTransaction(");
+  const end = source.indexOf("async function applyRestore()", start);
+  assert.ok(start >= 0 && end > start);
+  const fn = source.slice(start, end);
+  assert.match(fn, /db.transaction\(\['vault','turns','memories'\],'readwrite'\)/);
+  assert.match(fn, /getAllKeys\(\)/);
+  assert.match(fn, /objectStore\('turns'\)\.add\(/);
+  assert.match(fn, /objectStore\('memories'\)\.add\(/);
+  assert.match(fn, /別個体の復元先に既存データが見つかりました/);
+});
+
+test("restore encrypts all records before opening the write transaction", () => {
+  const start = source.indexOf("async function applyRestore()");
+  const end = source.indexOf("function viewDiagnostics()", start);
+  assert.ok(start >= 0 && end > start);
+  const fn = source.slice(start, end);
+  assert.ok(fn.indexOf("for(const t of missingT)") < fn.indexOf("commitRestoreTransaction("));
+  assert.ok(fn.indexOf("for(const m of missingM)") < fn.indexOf("commitRestoreTransaction("));
+  assert.ok(fn.indexOf("await seal(source.identity)") < fn.indexOf("commitRestoreTransaction("));
+  assert.match(fn, /保存は一括トランザクションで行い/);
+});
