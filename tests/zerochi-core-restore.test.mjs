@@ -110,7 +110,7 @@ test("different-identity restore replaces identity and adds records in one commi
   const db = new MockDb({ vault: initialVault });
   await apiFor(db).commitRestoreTransaction(
     false,
-    { id: "identity", box: { id: "imported-identity" } },
+    { id: "imported-identity" },
     [{ id: "turn-2", box: { encrypted: "turn" } }],
     [{ id: "memory-2", box: { encrypted: "memory" } }]
   );
