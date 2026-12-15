@@ -169,5 +169,6 @@ test("diagnostic history is opened only after the installed-PWA identity gate", 
   const boot = source.slice(start, end);
   assert.ok(boot.indexOf("if(!appOK())") < boot.indexOf("restoreDiagnosticHistory()"));
   assert.ok(boot.indexOf("restoreDiagnosticHistory()") < boot.indexOf("diagnostic('page_open'"));
-  assert.doesNotMatch(source.slice(source.indexOf("window.addEventListener('unhandledrejection'")), /restoreDiagnosticHistory\\(\\);\\s*diagnostic\\('page_open'/);
+  const diagnosticCall = source.indexOf("restoreDiagnosticHistory();diagnostic('page_open'");
+  assert.ok(diagnosticCall > start && diagnosticCall < end, "diagnostics must initialize only inside the verified PWA boot path");
 });
