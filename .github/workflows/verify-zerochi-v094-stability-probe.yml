@@ -1,0 +1,28 @@
+name: Verify Zerochi Core v0.9.4 WASM stability probe
+
+on:
+  push:
+    branches:
+      - work/zerochi-v094-wasm-stability-probe-20261216
+    paths:
+      - "trial0-zerochi-core-v094-stability-probe.html"
+      - "tests/zerochi-v094-stability-probe.test.mjs"
+      - ".github/workflows/verify-zerochi-v094-stability-probe.yml"
+  pull_request:
+    paths:
+      - "trial0-zerochi-core-v094-stability-probe.html"
+      - "tests/zerochi-v094-stability-probe.test.mjs"
+      - ".github/workflows/verify-zerochi-v094-stability-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test tests/zerochi-v094-stability-probe.test.mjs
