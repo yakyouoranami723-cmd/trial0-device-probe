@@ -30,7 +30,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:310px;overflow:auto;b
 <section class="panel"><h2>登録済みの記憶</h2><div id="memList" class="small">まだありません。</div><p class="help">「参照停止」は検索に使わないだけでデータは残る。「完全削除」はこのPWA内の当該レコードだけを削除する。過去の手動バックアップには影響しない。</p></section>
 </div>
 <div id="tab-keep" class="hidden">
-<section class="panel"><h2>個体とモデル接続</h2><div class="line"><span>個体ID</span><span id="identityId" class="small"></span></div><div class="line"><span>エンジン</span><span>Transformers.js v4.3.2</span></div><div class="line"><span>現在のプロファイル</span><span>SmolLM2-135M / WASM q4f16</span></div><div class="line"><span>会話・記憶の保管</span><span>IndexedDB + AES-GCM</span></div><div class="line"><span>ストレージ保護モード</span><span id="persistStatus">確認前</span></div><div class="buttons"><button id="checkCache" class="secondary">モデルキャッシュを確認</button><button id="askPersist" class="secondary">永続保存をリクエスト</button></div><p class="small">モデル交換はプロファイルと接続アダプターで実現する構造。今回別モデルの動作は未確認で、自動切替しない。端末のRAMは測定しない。</p></section>
+<section class="panel"><h2>個体とモデル接続</h2><div class="line"><span>個体ID</span><span id="identityId" class="small"></span></div><div class="line"><span>エンジン</span><span>Transformers.js v4.3.2</span></div><div class="line"><span>現在のプロファイル</span><span>SmolLM2-135M / WASM q4f16</span></div><div class="line"><span>会話・記憶の保管</span><span>IndexedDB + AES-GCM</span></div><div class="line"><span>ストレージ保護モード</span><span id="persistStatus">確認前</span></div><div class="line"><span>保存領域の概算</span><span id="storageEstimate">未確認</span></div><div class="buttons"><button id="checkCache" class="secondary">モデルキャッシュを確認</button><button id="checkStorage" class="secondary">保存容量を確認</button><button id="askPersist" class="secondary">永続保存をリクエスト</button></div><p class="small">モデル交換はプロファイルと接続アダプターで実現する構造。今回別モデルの動作は未確認で、自動切替しない。端末のRAMは測定しない。</p></section>
 <section class="panel"><h2>暗号化バックアップ</h2><p class="small">個体・会話・記憶をAES-256-GCMで暗号化し、パスフレーズ由来の鍵でバックアップする。モデル117MB本体はバックアップ対象外。鍵を忘れると復号できない。外部へ自動送信しない。</p><label for="backupPassword">バックアップ用パスフレーズ（12文字以上）</label><input type="password" id="backupPassword" autocomplete="new-password" placeholder="パスフレーズを入力"><div class="buttons"><button id="makeBackup">暗号バックアップを作成</button><button id="shareBackup" class="secondary hidden">共有メニューで保存</button></div><p id="backupStatus" class="small"></p></section>
 <section class="panel"><h2>バックアップの内容を確認して復元</h2><p class="small">まず復号して件数・個体IDを確認。復元ボタンを押すまで現在のデータを書き換えない。同じ個体のレコードは未登録分だけ追加する。別個体への復元は、この環境に会話と記憶がない場合だけ許可。</p><input id="backupFile" type="file" accept=".json,application/json"><label for="restorePassword">復元用パスフレーズ</label><input id="restorePassword" type="password" autocomplete="off"><div class="buttons"><button id="previewRestore" class="secondary">内容を確認（書き込まない）</button><button id="applyRestore" disabled>確認したバックアップを復元</button></div><p id="restoreStatus" class="small"></p></section>
 <section class="panel"><h2>診断と保全</h2><p class="small">モデル再ダウンロード・Service Workerの新規登録・既存キャッシュ削除は一切しない。診断ログは端末内に最大55件保存し、時刻・処理段階・件数・短いエラー情報だけを記録する。会話本文・AI回答・長期記憶・パスフレーズは記録しない。ログは暗号化Vaultとは別の端末内メタデータで、サイトデータ消去時に失われる場合がある。</p><div class="buttons"><button id="copyDiagnostics" class="secondary">診断JSONをコピー</button><button id="showDiagnostics" class="secondary">診断を表示</button></div><pre id="diagnostics">未表示</pre></section>
@@ -74,7 +74,7 @@ const DIAG_FIELDS={
  encrypted_backup_created:['turns','memories'],backup_imported:['addedTurns','addedMemories'],
  model_dispose_error:['error'],model_disposed:[],avatar_loaded:['animations'],avatar_released:[],
  avatar_stopped_after_background:[],background_during_operation:[],pagehide:['busy','persisted'],
- window_error:['message','file','line','column'],unhandled_rejection:['error']
+ window_error:['message','file','line','column'],unhandled_rejection:['error'],storage_estimate:['usageBytes','quotaBytes','remainingBytes']
 };
 const diag={version:VERSION,appVerified:false,modelProfile:PROFILE.id,modelDownloadAttempted:false,
  steps:[],modelLoads:0,modelGenerations:0,interruptions:0,restoreChecks:0,
@@ -182,10 +182,31 @@ const ENGINE_ADAPTERS={
  }
 };
 const ENGINE=ENGINE_ADAPTERS[PROFILE.adapter];
-async function cacheCheck(){diagnostic('model_cache_check_started');const result=await ENGINE.cache(PROFILE);$('cacheStatus').textContent=result.allCached?'5/5 認識':'不足あり';diag.cacheReady=Boolean(result.allCached);diagnostic('model_cache_check_finished',{allCached:Boolean(result.allCached)});return Boolean(result.allCached);}
+function formatStorageBytes(value){
+ if(!Number.isFinite(value)||value<0)return '不明';
+ const mb=value/(1024*1024);return mb>=1024?(mb/1024).toFixed(2)+' GB':mb.toFixed(1)+' MB';
+}
+async function checkStorage(){
+ const target=$('storageEstimate');target.textContent='確認中…';
+ try{
+  if(!navigator.storage?.estimate)throw Error('このブラウザは保存容量の見積もりに対応していません');
+  const estimate=await navigator.storage.estimate(),usage=Number(estimate.usage),quota=Number(estimate.quota);
+  if(!Number.isFinite(usage)||!Number.isFinite(quota))throw Error('保存容量の見積もり値を取得できません');
+  const remaining=Math.max(0,quota-usage);
+  target.textContent=formatStorageBytes(usage)+'使用 / '+formatStorageBytes(quota)+'上限（残り約'+formatStorageBytes(remaining)+'）';
+  diagnostic('storage_estimate',{usageBytes:Math.round(usage),quotaBytes:Math.round(quota),remainingBytes:Math.round(remaining)});
+ }catch(e){target.textContent='確認できません：'+shortErr(e);}
+}
+async function cacheCheck(){
+ diagnostic('model_cache_check_started');
+ const result=await ENGINE.cache(PROFILE),files=Array.isArray(result?.files)?result.files:[];
+ const cached=files.filter(x=>x?.cached===true).length,total=files.length,allCached=Boolean(result?.allCached);
+ $('cacheStatus').textContent=total?cached+'/'+total+' ファイル認識'+(allCached?'・全保存済み':'・不足あり'):(allCached?'全ファイル保存済み':'不足あり・自動取得なし');
+ diag.cacheReady=allCached;diagnostic('model_cache_check_finished',{allCached,cached,total});return allCached;
+ }
 async function releaseModel(){if(!model)return;const old=model;model=null;generations=0;try{await ENGINE.release(old);diagnostic('model_disposed');}catch(e){diagnostic('model_dispose_error',{error:shortErr(e)});}renderEngine();}
 async function loadModel(){if(busy||model)return;busy=true;renderEngine();status('既存キャッシュを確認してCPU/WASMを起動中…');const t=performance.now();let stage='cache_check';diagnostic('model_load_started');
- try{if(avatar)await stopAvatar();if(!(await cacheCheck()))throw Error('モデルが5/5キャッシュ済みではありません。新たに取得しません。');stage='model_init';diagnostic('model_engine_init_started');model=await ENGINE.load(PROFILE);generations=0;diag.modelLoads++;diagnostic('model_loaded',{ms:Math.round(performance.now()-t)});status('AIを起動したよ。最大2回の生成後に解放するよ。');}
+ try{if(avatar)await stopAvatar();if(!(await cacheCheck()))throw Error('必要なモデルファイルがすべてキャッシュ済みではありません。新たに取得しません。');stage='model_init';diagnostic('model_engine_init_started');model=await ENGINE.load(PROFILE);generations=0;diag.modelLoads++;diagnostic('model_loaded',{ms:Math.round(performance.now()-t)});status('AIを起動したよ。最大2回の生成後に解放するよ。');}
  catch(e){diag.loadError=shortErr(e);diagnostic('model_load_failed',{stage,error:shortErr(e)});status('AI起動に失敗：'+shortErr(e)+'。キャッシュは削除していません。');}
  finally{busy=false;renderEngine();}}
 async function generateAnswer(t){
@@ -383,6 +404,7 @@ async function boot(){
 }
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>tabs(b.dataset.tab)));
 $('loadModel').addEventListener('click',loadModel);$('releaseModel').addEventListener('click',async()=>{busy=true;await releaseModel();busy=false;renderEngine();status('AIを手動で解放したよ。');});
+$('checkStorage').addEventListener('click',checkStorage);
 $('send').addEventListener('click',async()=>{const s=$('message').value.trim();if(!s||busy)return;$('message').value='';await sendTurn(s);renderEngine();});
 $('recoverPending').addEventListener('click',async()=>{await sendTurn(turns.at(-1)?.user||'',true);renderEngine();});
 $('discardPending').addEventListener('click',async()=>{const t=turns.at(-1);if(!t||t.state!=='interrupted')return;t.state='held';await saveRecord('turns',t);renderChat();status('未完了質問は記録として保留した。');renderEngine();});
