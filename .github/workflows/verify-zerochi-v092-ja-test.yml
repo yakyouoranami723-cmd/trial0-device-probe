@@ -1,0 +1,28 @@
+name: Verify Zerochi Core v0.9.2 Japanese test candidate
+
+on:
+  push:
+    branches:
+      - work/zerochi-v092-ja-test-20261215
+    paths:
+      - "trial0-zerochi-core-v092-ja-test.html"
+      - "tests/zerochi-v092-ja-test.test.mjs"
+      - ".github/workflows/verify-zerochi-v092-ja-test.yml"
+  pull_request:
+    paths:
+      - "trial0-zerochi-core-v092-ja-test.html"
+      - "tests/zerochi-v092-ja-test.test.mjs"
+      - ".github/workflows/verify-zerochi-v092-ja-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test tests/zerochi-v092-ja-test.test.mjs
