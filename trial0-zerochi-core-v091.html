@@ -275,7 +275,7 @@ function validateBackupTurn(v,ids){
     !(v.origin===null||v.origin==='rule'||v.origin==='llm')||
     !Number.isInteger(v.retryCount??0)||(v.retryCount??0)<0||(v.retryCount??0)>100)throw Error('会話レコードの形式が不正');
  const out={id:v.id,createdAt:v.createdAt,user:v.user,answer:v.answer,state:v.state,origin:v.origin??null,retryCount:v.retryCount??0};
- for(const key of ['startedAt','finishedAt','interruptedAt'])if(v[key]!==undefined){if(!validBackupDate(v[key]))throw Error('会話日時の形式が不正');out[key]=v[key];}
+ for(const key of ['startedAt','finishedAt','interruptedAt','heldAt'])if(v[key]!==undefined){if(!validBackupDate(v[key]))throw Error('会話日時の形式が不正');out[key]=v[key];}
  if(v.elapsedMs!==undefined){if(!Number.isFinite(v.elapsedMs)||v.elapsedMs<0||v.elapsedMs>86_400_000)throw Error('会話時間の形式が不正');out.elapsedMs=v.elapsedMs;}
  if(v.error!==undefined){if(typeof v.error!=='string'||v.error.length>240)throw Error('会話エラー情報の形式が不正');out.error=v.error;}
  ids.add(v.id);return out;
