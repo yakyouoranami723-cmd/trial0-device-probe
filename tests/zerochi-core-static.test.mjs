@@ -69,7 +69,7 @@ test("model loading requires the pre-existing cache and refuses a cache miss", (
   const end = source.indexOf("async function generateAnswer", start);
   const load = source.slice(start, end);
   assert.ok(load.indexOf("cacheCheck()") < load.indexOf("ENGINE.load(PROFILE)"));
-  assert.match(load, /モデルが5\/5キャッシュ済みではありません。新たに取得しません。/);
+  assert.match(load, /必要なモデルファイルがすべてキャッシュ済みではありません。新たに取得しません。/);
 });
 
 test("model generation cap remains two replies per load", () => {
@@ -144,4 +144,19 @@ test("failed avatar loading releases a partially created WebGL renderer", () => 
   assert.match(fn, /renderer\.dispose\(\)/);
   assert.match(fn, /renderer\.forceContextLoss\?\.\(\)/);
   assert.match(fn, /finally\{busy=false;renderEngine\(\);\}/);
+});
+
+
+test("model cache UI reports actual cached and required file counts", () => {
+  assert.match(source, /files\.filter\(x=>x\?\.cached===true\)\.length/);
+  assert.match(source, /cached\+'\/'\+total/);
+  assert.doesNotMatch(source, /5\/5 認識/);
+});
+
+test("storage estimate is displayed locally and only numeric capacity metadata is logged", () => {
+  assert.match(html, /id="storageEstimate"/);
+  assert.match(html, /id="checkStorage"/);
+  assert.match(source, /navigator\.storage\?\.estimate/);
+  assert.match(source, /storage_estimate:\['usageBytes','quotaBytes','remainingBytes'\]/);
+  assert.doesNotMatch(source, /storage_estimate:\[[^\]]*(?:user|prompt|answer|content|text)[^\]]*\]/);
 });
