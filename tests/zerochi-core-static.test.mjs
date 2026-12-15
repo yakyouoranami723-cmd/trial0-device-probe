@@ -125,6 +125,33 @@ test("memory visibility changes are persisted before mutating the in-memory row"
   assert.ok(fn.indexOf("await saveRecord('memories',next)") < fn.indexOf("Object.assign(m,next)"));
 });
 
+
+test("discarding an interrupted turn persists before changing in-memory state", () => {
+  const start = source.indexOf("$('discardPending').addEventListener");
+  const end = source.indexOf("$('addMemory').addEventListener", start);
+  assert.ok(start >= 0 && end > start);
+  const handler = source.slice(start, end);
+  assert.ok(handler.indexOf("await saveRecord('turns',next)") < handler.indexOf("Object.assign(t,next)"));
+  assert.match(handler, /catch\(e\)/);
+  assert.match(handler, /中断状態は変更していません/);
+  assert.match(source, /turn_held:\[\]/);
+});
+
+test("restore reports whether the atomic transaction committed before a later UI reload error", () => {
+  const start = source.indexOf("async function applyRestore()");
+  const end = source.indexOf("function viewDiagnostics()", start);
+  assert.ok(start >= 0 && end > start);
+  const fn = source.slice(start, end);
+  assert.match(fn, /let committed=false/);
+  assert.ok(fn.indexOf("await commitRestoreTransaction") < fn.indexOf("committed=true"));
+  assert.ok(fn.indexOf("committed=true") < fn.indexOf("diagnostic\('backup_imported'"));
+  assert.match(fn, /復元データは端末内へ保存済みですが、画面への再読込に失敗しました/);
+});
+
+test("encrypted backup validation preserves the held-turn timestamp", () => {
+  assert.match(source, /\['startedAt','finishedAt','interruptedAt','heldAt'\]/);
+});
+
 test("failed retry persistence remains visible as an interrupted turn", () => {
   const start = source.indexOf("if(isRetry){");
   const end = source.indexOf("const t={id:crypto.randomUUID()", start);
