@@ -277,7 +277,7 @@ test("diagnostic history and all diagnostic event listeners are gated by install
   const start = source.indexOf("async function boot()");
   const end = source.indexOf("document.querySelectorAll('nav button')", start);
   const listenerStart = source.indexOf("function installAppListeners()");
-  const listenerEnd = source.indexOf("async function boot()", listenerStart);
+  const listenerEnd = source.indexOf("\n}\nboot();", listenerStart);
   assert.ok(start >= 0 && end > start && listenerStart >= 0 && listenerEnd > listenerStart);
   const boot = source.slice(start, end);
   const listeners = source.slice(listenerStart, listenerEnd);
