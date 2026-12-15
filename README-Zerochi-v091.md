@@ -55,7 +55,7 @@
 ## 推論と保存の現在仕様
 
 - Transformers.js 4.3.2 / SmolLM2-135M-Instruct-ONNX / CPU-WASM / q4f16。
-- Transformers.js の ModelRegistry.is_pipeline_cached_files() で実際の必要ファイルとキャッシュ状態を確認。画面には「保存済み数 / 必要数」を動的表示し、allCached=false なら起動を拒否してモデルを新規取得しません。
+- Transformers.js の ModelRegistry.is_pipeline_cached_files() で実際の必要ファイルとキャッシュ状態を確認。必要ファイル一覧が空・不正ならfail-closed。全ファイルの cached=true と allCached=true の両方を要求し、不足ファイル名（最大10件）と保存済み数 / 必要数を端末内診断ログへ記録。条件を満たさなければ起動を拒否してモデルを新規取得しません。
 - 1回のモデル起動につき最大2回の自由生成後に自動解放。3回目は同じ起動で実行しません。
 - 送信前にpending状態を端末内保存。処理中断時は自動再送せず、本人が確認して手動再送。
 - 日本語の簡単な挨拶・記憶照会は決定的ルール。135Mモデルの自由会話は英語中心で、日本語の品質を保証しません。
