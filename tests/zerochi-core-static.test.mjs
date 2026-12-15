@@ -162,6 +162,31 @@ test("failed retry persistence remains visible as an interrupted turn", () => {
   assert.match(fn, /再送を開始できませんでした/);
 });
 
+
+test("avatar teardown nulls the active instance first and retries renderer disposal on failure", () => {
+  const start = source.indexOf("async function stopAvatar()");
+  const end = source.indexOf("function greetAvatar()", start);
+  assert.ok(start >= 0 && end > start);
+  const fn = source.slice(start, end);
+  assert.ok(fn.indexOf("avatar=null") < fn.indexOf("current.stop()"));
+  assert.match(fn, /current\.renderer\?\.dispose\(\)/);
+  assert.match(fn, /current\.renderer\?\.forceContextLoss\?\.\(\)/);
+  assert.match(fn, /diagnostic\('avatar_release_error'/);
+});
+
+test("maintenance failures are recorded using error-only diagnostic fields", () => {
+  for (const event of [
+    "storage_estimate_failed", "backup_creation_failed", "restore_preview_failed",
+    "restore_failed", "memory_save_failed", "memory_visibility_failed",
+    "memory_delete_failed", "avatar_load_failed", "avatar_release_error", "turn_hold_failed"
+  ]) {
+    assert.match(source, new RegExp(event + ":\\['error'\\]"));
+  }
+  assert.match(source, /diagnostic\('storage_estimate_failed',\{error:shortErr\(e\)\}\)/);
+  assert.match(source, /diagnostic\('restore_failed',\{committed,error:shortErr\(e\)\}\)/);
+  assert.doesNotMatch(source, /(?:storage_estimate_failed|backup_creation_failed|restore_preview_failed):\[[^\]]*(?:user|prompt|answer|content|text)[^\]]*\]/);
+});
+
 test("failed avatar loading releases a partially created WebGL renderer", () => {
   const start = source.indexOf("async function showAvatar()");
   const end = source.indexOf("async function stopAvatar()", start);
