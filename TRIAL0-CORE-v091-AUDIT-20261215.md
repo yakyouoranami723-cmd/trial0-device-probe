@@ -216,3 +216,33 @@ Libraryの trial0-zerochi-core-v090.zip をmaterializeし、ZIP内部を直接�
 - 新規ホーム画面アイコン追加も行わない。
 - 公開時に、既存PWAのscope内でCoreへ到達できるリンク導線と、Service Worker更新時に既存モデルキャッシュを消さない方法を追加検証する。
 - 起動導線の方法が確定するまでは、Core HTML/GLBをPages branchへ公開しない。
+
+
+---
+
+## 起動導線のステージング・非破壊Service Worker案（2026-12-15）
+
+### 発見事項
+- 現行index.html / model-test.htmlにはCoreへのリンクもURL入力欄もなく、既存PWAから新規Core HTMLへ移動する方法が存在しない。
+- 以前のREADMEにあった「ページ移動欄へファイル名を入力」は誤り。READMEを訂正した。
+
+### 作業ブランチにステージした案
+- index.htmlへ同一scope内のCoreリンクを追加。
+- Service Worker cache名をv06からv07へ更新し、shell precacheへCore HTMLを追加。
+- 旧shell cacheを削除しない。rollback用として残す。
+- 同一オリジンの通常リクエストはv07 cacheを先に検索し、未登録なら旧cacheをfallbackとして検索。
+- GLBはinstall時にprecacheせず、初回取得成功時に `trial0-zerochi-assets-v01` へ別保存。容量不足時も元の応答を妨げないようcache.put失敗は握りつぶす。
+- Transformers.js model cache、runtime jsdelivr cacheには削除処理を行わない。
+- manifest.webmanifestのid / start_url / scope / displayは不変更。
+- Pages公開branchとmainは未変更。index / swの更新は作業branchのみ。
+
+### 回帰検査
+- GitHub Actions Run #38: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49455035102
+- Commit: `391e7a0d5cf3fbf1671e7354c308dc9118866a51`
+- Result: **SUCCESS / 46 tests passed / 0 failed**
+- 追加検査: PWA内Coreリンク、v07 shell precache、GLB専用cache、旧shell/model/runtime cacheを削除しないこと、manifest識別子/scope維持。
+- これは静的検査。iPhoneでのService Worker更新、古いcacheの実際のfallback、GLB cache、standalone navigationは未実機確認。
+
+### 公開条件
+- GLB原本のPCアップロードとSHA照合が完了するまで、Pages branchへはCore / index / swのいずれも反映しない。
+- 公開時はCore HTML・GLBが揃っていることを確認してから、index + swの同一リリース更新を行う。これにより新しいリンクだけが先に表示される状態を避ける。
