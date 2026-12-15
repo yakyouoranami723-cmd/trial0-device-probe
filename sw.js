@@ -1,7 +1,8 @@
 'use strict';
-const CACHE_NAME = 'trial0-phase0-shell-v06';
+const CACHE_NAME = 'trial0-phase0-shell-v07';
 const LIB_CACHE_NAME = 'trial0-runtime-jsdelivr-v01';
-const SHELL_FILES = ['./', './index.html', './model-test.html', './model-test.js', './cache-inspector.js', './manifest.webmanifest', './icon.svg'];
+const ZEROCHI_ASSET_CACHE = 'trial0-zerochi-assets-v01';
+const SHELL_FILES = ['./', './index.html', './model-test.html', './model-test.js', './cache-inspector.js', './manifest.webmanifest', './icon.svg', './trial0-zerochi-core-v091.html', './zerochi-webgpu-probe-v01.html'];
 const TRANSFORMERS_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -12,8 +13,8 @@ self.addEventListener('install', (event) => {
 });
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    const names = await caches.keys();
-    await Promise.all(names.filter((name) => name.startsWith('trial0-phase0-shell-') && name !== CACHE_NAME).map((name) => caches.delete(name)));
+    // Keep prior shell caches as rollback copies. This update must not delete
+    // existing PWA shell data, Transformers.js model caches, or runtime caches.
     await self.clients.claim();
   })());
 });
@@ -37,20 +38,38 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Cache the approved Zerochi GLB separately after its first successful
+  // same-origin fetch. It is intentionally not precached during SW install.
+  if (url.pathname.endsWith('/Zerochi.glb')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(ZEROCHI_ASSET_CACHE);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok && response.type !== 'opaque') {
+        cache.put(request, response.clone()).catch(() => {});
+      }
+      return response;
+    })());
+    return;
+  }
+
   event.respondWith((async () => {
-    const cached = await caches.match(request);
+    const currentCache = await caches.open(CACHE_NAME);
+    const cached = await currentCache.match(request) || await caches.match(request);
     if (cached) return cached;
     try {
       const response = await fetch(request);
       if (request.destination === 'script' || request.destination === 'document') {
-        const cache = await caches.open(CACHE_NAME);
-        cache.put(request, response.clone()).catch(() => {});
+        currentCache.put(request, response.clone()).catch(() => {});
       }
       return response;
     } catch (error) {
       if (request.mode === 'navigate') {
-        const fallback = await caches.match('./index.html');
+        const fallback = await currentCache.match('./index.html') || await caches.match('./index.html');
         if (fallback) return fallback;
       }
       throw error;

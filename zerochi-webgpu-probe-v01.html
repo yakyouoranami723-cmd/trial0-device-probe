@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1924"><title>ゼロち WebGPU 診断 v0.1</title>
+<style>
+:root{color-scheme:dark;--bg:#07161f;--panel:#132e38;--line:#39616a;--text:#eefaf8;--muted:#abc9cd;--ok:#8be2c3;--warn:#ffdfa8;--err:#ffb8bd}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,sans-serif}main{max-width:680px;margin:22px auto 48px}h1{font-size:24px;margin:0 0 5px}.muted{color:var(--muted)}section{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;margin:13px 0}button{width:100%;padding:13px;border:1px solid #72c5ac;background:#186958;color:white;border-radius:11px;font:700 15px system-ui;min-height:48px}button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#091f28;border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.55 ui-monospace,monospace;min-height:120px}.status{font-weight:700}.ok{color:var(--ok)}.warn{color:var(--warn)}.err{color:var(--err)}
+</style></head>
+<body><main>
+<p class="muted">TRIAL ZERO / ISOLATED DEVICE CHECK</p>
+<h1>WebGPU 利用可否診断</h1>
+<p class="muted">AIモデルはダウンロードしません。推論もしません。WebGPU API・Adapter・Deviceを確認して、終了時にDeviceを解放するだけの診断です。</p>
+<section><p id="status" class="status">まだ診断していません。</p><button id="run">WebGPU診断を実行</button><p class="muted">診断中に画面を閉じたり、アプリを切り替えたりせずに待ってください。失敗しても自動再試行はしません。</p></section>
+<section><h2>診断結果</h2><pre id="result">実行するとここに表示します。</pre><button id="copy" disabled>結果をコピー</button></section>
+<section><h2>確認範囲と限界</h2><ul><li>navigator.gpu の有無</li><li>Adapter取得の成否</li><li>公開されているFeatureと主要Limits</li><li>Device作成・解放の成否</li><li>Device lost通知（診断中に発生した場合）</li></ul><p class="muted">この診断はモデルのロード可能性、GPUメモリ空き容量、Safariのプロセス上限、推論速度、日本語品質を測りません。成功しても1.5Bモデルが動く保証にはなりません。</p></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let report=null;
+function safeLimit(limits,key){try{const n=limits?.[key];return Number.isFinite(n)?n:null;}catch{return null;}}
+async function run(){
+ $('run').disabled=true;$('copy').disabled=true;$('status').textContent='診断中…';$('result').textContent='WebGPU APIを確認しています…';
+ const started=performance.now(),out={version:'zerochi-webgpu-probe-v01',testedAt:new Date().toISOString(),secureContext:!!isSecureContext,apiAvailable:!!navigator.gpu,adapterAvailable:false,deviceCreated:false,deviceLost:null,elapsedMs:null,features:[],limits:{}};
+ let device=null;
+ try{
+  if(!isSecureContext)throw Error('安全なコンテキストではありません。HTTPSで開いてください。');
+  if(!navigator.gpu)throw Error('navigator.gpu がありません。');
+  $('status').textContent='GPU Adapterを要求中…';
+  const adapter=await navigator.gpu.requestAdapter({powerPreference:'low-power'});
+  if(!adapter)throw Error('GPU Adapterを取得できませんでした。');
+  out.adapterAvailable=true;
+  out.features=[...adapter.features].sort();
+  for(const key of ['maxBufferSize','maxStorageBufferBindingSize','maxComputeWorkgroupStorageSize','maxComputeInvocationsPerWorkgroup','maxComputeWorkgroupsPerDimension','maxTextureDimension2D'])out.limits[key]=safeLimit(adapter.limits,key);
+  $('status').textContent='GPU Deviceを作成中…';
+  device=await adapter.requestDevice();
+  out.deviceCreated=true;
+  device.lost.then(info=>{out.deviceLost={reason:String(info?.reason||'unknown'),message:String(info?.message||'').slice(0,160)};});
+  device.destroy();device=null;
+  out.elapsedMs=Math.round(performance.now()-started);
+  out.result='PASS';
+  $('status').textContent='WebGPU Adapter / Device の取得に成功しました。モデル動作は未確認です。';$('status').className='status ok';
+ }catch(e){
+  if(device){try{device.destroy();}catch{}}
+  out.elapsedMs=Math.round(performance.now()-started);
+  out.result='FAIL';out.error=String(e?.message||e).slice(0,220);
+  $('status').textContent='WebGPU診断に失敗しました。モデル試験へは進まず、この結果を保存してください。';$('status').className='status err';
+ }finally{
+  report=out;$('result').textContent=JSON.stringify(out,null,2);$('copy').disabled=false;$('run').disabled=false;
+ }
+}
+$('run').addEventListener('click',run);
+$('copy').addEventListener('click',async()=>{if(!report)return;try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));$('status').textContent='診断結果をコピーしました。';}catch(e){$('status').textContent='コピーできませんでした。画面のJSONを手動で共有してください。';}});
+</script></body></html>

@@ -55,6 +55,17 @@
   </section>
 
   <section class="panel">
+    <h2>個体AI：ゼロち（試験版）</h2>
+    <p>端末内の個体データ・会話・記憶を分離して扱う独立Coreです。既存の端末診断や0.5Bモデル試験とは別のページとして動作します。</p>
+    <p class="muted">v0.9.1は実機検証前です。最初は個体データの読み込みと診断だけを確認し、モデル起動や復元操作は検証手順に沿って行ってください。</p>
+    <div class="actions">
+      <a class="probe-link" href="./trial0-zerochi-core-v091.html">ゼロちCore v0.9.1を開く →</a>
+      <a class="probe-link" href="./zerochi-webgpu-probe-v01.html">WebGPU端末診断（モデルDLなし）を開く →</a>
+    </div>
+    <p class="muted">WebGPU診断はモデルを取得せず、推論もしません。API・Adapter・Deviceを確認後、GPU Deviceを解放します。Coreの会話・記憶・3Dアバターとは独立した安全確認ページです。</p>
+  </section>
+
+  <section class="panel">
     <h2>診断の実行</h2>
     <p class="lead">HTTPSで開いてから実行してください。可能ならSafariの「ホーム画面に追加」で開いた状態でも診断します。</p>
     <div class="actions">
