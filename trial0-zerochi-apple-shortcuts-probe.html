@@ -42,15 +42,16 @@ footer{font-size:11px;color:#87a9ae;padding:10px 4px}
 <h2>一度だけ作るショートカット</h2>
 <p>iPhoneの「ショートカット」アプリで次のショートカットを作成します。</p>
 <div class="step" data-n="1"><strong>新規ショートカット</strong><p class="small">名前を正確に <code>Trial Zero On-Device Probe</code> にする。</p></div>
-<div class="step" data-n="2"><strong>「モデルを使用（Use Model）」アクションを追加</strong><p class="small">モデル選択は必ず <b>On-Device / デバイス上</b>。CloudやChatGPTなどのExtension Modelは選ばない。</p></div>
-<div class="step" data-n="3"><strong>入力欄に指示文を入れる</strong>
+<div class="step" data-n="2"><strong>先頭の入力受け取り設定を確認する</strong><p class="small">編集画面の一番上にある「指定なし」をタップし、受け取る種類で<b>テキストだけ</b>を有効にする。「入力がない場合」は<b>停止して応答</b>を選び、空入力のままモデルへ進まないようにする。これはショートカット詳細画面の「共有シートに表示」設定とは別。</p></div>
+<div class="step" data-n="3"><strong>「モデルを使用（Use Model）」アクションを追加</strong><p class="small">モデル選択は必ず <b>On-Device / デバイス上</b>。CloudやChatGPTなどのExtension Modelは選ばない。</p></div>
+<div class="step" data-n="4"><strong>入力欄に指示文を入れる</strong>
 <div class="question">あなたは日本語で答えるアシスタントです。入力された質問に直接、自然で簡潔に回答してください。分からない事実を作らず、指定された回答形式を守ってください。
 
 質問：
 ［ショートカットの入力］</div>
-<p class="small">最後の「ショートカットの入力」は、キーボード上の変数候補から「ショートカットの入力（Shortcut Input）」を挿入する。</p></div>
-<div class="step" data-n="4"><strong>回答をコピーして表示</strong><p class="small">「クリップボードにコピー（Copy to Clipboard）」を追加し、入力に「モデルを使用」のResponseを指定。その次に「コンテンツを表示（Show Content）」を追加し、同じResponseを表示する。Follow Upはオフ。</p></div>
-<div class="step" data-n="5"><strong>ショートカットを一度だけ単体実行</strong><p class="small">適当なテスト文で動作するか確かめる。表示されたモデルがOn-Deviceであることを再確認する。回答がクリップボードへコピーされたら、PWAへ戻って回答欄に貼り付けられる。</p></div>
+<p class="small">最後の「ショートカットの入力」は、キーボード上の変数候補から「ショートカットの入力（Shortcut Input）」を挿入する。入力経路を目視確認したい場合は、一時的に「モデルを使用」の前へ「結果を表示（Show Result）」を追加し、その入力に「ショートカットの入力」を指定する。PWAから起動して質問文が表示されれば、入力受け渡しを確認できる。</p></div>
+<div class="step" data-n="5"><strong>回答をコピーして表示</strong><p class="small">「クリップボードにコピー（Copy to Clipboard）」を追加し、入力に「モデルを使用」のResponseを指定。その次に「コンテンツを表示（Show Content）」を追加し、同じResponseを表示する。Follow Upはオフ。</p></div>
+<div class="step" data-n="6"><strong>単体実行せず、必ずこのページから起動する</strong><p class="small">編集画面の再生ボタンから実行すると、呼び出し元の入力がないため「ショートカットの入力」が空になる。空入力で「続ける」にしていると、モデルが質問と無関係な返事を生成する。PWAの固定プロンプトボタンから起動して入力を渡す。</p></div>
 <p class="small">事前に「設定」→「Apple IntelligenceとSiri」でApple Intelligenceが有効か、Siriと言語が日本語か確認してください。モデル準備中、On-Deviceが選べない場合はここで止めてください。モデル取得や設定変更を無理に進める必要はありません。</p>
 </section>
 
