@@ -51,7 +51,7 @@ footer{font-size:11px;color:#87a9ae;padding:10px 4px}
 <p class="small">最後の「ショートカットの入力」は、キーボード上の変数候補から「ショートカットの入力（Shortcut Input）」を挿入する。</p></div>
 <div class="step" data-n="4"><strong>結果を表示</strong><p class="small">次のアクションに「結果を表示（Show Result）」または「コンテンツを表示（Show Content）」を追加し、直前の「モデルを使用」のResponseを選ぶ。Follow Upはオフ。これを最後のアクションにする。</p></div>
 <div class="step" data-n="5"><strong>ショートカットを一度だけ単体実行</strong><p class="small">適当なテスト文で動作するか確かめる。表示されたモデルがOn-Deviceであることを再確認する。</p></div>
-<p class="small">Apple Intelligenceがオフ、モデル準備中、またはOn-Deviceが選べない場合は、ここで止めてください。モデルの取得や設定変更を無理に進める必要はありません。</p>
+<p class="small">事前に「設定」→「Apple IntelligenceとSiri」でApple Intelligenceが有効か、Siriと言語が日本語か確認してください。モデル準備中、On-Deviceが選べない場合はここで止めてください。モデル取得や設定変更を無理に進める必要はありません。</p>
 </section>
 
 <section class="panel">
@@ -76,6 +76,7 @@ Are sharks fish? Answer only Yes or No.</div>
 <label for="answer-en-fact">戻ってきた回答を貼り付け</label>
 <textarea id="answer-en-fact" placeholder="Paste the shortcut's response here"></textarea>
 <div class="status" id="status">まだ試験していません。</div>
+<label style="display:flex;align-items:center;gap:9px;color:var(--text)"><input id="confirm-on-device" type="checkbox" style="width:18px;height:18px"> 3回とも「On-Device / デバイス上」を選んだことを確認した</label>
 <button id="copy-report" class="secondary">試験結果をコピー</button>
 </section>
 
@@ -130,6 +131,8 @@ function launch(id){
  window.location.href=buildShortcutUrl(prompt);
 }
 function readReport(){
+ const modeConfirmed=$('confirm-on-device').checked;
+ if(!modeConfirmed)throw new Error('On-Deviceを選んだことを確認してからコピーしてください。');
  for(const [id] of Object.entries(prompts)){
   const answer=$('answer-'+id).value.trim();
   if(report.tests[id]||answer){
@@ -139,7 +142,7 @@ function readReport(){
  return {
   version:report.version,
   shortcutName:report.shortcutName,
-  onDeviceModeUserConfirmed:true,
+  onDeviceModeUserConfirmed:modeConfirmed,
   tests:report.tests,
   note:'Prompts are fixed generic test questions. No person ID, private memory, chat history, or original vault data was sent or read.'
  };
@@ -149,9 +152,11 @@ for(const [id] of Object.entries(prompts)){
  $('answer-'+id).addEventListener('input',()=>{report.tests[id]={...(report.tests[id]||{promptId:id}),resultEntered:Boolean($('answer-'+id).value.trim())};});
 }
 $('copy-report').addEventListener('click',async()=>{
- const text=JSON.stringify(readReport(),null,2);
- try{await navigator.clipboard.writeText(text);$('status').textContent='試験結果をコピーしました。';}
- catch(e){$('status').textContent='コピーできませんでした。回答欄を手動で共有してください。';}
+ try{
+  const text=JSON.stringify(readReport(),null,2);
+  await navigator.clipboard.writeText(text);
+  $('status').textContent='試験結果をコピーしました。';
+ }catch(e){$('status').textContent=e.message||'コピーできませんでした。回答欄を手動で共有してください。';}
 });
 </script>
 </body>
