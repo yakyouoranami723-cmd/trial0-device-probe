@@ -207,3 +207,13 @@ The new probe applies this workaround, uses Q4F16, and limits generation to 16 t
 Research-branch static test suite passed: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49758067297
 
 The test is a runtime feasibility gate only. A successful load and 16-token run does not select LFM2.5 as Zerochi's final model. Japanese response quality, multi-turn stability, memory use over longer sessions, offline persistence, and cold-start behavior remain later gates.
+
+
+### Publication and test confirmation — 2026-12-16
+
+- Final static suite including `tests/zerochi-lfm25-350m-webgpu-probe-v010.test.mjs` passed: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49758098701
+- The probe was published to the existing Pages branch without modifying the installed app, Service Worker, manifest, existing model cache or personal data.
+- Pages deployment completed successfully: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49758190502
+- Published file verified from Pages branch: blob SHA `878369a10dc4695032bfc80d4e4a8933c13bbd16`, 14,954 characters.
+- Exact same-PWA route: `trial0-lfm25-350m-webgpu-probe-v010.html`.
+- Actual iPhone model load and generation are not yet tested. The next user step is explicit navigation and a deliberate start after reading the 255 MiB warning. Do not assume the model has been downloaded or cached.
