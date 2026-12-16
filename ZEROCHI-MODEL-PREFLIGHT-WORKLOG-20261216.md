@@ -26,12 +26,16 @@ Separate the Japanese-capable model selection question from the old SmolLM2 runt
 9. Added isolated GitHub Actions workflow:
    - `.github/workflows/verify-zerochi-model-preflight-v01.yml`
 10. Updated the research baseline with wllama/Safari compatibility caveats and the next work order.
-11. Corrected the WBD model size interpretation: the two displayed shards total 639 decimal MB, which is about 609.4 MiB and consistent with the model card's rounded 610 MB/MiB wording; this is not a substantive size discrepancy.
+11. Corrected the WBD model size arithmetic using the immutable Hugging Face LFS manifest: 325,085,216 + 314,362,336 = 639,447,552 bytes = about 609.8 MiB. Earlier 609.4 MiB wording was an arithmetic error; decimal MB vs binary MiB explains the rounded UI display.
 12. Added a separate read-only browser capability probe page:
    - `trial0-browser-capability-probe-v01.html`
    - reports WASM, SIMD, JSPI, Worker, SharedArrayBuffer, cross-origin isolation, OPFS API presence, WebGPU, hardware thread count, optional device memory, and storage estimate.
    - performs no model/runtime download, no OPFS or IndexedDB write, no Service Worker registration, and no external telemetry.
 13. Added Node static tests and GitHub Actions verification for the browser capability probe. Run `49703682148` completed successfully.
+14. Replaced the incomplete browser-feature coverage with `trial0-browser-capability-probe-v02.html`, which tests the exact wllama-relevant feature families: WASM SIMD, exception handling, JSPI, relaxed SIMD, Worker, SharedArrayBuffer, cross-origin isolation, multithread viability, OPFS API, WebGPU, and storage estimate. It remains read-only and does not load model/runtime assets.
+15. Added `tests/zerochi-browser-capability-probe-v02.test.mjs` and `.github/workflows/verify-zerochi-browser-capability-probe-v02.yml`. Run `49704381080` completed successfully.
+16. Added `ZEROCHI-WBD-WLLAMA-TECHNICAL-EVALUATION-20261216.md`, documenting the immutable WBD model revision and exact shard byte counts/SHA-256 hashes; wllama 4.1.0 upstream commit and matching compat package; Safari fallback; COOP/COEP multithreading requirement; OPFS isolation; quality caveats; and staged test plan.
+17. Added `trial0-model-preflight-v02.html`, with the exact WBD model size and immutable revisions, quality caveats, and a no-download status report. Added static tests/workflow. Run `49704540380` completed successfully.
 
 ## Safety / preservation
 - No model was downloaded.
