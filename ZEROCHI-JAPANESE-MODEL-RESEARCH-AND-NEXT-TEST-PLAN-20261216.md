@@ -130,3 +130,37 @@ v0.9.6の実機結果を確認してから実施する。
 - Assistant: v0.9.6のコード・公開状態を保持し、実機結果を受けて評価。必要なら独立した日本語能力比較ページとQwen2.5候補ページを実装。
 - User: 現行v0.9.6を既存の正規PWAから1回だけ実行し、診断JSONを共有。追加モデルを取得する段階では、表示されたモデルサイズ・必要量を確認してから明示的に判断。
 - Stop conditions: 個体ID不一致、既存5/5キャッシュの不一致、予期しない追加ダウンロード、生成中のページ再起動。発生時は再送せず診断を保存する。
+
+
+## 8. v0.9.6実機結果（2026-12-16 09:38 JST）
+
+ユーザーから受領した診断JSONを記録。
+
+- PWA/個体認証: appVerified=true、standalone=true、personIdPrefix=841fdec3。
+- モデル: SmolLM2-135M q4f16、modelDownloadAttempted=false。
+- キャッシュ: 5/5、allCached=true。
+- 実行経路: ONNX Runtime 1.31.0-dev.20260914-8d85527a0、plain `ort-wasm-simd-threaded.mjs/.wasm`、provider=wasm、asyncifyDisabled=true。
+- モデル読み込み: 1,935 ms。
+- 生成: 4,994 ms、maxNewTokens=16、outputChars=8。
+- interruptions=0、modelLoads=1、modelGenerations=1。
+- ページ再起動・モデルダウンロードは記録されていない。
+- 最終状態の modelActive=true は、PROFILE.maxGenerationsPerLoad=2 のため1回生成後もモデルを保持する設計と整合。異常の証拠ではない。
+- turns=9。生成完了の記録があるため、8文字の応答がVaultに保存されたと判断できる。ただし診断JSONは回答本文を含まないため、内容の妥当性はこのログ単独では評価できない。
+
+### 重要な試験条件の汚染
+
+v0.9.6のコードでは `contextPairs:1` とし、`contextMessages()` が直近の `state==='complete' && origin==='llm'` の会話1往復を生成プロンプトに含める。今回の `messages:4` は、system + 直前user/assistant + 今回user に合致する。
+
+したがって、v0.9.6の「サメ」試験は完全な単独プロンプト試験ではない。前版で作られた短いAI回答が今回の応答へ影響した可能性がある。v0.9.6の生成完了は実行安定性の証拠として使えるが、日本語能力・サメ知識の評価データとしては分離しない。
+
+### 次の修正条件
+
+次の言語能力比較ページでは以下を必須にする。
+1. `contextPairs:0` または診断専用の独立生成経路で、履歴を混ぜない。
+2. 日本語・英語それぞれのsystem promptを言語に合わせる。
+3. 各試験を独立した1ターンで実行。
+4. 既存のVaultと会話履歴は保持し、参照しないだけにする。
+5. 診断ログへプロンプト本文や回答本文を保存しない。
+6. 16トークン上限では回答品質を評価しない。出力量を増やす場合は通常WASMの段階試験と分けて管理する。
+
+ユーザーから実際に表示された8文字の回答本文をまだ受け取っていないため、回答が誤答・文字化け・反復のいずれだったかは未判定。
