@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b1924"><title>Trial Zero｜モデル選定・事前確認 v0.2</title>
+<style>
+:root{color-scheme:dark;--panel:#142d38;--line:#42636d;--text:#edf8f6;--muted:#b0c9cc;--accent:#8be2c3;--warn:#ffdda0}*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);background:linear-gradient(145deg,#07151d,#0e2a34);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}main{max-width:760px;margin:18px auto 42px}h1{font-size:24px;line-height:1.3}h2{font-size:18px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;margin:12px 0}.warning{border-color:#8f784e;background:#292a26}.small{font-size:12px;color:var(--muted)}.grid{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:13px}.grid div{padding:5px 0;border-bottom:1px solid #2c4b54}.grid div:nth-child(2n){text-align:right;overflow-wrap:anywhere}.good{color:var(--accent)}.bad{color:var(--warn)}button{width:100%;padding:13px;border-radius:12px;border:1px solid #6dc8aa;background:#1c6858;color:white;font-size:15px;font-weight:750;min-height:48px;margin-top:8px}a{color:var(--accent)}code{overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#091c25;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:11px}
+</style></head><body><main>
+<div class="small">TRIAL ZERO / RAIMEI · ISOLATED RESEARCH v0.2</div><h1>モデル選定・事前確認</h1>
+<section class="panel warning"><b>このページはモデルを取得しません。</b><p>モデル候補と既知の容量・実行条件を整理するだけです。ダウンロード、推論、OPFS/IndexedDB/Cache Storageへの書き込み、Service Worker登録は一切しません。</p><p>ゼロちの個体ID・暗号化Vault・会話履歴・アバターはモデルから分離します。モデル交換のために既存個体データを初期化する設計にはしません。</p></section>
+<section class="panel"><h2>第一候補：日本語強化モデル</h2><b>webbigdata/Qwen3-0.6B_WBD · GGUF Q8_0</b><div class="grid">
+<div>モデル重み合計</div><div class="good">639,447,552 bytes</div>
+<div>おおよその容量</div><div>609.8 MiB / 639.45 MB</div>
+<div>分割</div><div>325,085,216 + 314,362,336 bytes</div>
+<div>固定リビジョン</div><div>725cc859343759f1e7b6dcf041c13d0371278638</div>
+<div>形式</div><div>GGUF · Q8_0 · Qwen3 · 0.6B</div>
+<div>ライセンス</div><div>Apache-2.0（モデルカード記載）</div>
+<div>実行候補</div><div>wllama 4.1.0 / WASM</div>
+<div>iPhone実機</div><div class="bad">未検証</div>
+<div>Chromebook実機</div><div class="bad">未検証</div>
+<div>ランタイム総取得量</div><div class="bad">未確認</div>
+<div>モデル+ランタイム総取得量</div><div class="bad">未確定</div>
+</div><p class="small">2つのGGUF shardのSHA-256は作業ブランチの技術評価記録に保存済み。wllama v4は分割済みGGUFを先頭shardのURLから自動取得できます。ここではまだ取得しません。</p>
+<p><a href="https://huggingface.co/webbigdata/Qwen3-0.6B_WBD">モデルカード</a> · <a href="https://github.com/ngxson/wllama/commit/334dd6b449006215d73f6597d35143a486aac088">wllama 4.1.0固定コミット</a></p></section>
+<section class="panel"><h2>品質上の注意</h2><ul><li>開発者公表の日本語ベンチマーク平均は46.95%から62.45%へ改善。ただし独立評価ではない。</li><li>一方でM-IFEvalの厳格な命令追従スコアはベースモデルより低下。</li><li>開発者自身が0.6Bモデルの長い複数ターン会話には限界があると明記。</li><li>Android端末での17.20 tokens/secは別の4bit ExecuTorch版。iPhoneのGGUF/WASM動作実績ではない。</li><li>Qwen3はtemperature 0のgreedy生成で反復が起きやすいと開発者が注意。初期評価はtemperature 0.7 / top_p 0.8 / top_k 20 / min_p 0.01 / repeat_penalty 1.05を基準にする。</li></ul></section>
+<section class="panel"><h2>ランタイム候補：wllama 4.1.0</h2><div class="grid">
+<div>標準WASM</div><div>JSPI + Relaxed SIMD</div>
+<div>Safari互換WASM</div><div>Asyncify（低速化）</div>
+<div>必須機能</div><div>WASM SIMD + 例外処理</div>
+<div>マルチスレッド</div><div>SharedArrayBuffer + COOP/COEP</div>
+<div>モデル保存</div><div>OPFS（別名前空間）</div>
+<div>Worker</div><div>推論をUIスレッドから分離</div>
+<div>完全オフライン</div><div class="bad">別途検証が必要</div>
+</div><p class="small">GitHub PagesではCOOP/COEPヘッダーを設定できないため、最初は単一スレッド前提で検討。Safariは互換WASMへ切り替わる可能性がある。JS/WASMの正確な取得容量とiOSでのOPFS保持はまだ未確認。</p></section>
+<section class="panel"><h2>他の候補</h2><ul><li>Qwen3-0.6B ONNX q4f16：既存Transformers.js系に近いが、日本語強化版ではない。既存の実行基盤のまま品質改善する保証なし。</li><li>Qwen2.5-0.5B-Instruct ONNX q4f16：小さめの対照候補。日本語品質・完全ファイル容量・実機性能は未検証。</li><li>Apple Foundation Models / Shortcuts：iPhoneでの比較・将来のiOS専用アダプター候補。Chromebookとの共通基盤ではないため、製品要件にしない。</li></ul></section>
+<section class="panel"><h2>今回の決定</h2><p class="good"><b>WBD + wllamaを最初に検証する研究ルートとする。</b></p><p>まだ本番採用ではない。まず両端末のブラウザ機能をモデルなしで診断し、その結果を見てランタイムだけの検証へ進む。モデル重みのダウンロードは、その後に総容量・保存先・メモリ・中止/復旧手順を提示し、本人が明示承認してから。</p><button id="copy">現在の研究状態JSONをコピー</button><p id="status" class="small" role="status"></p></section>
+<footer class="small">このページは研究用の静的比較資料。既存PWA・個体データ・モデルキャッシュには接続しません。</footer>
+</main><script>
+'use strict';
+const state={status:'RESEARCH_ONLY_NO_DOWNLOAD',candidate:'webbigdata/Qwen3-0.6B_WBD',modelRevision:'725cc859343759f1e7b6dcf041c13d0371278638',modelBytes:639447552,modelMiB:639447552/1048576,runtime:'@wllama/wllama 4.1.0',runtimeCommit:'334dd6b449006215d73f6597d35143a486aac088',runtimeTotalBytes:null,combinedTotalBytes:null,deviceTestsComplete:false,productionConnected:false,existingModelCacheTouched:false,indexedDBTouched:false,opfsWritten:false,explicitUserDownloadApproval:false};
+document.getElementById('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(state,null,2));document.getElementById('status').textContent='研究状態をコピーしました。ダウンロードや保存領域の変更はありません。';}catch(e){document.getElementById('status').textContent='自動コピーできません。';const p=document.createElement('pre');p.textContent=JSON.stringify(state,null,2);document.getElementById('status').after(p);}});
+</script></body></html>
