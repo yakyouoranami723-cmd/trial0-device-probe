@@ -222,3 +222,19 @@ v0.9.6のコードでは `contextPairs:1` とし、`contextMessages()` が直近
 - Model-neutral core、Memory/Knowledge/History/Identity/Avatar/ToolBroker/ModelAdapterの分離、RAG、Apple on-device/ONNX-WASM/WebGPU/Native/Hybridの比較、Gate形式の試験順序を記録。
 
 本試験の優先順位は、Apple on-device基準 → その結果を見て必要ならQwen2.5の独立キャッシュ試験。既存Qwen重みを含む大容量ファイルは、合計サイズと保存余裕を表示するまで取得しない。この方針は従来のQwen第一候補案より新しいため、今後はこの追記と再設計文書を優先する。
+
+
+## 11. Apple On-Device比較プローブの公開完了（2026-12-16）
+
+- 試験ページ: `trial0-zerochi-apple-shortcuts-probe.html`
+- 目的: Apple IntelligenceのOn-DeviceモデルをShortcutsから呼び出し、SmolLM2日本語品質の比較基準を取る。
+- 固定プロンプト3件: 日本語のはい/いいえ、短い日本語説明、英語のはい/いいえ。
+- 入力は固定一般知識のみ。個体IDは既存PWA marker一致確認に読み取り使用するだけ。個体Vault/IndexedDB/Model cacheにアクセスしない。
+- 回答はショートカットからクリップボードへコピーし、ユーザーがPWA画面へ手動で貼る。回答本文はURLクエリや外部サーバーへ返送しない。
+- iPhone実機でのショートカット作成・動作・回答品質は未確認。公開済み＝端末動作済みではない。
+- 自動テスト8件成功: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49688036973
+- Pages deploy success: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49688094573
+- Public URL: https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-zerochi-apple-shortcuts-probe.html
+- Pagesの `index.html` にリンク追加、`sw.js` を `trial0-phase0-shell-v13` へ更新し、ページをprecache対象に追加。旧shell cache / ONNX model cache / individual vaultは削除していない。
+
+この方法は評価用の人手を介した橋渡しであり、完成したゼロち統合アダプターではない。現時点の次作業はユーザーがShortcutsを一度作成し、On-Deviceモデルで3つの固定プロンプトを実行すること。その結果を見て、Qwenの大容量取得やWebGPU再検証へ進むか決定する。
