@@ -46,7 +46,7 @@ test("page does not access the Zerochi vault or model caches", () => {
 });
 
 test("answers are held only in page memory and copied only by explicit user action", () => {
-  assert.match(source, /answer-\+id/);
+  assert.match(source, /answer-'\+id/);
   assert.match(source, /navigator\.clipboard\.writeText/);
   assert.doesNotMatch(source, /sendBeacon|XMLHttpRequest|WebSocket/);
   assert.match(html, /localStorage、ゼロちのVault、サーバーには保存しません/);
