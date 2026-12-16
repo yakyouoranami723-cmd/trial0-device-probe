@@ -1,0 +1,21 @@
+name: Verify Trial Zero model preflight v0.2
+on:
+  push:
+    branches:
+      - work/zerochi-model-preflight-20261216
+    paths:
+      - 'trial0-model-preflight-v02.html'
+      - 'tests/zerochi-model-preflight-v02.test.mjs'
+      - '.github/workflows/verify-zerochi-model-preflight-v02.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/zerochi-model-preflight-v02.test.mjs
