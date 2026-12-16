@@ -162,3 +162,14 @@ Pages branch commit: 666b8bbd85a3238f6c316e38ed6eea1041878478
 Publication adds only this HTML file. It does not change `index.html`, `sw.js`, the manifest, the installed v0.8.3 page, cache keys, model caches, Core data, encrypted Vault, backup or avatar. The existing v0.8.3 filename navigation can open this page because its filename starts with `trial0-` and ends in `.html`.
 
 The user must not run the probe until the Pages deployment reports success. When run, it downloads only the pinned ONNX Runtime 1.31.1 JS/WASM runtime assets (about 27.4 MiB WASM) and performs one tiny in-memory ONNX WebGPU inference. It does not download a language model.
+
+
+## Verification and deploy status — 2026-12-16
+
+- Research branch full test suite passed after final navigable filename: [GitHub Actions run 49746191257](https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49746191257).
+- Pages deployment completed successfully: [GitHub Pages run 49746243553](https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49746243553).
+- Published page content was fetched back from the Pages branch; blob SHA `b7a0df1e770a1b2a9a5b6f7665bd89c03ec68999`, 12,311 characters.
+- Exact published route: `https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-ort-webgpu-tiny-probe-v040.html`.
+- Browser-render verification through the assistant's web viewer is unavailable for this Pages URL. Pipeline success and GitHub source verification are confirmed; actual Safari rendering and runtime behavior remain unverified until the user opens it.
+
+Next user action is now the only remaining gate for this smoke test. Open the existing v0.8.3 Home Screen PWA, use its existing same-PWA filename navigation field with `trial0-ort-webgpu-tiny-probe-v040.html`, and explicitly start the tiny probe. It fetches pinned ONNX Runtime 1.31.1 assets (~27.4 MiB WASM) and runs one in-memory 2-value ONNX Relu operation. It does not download any LLM model or touch Zerochi's personal data.
