@@ -109,6 +109,9 @@ Keep turn states explicit: pending, completed, failed, held. Failed output must 
 - ONNX Runtime's current browser table lists WASM/CPU for Safari iOS and Chrome iOS, while ONNX Runtime WebGPU is not listed as supported on iOS browsers. Browser WebGPU API presence alone does not prove ONNX Runtime WebGPU provider support.
 - Fully offline cold-start is not proven. Cached model weights do not prove that the JS package, tokenizer, WASM binary/factory, and all other runtime assets are cached.
 - WBD's reported browser speed is from its author/model card; it is not independent evidence for iPhone 16 or the Chromebook.
+- The WBD route can use wllama, a browser-side llama.cpp/WASM binding that loads GGUF directly, runs inference in a worker, supports CPU WASM without a backend, and documents OPFS caching. This is a genuinely different adapter route from Transformers.js/ONNX.
+- wllama V4's default build uses JSPI and relaxed SIMD; its compatibility package provides a slower Asyncify-based fallback for Safari. The wllama documentation marks Safari as compat mode rather than the fastest path. This makes iPhone 16 PWA feasibility plausible but still unproven; exact iOS 26.6 PWA test is mandatory before choosing it.
+- The existing ONNX v0.9.5 plain-WASM improvement does not predict wllama compatibility or performance. These are separate runtimes and must be tested independently.
 - Model file size is not total download size or peak RAM usage. The full manifest must be computed before any download.
 
 ## Sources checked 2026-12-16
@@ -121,14 +124,11 @@ Keep turn states explicit: pending, completed, failed, held. Failed output must 
 - Qwen2.5-0.5B-Instruct ONNX q4f16 file: https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/blob/main/onnx/model_q4f16.onnx
 - ONNX Runtime Web browser compatibility: https://onnxruntime.ai/docs/get-started/with-javascript/web.html
 - Transformers.js documentation: https://huggingface.co/docs/transformers.js/index
+- wllama browser llama.cpp/WASM binding and OPFS/worker architecture: https://github.com/ngxson/wllama
+- wllama Safari compatibility package (Asyncify fallback): https://github.com/ngxson/wllama/tree/master/compat
 
 ## Immediate next engineering task
 
-Build only a **read-only, no-download model preflight prototype** on a new isolated branch. It must inspect selected candidate metadata and required asset manifests without fetching model weights, and display:
-- platform/runtime eligibility;
-- all expected assets and total bytes;
-- cache-key isolation;
-- a clear "not downloaded" state;
-- a user-controlled explicit next-step gate.
+Completed on isolated branch `work/zerochi-model-preflight-20261216`: a read-only candidate comparison page and static checks exist. The page does not fetch model files, modify storage, register a service worker, or connect to the canonical PWA. It deliberately marks the full asset manifest and total bytes as unknown.
 
-Do not add model inference or write to existing storage in this task. Keep it separate from the canonical PWA until reviewed.
+Next engineering task: resolve exact immutable revisions and every required file for the primary WBD + wllama route, including both single-thread and Safari compatibility WASM assets, JS package assets, tokenizer/template metadata, and total bytes. Then compare with the ONNX alternatives. Do not implement download or inference until this manifest and iPhone/Chromebook compatibility assessment are complete. Keep all work isolated from the canonical PWA.
