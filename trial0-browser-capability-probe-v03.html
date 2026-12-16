@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10">
+<meta name="description" content="Trial Zero read-only browser capability check. No model download or personal data access.">
+<title>Trial Zero｜端末実行環境チェック</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0c10;--panel:#151720;--line:#303342;--pink:#ff7eb3;--text:#f5f6fa;--muted:#a7abba;--ok:#72d6a0;--warn:#ffd27a;--bad:#ff8b91}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 80% 0%,#281627 0,transparent 35%),var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+main{max-width:760px;margin:0 auto;padding:22px 0 42px}
+.brand{letter-spacing:.12em;color:var(--pink);font-size:12px;font-weight:800}
+h1{margin:8px 0 6px;font-size:clamp(26px,7vw,36px);line-height:1.18}
+h2{font-size:17px;margin:0 0 9px}
+.lead{color:var(--muted);margin:0 0 18px}
+.panel{background:rgba(21,23,32,.96);border:1px solid var(--line);border-radius:16px;padding:16px;margin:13px 0}
+.notice{border-color:#6c4760;background:#241725}
+.notice strong{color:#ffc0dc}
+.small{font-size:12px;color:var(--muted)}
+.results{display:grid;gap:8px}
+.result{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;padding:10px 11px;border:1px solid var(--line);border-radius:11px;background:#10121a}
+.result strong{display:block;font-size:14px}
+.result small{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere;margin-top:2px}
+.pill{font-size:11px;padding:4px 8px;border-radius:999px;background:#303342;color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--ok);background:#163326}
+.pill.warn{color:var(--warn);background:#3b2e16}
+.pill.bad{color:var(--bad);background:#3b1b22}
+button,.link{appearance:none;display:block;width:100%;text-align:center;border:1px solid #8e5276;background:linear-gradient(110deg,#a83b74,#6d3a86);color:#fff;padding:13px 15px;font:700 15px system-ui,-apple-system,sans-serif;border-radius:12px;min-height:48px;text-decoration:none;margin-top:9px}
+button.secondary,.link.secondary{background:#202330;border-color:#44485a}
+button:disabled{opacity:.55}
+.status{min-height:23px;color:var(--muted);font-size:13px;margin-top:9px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d0f16;border:1px solid var(--line);padding:11px;border-radius:10px;font-size:11px;max-height:360px;overflow:auto}
+ul{padding-left:20px}
+footer{margin-top:19px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">TRIAL ZERO / READ-ONLY DIAGNOSTICS</div>
+<h1>端末実行環境チェック</h1>
+<p class="lead">モデルを選ぶ前に、今使っている端末・ブラウザが持つ機能を確認します。</p>
+
+<section class="panel notice">
+<strong>これはAIモデルの試験ではありません。</strong>
+<p>モデルのダウンロード・AI推論・外部AIへの接続は行いません。個体ID、会話履歴、長期記憶、暗号化Vault、バックアップも読み書きしません。</p>
+<p>IndexedDB・OPFS・Cache Storageへの書き込みや、Service Workerの登録・更新もしません。既存PWAのService Workerがこのページを配信することはありますが、このページ自身は登録処理を実行しません。</p>
+</section>
+
+<section class="panel">
+<h2>検査</h2>
+<p class="small">ボタンを押すと、ブラウザ機能の有無とWebGPU Adapter/Deviceの取得可否を調べ、取得したDeviceはすぐ解放します。</p>
+<button id="run">端末環境を検査する</button>
+<button id="copy" class="secondary" disabled>診断JSONをコピー</button>
+<div id="status" class="status" role="status" aria-live="polite">まだ検査していません。</div>
+</section>
+
+<section class="panel">
+<h2>検査結果</h2>
+<div id="results" class="results"><div class="small">検査後、ここに結果が表示されます。</div></div>
+</section>
+
+<section class="panel">
+<h2>この検査で分かること・分からないこと</h2>
+<ul>
+<li>分かること：WASM、SIMD、例外処理、JSPI、Worker、マルチスレッド関連機能、OPFS API、WebGPU Adapter/Deviceなどの利用可否。</li>
+<li>分かること：ブラウザが報告する保存容量の概算、ホーム画面アプリとして起動しているか。</li>
+<li>分からないこと：モデルが賢いか、日本語が自然か、モデルがメモリに収まるか、実際の生成速度・安定性。</li>
+<li>保存容量の概算はRAMやGPUメモリではありません。モデル容量の上限を意味しません。</li>
+</ul>
+<p class="small">診断JSONにはブラウザ情報と機能テスト結果が含まれますが、会話本文・個体ID・記憶本文・パスフレーズは含みません。コピーはボタンを押した場合だけ行います。外部送信はしません。</p>
+</section>
+
+<a class="link secondary" href="./">ゼロちのホームへ戻る</a>
+<footer>Trial Zero · Read-only browser capability check · No model · No telemetry</footer>
+</main>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let latestReport=null;
+const yes=v=>v?'対応':'非対応';
+function validateWasm(bytes){try{return WebAssembly.validate(new Uint8Array(bytes));}catch{return false;}}
+function testSIMD(){
+ return validateWasm([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]);
+}
+function testExceptions(){
+ return validateWasm([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,10,8,1,6,0,6,64,25,11,11]);
+}
+function testRelaxedSIMD(){
+ return validateWasm([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,65,0,253,15,65,0,253,15,253,128,2,11]);
+}
+function testThreads(){
+ try{
+  if(typeof SharedArrayBuffer!=='function'||typeof MessageChannel!=='function')return false;
+  const channel=new MessageChannel();
+  channel.port1.postMessage(new SharedArrayBuffer(1));
+  channel.port1.close();channel.port2.close();
+  return validateWasm([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,5,4,1,3,1,1,10,11,1,9,0,65,0,254,16,2,0,26,11]);
+ }catch{return false;}
+}
+function browserFamily(ua){
+ if(/CriOS\//.test(ua))return 'Chrome on iOS';
+ if(/FxiOS\//.test(ua))return 'Firefox on iOS';
+ if(/EdgiOS\//.test(ua))return 'Edge on iOS';
+ if(/iPhone|iPad|iPod/.test(ua)&&/Safari\//.test(ua))return 'Safari on iOS';
+ if(/Edg\//.test(ua))return 'Microsoft Edge';
+ if(/Chrome\//.test(ua))return 'Chrome / Chromium';
+ if(/Firefox\//.test(ua))return 'Firefox';
+ if(/Safari\//.test(ua))return 'Safari';
+ return 'Unknown browser';
+}
+function pushResult(container,label,status,detail){
+ const row=document.createElement('div');row.className='result';
+ const left=document.createElement('div');const strong=document.createElement('strong');strong.textContent=label;
+ const small=document.createElement('small');small.textContent=detail;
+ left.append(strong,small);
+ const pill=document.createElement('span');pill.className='pill '+(status==='対応'||status==='成功'?'ok':status==='失敗'?'bad':'warn');pill.textContent=status;
+ row.append(left,pill);container.append(row);
+}
+async function runProbe(){
+ $('run').disabled=true;$('copy').disabled=true;$('results').replaceChildren();$('status').textContent='検査中…';
+ const ua=navigator.userAgent||'';
+ const report={
+  app:'Trial Zero browser capability check',
+  version:'0.3',
+  testedAt:new Date().toISOString(),
+  environment:{
+   browser:browserFamily(ua),
+   userAgent:ua,
+   platform:navigator.platform||null,
+   language:navigator.language||null,
+   secureContext:window.isSecureContext===true,
+   online:navigator.onLine===true,
+   standalone:window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
+   serviceWorkerController:!!(navigator.serviceWorker&&navigator.serviceWorker.controller),
+   hardwareConcurrency:navigator.hardwareConcurrency||null,
+   deviceMemoryGB:navigator.deviceMemory||null
+  },
+  capabilities:{},
+  storageEstimate:null,
+  webgpu:null,
+  writesPerformed:false,
+  modelDownloaded:false,
+  inferenceExecuted:false,
+  existingAppDataAccessed:false
+ };
+ const cap=report.capabilities;
+ cap.webAssembly=typeof WebAssembly==='object'&&typeof WebAssembly.instantiate==='function';
+ cap.wasmSIMD=cap.webAssembly&&testSIMD();
+ cap.wasmExceptionHandling=cap.webAssembly&&testExceptions();
+ cap.wasmJSPI=!!(WebAssembly&&WebAssembly.Suspending);
+ cap.wasmRelaxedSIMD=cap.webAssembly&&testRelaxedSIMD();
+ cap.worker=typeof Worker==='function';
+ cap.sharedArrayBuffer=typeof SharedArrayBuffer==='function';
+ cap.crossOriginIsolated=window.crossOriginIsolated===true;
+ cap.wasmMultithreading=cap.webAssembly&&testThreads();
+ cap.opfsAPI=!!(navigator.storage&&typeof navigator.storage.getDirectory==='function');
+ cap.storageEstimateAPI=!!(navigator.storage&&typeof navigator.storage.estimate==='function');
+ cap.webGPUAPI=!!(navigator.gpu);
+ try{
+  if(cap.storageEstimateAPI){
+   const estimate=await navigator.storage.estimate();
+   report.storageEstimate={
+    usageBytes:Number.isFinite(estimate.usage)?estimate.usage:null,
+    quotaBytes:Number.isFinite(estimate.quota)?estimate.quota:null
+   };
+  }
+ }catch(e){report.storageEstimateError=String(e&&e.name||'storage_estimate_failed');}
+ try{
+  if(!cap.webGPUAPI){report.webgpu={status:'unavailable',reason:'navigator.gpu is not available'};}
+  else{
+   const adapter=await navigator.gpu.requestAdapter({powerPreference:'low-power'});
+   if(!adapter){report.webgpu={status:'no_adapter'};}
+   else{
+    const device=await adapter.requestDevice();
+    try{
+     report.webgpu={status:'device_created_and_released',features:Array.from(adapter.features||[]),limits:{
+      maxBufferSize:adapter.limits?.maxBufferSize??null,
+      maxStorageBufferBindingSize:adapter.limits?.maxStorageBufferBindingSize??null,
+      maxComputeWorkgroupSizeX:adapter.limits?.maxComputeWorkgroupSizeX??null
+     }};
+    }finally{device.destroy();}
+   }
+  }
+ }catch(e){report.webgpu={status:'error',errorName:String(e&&e.name||'Error'),errorMessage:String(e&&e.message||'')};}
+ const rows=[
+  ['ブラウザ',report.environment.browser,'情報',report.environment.userAgent],
+  ['ホーム画面PWA',yes(report.environment.standalone),report.environment.standalone?'対応':'通常タブ/ブラウザ表示'],
+  ['HTTPS / secure context',yes(report.environment.secureContext),report.environment.secureContext?'安全な実行環境':'安全な実行環境ではない'],
+  ['WebAssembly',yes(cap.webAssembly),'' ],
+  ['WASM SIMD',yes(cap.wasmSIMD),'' ],
+  ['WASM 例外処理',yes(cap.wasmExceptionHandling),'' ],
+  ['WASM JSPI',yes(cap.wasmJSPI),'' ],
+  ['WASM Relaxed SIMD',yes(cap.wasmRelaxedSIMD),'' ],
+  ['Worker',yes(cap.worker),'' ],
+  ['SharedArrayBuffer',yes(cap.sharedArrayBuffer),'' ],
+  ['crossOriginIsolated',yes(cap.crossOriginIsolated),'' ],
+  ['WASMマルチスレッド',yes(cap.wasmMultithreading),'' ],
+  ['OPFS API（存在確認のみ）',yes(cap.opfsAPI),'' ],
+  ['WebGPU API',yes(cap.webGPUAPI),'' ],
+  ['WebGPU Device',report.webgpu.status==='device_created_and_released'?'取得・解放成功':report.webgpu.status==='unavailable'?'非対応':'未取得',report.webgpu.status],
+  ['スレッド数（ブラウザ申告）',report.environment.hardwareConcurrency??'非公開',''],
+  ['メモリ目安（ブラウザ申告）',report.environment.deviceMemoryGB?report.environment.deviceMemoryGB+' GB':'非公開',''],
+  ['保存容量（概算）',report.storageEstimate&&report.storageEstimate.quotaBytes?((report.storageEstimate.quotaBytes/1073741824).toFixed(2)+' GiB quota'):'取得不可','RAM/GPUメモリではない']
+ ];
+ for(const [label,value,forced,detail] of rows){
+  const status=forced||String(value).startsWith('対応')||value==='取得・解放成功'?'対応':value==='失敗'?'失敗':'参考';
+  pushResult($('results'),label,status,String(detail||value||''));
+ }
+ latestReport=report;
+ $('status').textContent='検査完了。モデル取得・推論・個体データへのアクセスは行っていません。';
+ $('copy').disabled=false;$('run').disabled=false;
+}
+$('run').addEventListener('click',()=>runProbe().catch(e=>{$('status').textContent='検査失敗: '+String(e&&e.message||e);$('run').disabled=false;}));
+$('copy').addEventListener('click',async()=>{
+ if(!latestReport)return;
+ const data=JSON.stringify(latestReport,null,2);
+ try{await navigator.clipboard.writeText(data);$('status').textContent='診断JSONをコピーしました。ここに貼り付けてください。';}
+ catch(e){$('status').textContent='コピーできません。下のJSONを長押しでコピーしてください。';const pre=document.createElement('pre');pre.textContent=data;$('status').after(pre);}
+});
+</script>
+</body>
+</html>
