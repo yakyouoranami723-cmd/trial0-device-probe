@@ -40,23 +40,49 @@ A new generic, read-only v0.3 browser capability page has been prepared. It chec
 - WebGPU API plus actual Adapter/Device acquisition followed by Device.destroy().
 It does not perform model inference, fetch model/runtime files, create or write IndexedDB/OPFS/Cache Storage data, request persistent storage, register/update Service Worker, or access personal app data.
 
-## Current staged release
+## Published recovery release
 - Candidate file: `trial0-browser-capability-probe-v03.html`.
 - Test: `tests/zerochi-browser-capability-probe-v03.test.mjs`.
-- The current Pages home has been restructured in staging to place this single action at the top and collapse old model experiments / old Phase 0 diagnostic under a historical section.
-- Candidate Service Worker shell cache version is v14; prior shell caches remain. Only the new static page is added to shell precache.
-- Manifest `id`, `start_url`, `scope`, `display` remain unchanged.
-- The new page has a same-site return-to-home link and no second PWA install flow.
+- Published Pages branch: `trial0-v0.2.1-diagnostics`.
+- Published commit: `a052da7a12aada26082c33532e0a01a6aa0bce58`.
+- Pages deployment run `49723166016`: SUCCESS. The build, artifact upload and deployment jobs all completed successfully.
+- Published route: `https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-browser-capability-probe-v03.html`.
+- The existing Pages home has a single current action at the top and collapses old model experiments / old Phase 0 diagnostic under a historical section.
+- Service Worker shell cache version is v14; prior shell caches remain. Only the new static page is added to shell precache.
+- Manifest `id`, `start_url`, `scope`, `display` blob remains identical (`28895fa519965bffd840bceee19abd5f1d58b6e3`).
+- New page and home entry were deployed atomically. The route is an HTML page under the existing Pages origin/scope, not a raw-file CDN response. The browser rendering still needs the user's real device confirmation.
+- Full research-branch regression suite run `49722989082`: SUCCESS (`node --test tests/*.test.mjs`).
 
 ## Test and deployment boundaries
 - The v0.3 probe's standalone static test and the research branch full Node test suite pass in GitHub Actions.
 - These tests do not constitute iPhone/Chromebook runtime evidence.
 - Pages deployment is a separate operation; only the deployment run can confirm GitHub Pages publication.
 - No model downloaded. No inference executed. No model cache, IndexedDB, encrypted Vault, backup data, individual ID, GLB, or main branch changed.
-- The existing Pages branch will be updated only with the new static page + same-origin home link + Service Worker shell version bump in one atomic commit. This keeps the current PWA identity and lets the existing home screen app navigate to a rendered HTML page, avoiding the jsDelivr raw-file problem.
+- Published branch update was done in one atomic Git commit containing only `index.html`, `sw.js`, and the new diagnostic HTML. This keeps the current PWA identity and lets the existing Home Screen app navigate to the HTML page, avoiding the jsDelivr raw-file problem.
 
 ## Next user-device action after verified deployment
 1. iPhone 16: open the existing Trial Zero Home Screen PWA (do not reinstall or use a separate app), tap the top card "端末実行環境チェック v0.3", run it, copy JSON.
 2. Chromebook: open the same GitHub Pages home in Chrome, tap the same top card, run it, copy JSON.
 3. Paste both JSON reports here.
 4. No Qwen or other model download until results are interpreted and the next experiment is deliberately scoped.
+
+
+## User-device gate (now ready)
+The next user operation is deliberately limited to two no-download capability reports.
+
+1. iPhone 16: open the already-installed Trial Zero Home Screen app. If the old home screen is still visible, close and reopen that same app once so Service Worker v14 can become active; do not reinstall, clear site data, or create another icon. Tap the top card **端末実行環境チェック v0.3（モデルDLなし）**.
+2. Press **端末環境を検査する**. It checks capabilities and creates/releases a WebGPU Device if available; it does not load a model, run a compute shader, write OPFS/IndexedDB/Cache Storage, or register a Service Worker.
+3. Press **診断JSONをコピー** and paste it into the current conversation.
+4. Chromebook: open the existing GitHub Pages home in Chrome, use the same top card, and paste its JSON separately.
+
+Do not open the old Phase 0 diagnostic. Do not open v0.9.2-v0.9.6, Apple Shortcuts, the model-preflight page, or download Qwen. The only required result now is the two browser/device reports.
+
+## What happens after those reports
+The sequence is:
+1. Confirm whether the existing PWA/standalone context differs from ordinary browser context.
+2. Decide the smallest shared runtime strategy based on actual iPhone + Chromebook capability reports.
+3. Re-audit v0.9.1 Core identity, encrypted history/memory, cache gating, backup/restore and avatar boundaries against real-device usage.
+4. Only then decide whether a local model, on-device OS model adapter, or separate device runtime should be tested. No architecture decision is made from model-card claims alone.
+5. Validate a complete model/runtime manifest, storage headroom and rollback path before any model download.
+
+The model is not the product. The persistent individual is the product/test subject. Keep that principle visible in every next decision.
