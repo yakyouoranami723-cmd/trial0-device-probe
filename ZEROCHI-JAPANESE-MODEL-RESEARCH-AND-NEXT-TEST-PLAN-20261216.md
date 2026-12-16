@@ -164,3 +164,35 @@ v0.9.6のコードでは `contextPairs:1` とし、`contextMessages()` が直近
 6. 16トークン上限では回答品質を評価しない。出力量を増やす場合は通常WASMの段階試験と分けて管理する。
 
 ユーザーから実際に表示された8文字の回答本文をまだ受け取っていないため、回答が誤答・文字化け・反復のいずれだったかは未判定。
+
+
+## 9. スクリーンショットによる回答品質確認（2026-12-16）
+
+ユーザー提供のv0.9.6画面で、次の3回答を確認した。
+- 「今日線�」
+- 「元気語」
+- 「焼魚問題一：(1」
+
+最後の回答はv0.9.6の診断JSONの `outputChars:8` と一致する。質問「サメの特徴をひとつ教えて」に対し、内容的に無関係または意味不明な出力であり、通常の会話品質として不合格。ユーザーはこれを「かなりおかしい」と報告。
+
+### 判定
+
+- 生成処理が正常終了したこと（runtime / execution success）と、生成内容が自然で正確であること（language / instruction quality）は完全に別。
+- v0.9.5/v0.9.6でWASM実行経路は完了するが、SmolLM2-135M-Instructは日本語会話モデルとしては不適格と判断し、主モデル候補から外す。
+- 現行モデルカードのLimitationsは「SmolLM2 models primarily understand and generate content in English」と明記する。https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- 135Mモデルの日本語能力だけでなく、非常に小さいパラメータ規模による指示追従・意味的一貫性の制約も疑う。サメに関する知識がないという個別事象に限定しない。
+
+### チャットテンプレートの追加確認
+
+- 元の公式 `HuggingFaceTB/SmolLM2-135M-Instruct/tokenizer_config.json` にはChatML形式の `chat_template` が含まれる: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/blob/main/tokenizer_config.json
+- 実際に使用している `onnx-community/SmolLM2-135M-Instruct-ONNX/tokenizer_config.json` にも、同内容の `<|im_start|>role ... <|im_end|>` + assistant generation prompt のchat_templateが含まれる: https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX/blob/main/tokenizer_config.json
+- よって、スクリーンショットの異常回答を単純な「chat_template欠落・不一致」で説明する証拠は見つからなかった。少なくともtemplate自体は正しい形式。
+- v0.9.6の `contextPairs:1` によって過去の不自然な回答を入力へ混ぜる点は別のテスト汚染要因。今後のモデル比較では `contextPairs:0` の独立single-turnテストを採用する。
+
+### 次の方針
+
+1. SmolLM2の通常会話品質をこれ以上チューニングして主モデルに仕立てようとしない。v0.9.5 plain-WASMの実行経路検証用としてのみ保持。
+2. v0.9.6の実機結果を「16トークン生成完了、約4.99秒、中断0」としてランタイム検証として記録。
+3. 次の主モデル候補はQwen2.5-0.5B-Instruct。追加取得前にモデル全ファイルの合計サイズを再確認し、別キャッシュキーと明示操作を用意する。
+4. Qwenの実機試験は単一ターン、短い日本語基礎質問から始め、回答品質を確認してから継続会話・長文へ進める。
+5. 既存の個体・Vault・SmolLM2キャッシュと過去候補のデータを変更しない。
