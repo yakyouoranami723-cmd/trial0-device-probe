@@ -57,3 +57,10 @@ test("actual installed v0.8.3 page exposes same-PWA navigation to the new diagno
  assert.match(installedPwa,/ROOT='\/trial0-device-probe\//);
  assert.match(sw,/trial0-browser-capability-probe-v03\.html/);
 });
+
+test("current v0.8.3 standalone entry is not itself the SW registration page",()=>{
+ assert.match(installedPwa,/<meta name="apple-mobile-web-app-capable" content="yes">/);
+ assert.doesNotMatch(installedPwa,/<link[^>]+rel="manifest"/);
+ assert.doesNotMatch(installedPwa,/navigator\.serviceWorker\.register/);
+ assert.match(index,/navigator\.serviceWorker\.register\('\.\/sw\.js'\)/);
+});
