@@ -169,3 +169,13 @@ The stable ORT 1.31.1 tiny WebGPU compatibility page is published on the existin
 `https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-ort-webgpu-tiny-probe-v040.html`
 
 The Pages branch publication commit is 666b8bbd85a3238f6c316e38ed6eea1041878478. Only the new HTML page was added; `sw.js`, manifest, root index, and current v0.8.3 app page were not modified. The current v0.8.3 filename navigation accepts this `trial0-*.html` route.
+
+
+## Final verification / deployment — 2026-12-16
+- Research branch full Node test suite passed on final filename commit: run 49746191257.
+- Pages deploy run 49746243553 completed successfully.
+- Published page source verified via GitHub Pages branch; blob SHA `b7a0df1e770a1b2a9a5b6f7665bd89c03ec68999`, 12,311 characters.
+- Published URL: `https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-ort-webgpu-tiny-probe-v040.html`.
+- The assistant's web viewer cannot render/inspect this Pages route; actual Safari view and ONNX Runtime execution are not claimed verified.
+- This publication added only the probe HTML; no SW, manifest, installed v0.8.3, model cache, IndexedDB, Vault, backup or avatar modifications.
+- The next user action is to navigate from the existing v0.8.3 app using the filename field and explicitly run the probe. Runtime-only download is about 27.4 MiB; no LLM model is downloaded.
