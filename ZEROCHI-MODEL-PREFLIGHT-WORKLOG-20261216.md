@@ -99,11 +99,19 @@ Published recovery release:
 - Atomic commit changed only `index.html`, `sw.js`, and the new capability page.
 - Service Worker shell cache advanced v13→v14, precaches v0.3 page; old caches retained, no cache deletion.
 - Manifest blob unchanged: `28895fa519965bffd840bceee19abd5f1d58b6e3`; install id/start_url/scope/display untouched.
-- Current home presents one clear device-check action; historical model/shortcut/old Phase 0 diagnostic links are collapsed. Core v0.9.1 remains accessible separately with warning not to start model or restore yet.
+- The Pages root `index.html` presents one device-check action and collapses historical links. This is not the screen the user identifies as the installed Zerochi PWA; the actual current app entry is `trial0-pwa-model-install-v083.html`. Do not assume the root index card appears inside v0.8.3.
 - Live browser rendering still awaits user-device confirmation; GitHub Pages deployment success verifies publish pipeline, not the user's Safari rendering outcome.
 
-Next user gate:
-- iPhone: use the existing Home Screen PWA, reopen the same app once only if old home remains visible so v14 SW can take over; do not reinstall or clear site data. Tap the top device-check card, run, copy JSON.
-- Chromebook: open the same Pages home in Chrome, use the same card, copy JSON.
-- Do not use old Phase 0, v0.9.2–v0.9.6, Apple Shortcuts, or download models now.
-- After both JSON reports, choose the smallest valid shared browser/runtime path, then inspect Core identity/backup/avatar boundaries. Re-evaluate model choices only after these gates.
+Corrected user gate (supersedes the original top-card instruction):
+- The user's installed PWA entry is `https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-pwa-model-install-v083.html?fresh=20261119&utm_source=chatgpt.com`.
+- Open that existing Home Screen icon and scroll to `今後も同じPWAから開くための案内`.
+- Put `trial0-browser-capability-probe-v03.html` in its existing filename input and tap `同じPWA内で次の診断に移動`. The page's code validates a `trial0-*.html` filename and navigates within the existing Pages origin/scope.
+- The capability page is already deployed in the same Pages project and listed in SW v14. The root `index.html` card is not visible on the v0.8.3 screen; the previous response incorrectly assumed it was.
+- Then run the read-only capability check and provide its JSON. Repeat from Chromebook Chrome.
+- Do not reinstall, create another app icon, clear site data, download a model, or alter existing personal data/cache.
+
+
+
+
+## Entrypoint correction — 2026-12-16
+The user explicitly corrected the app URL and confirmed that v0.8.3 is the current Zerochi PWA screen. Earlier notes that point the user to a top card on the root index were inaccurate for this installed app. The new v0.3 page itself and its v14 deployment remain valid; only the user-facing navigation instructions were wrong. Use the already existing filename-navigation field on v0.8.3. Do not patch the cached v0.8.3 document or change its install/cache state as a navigation workaround.
