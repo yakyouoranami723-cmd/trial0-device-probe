@@ -26,6 +26,12 @@ Separate the Japanese-capable model selection question from the old SmolLM2 runt
 9. Added isolated GitHub Actions workflow:
    - `.github/workflows/verify-zerochi-model-preflight-v01.yml`
 10. Updated the research baseline with wllama/Safari compatibility caveats and the next work order.
+11. Corrected the WBD model size interpretation: the two displayed shards total 639 decimal MB, which is about 609.4 MiB and consistent with the model card's rounded 610 MB/MiB wording; this is not a substantive size discrepancy.
+12. Added a separate read-only browser capability probe page:
+   - `trial0-browser-capability-probe-v01.html`
+   - reports WASM, SIMD, JSPI, Worker, SharedArrayBuffer, cross-origin isolation, OPFS API presence, WebGPU, hardware thread count, optional device memory, and storage estimate.
+   - performs no model/runtime download, no OPFS or IndexedDB write, no Service Worker registration, and no external telemetry.
+13. Added Node static tests and GitHub Actions verification for the browser capability probe. Run `49703682148` completed successfully.
 
 ## Safety / preservation
 - No model was downloaded.
