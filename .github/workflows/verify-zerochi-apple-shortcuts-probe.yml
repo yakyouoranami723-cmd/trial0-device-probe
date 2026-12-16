@@ -1,0 +1,25 @@
+name: Verify Zerochi Apple Shortcuts Probe
+on:
+  push:
+    branches:
+      - work/zerochi-apple-shortcuts-probe-20261216
+    paths:
+      - "trial0-zerochi-apple-shortcuts-probe.html"
+      - "tests/zerochi-apple-shortcuts-probe.test.mjs"
+      - ".github/workflows/verify-zerochi-apple-shortcuts-probe.yml"
+  pull_request:
+    paths:
+      - "trial0-zerochi-apple-shortcuts-probe.html"
+      - "tests/zerochi-apple-shortcuts-probe.test.mjs"
+      - ".github/workflows/verify-zerochi-apple-shortcuts-probe.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test tests/zerochi-apple-shortcuts-probe.test.mjs
