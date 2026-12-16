@@ -47,7 +47,7 @@ It does not perform model inference, fetch model/runtime files, create or write 
 - Published commit: `a052da7a12aada26082c33532e0a01a6aa0bce58`.
 - Pages deployment run `49723166016`: SUCCESS. The build, artifact upload and deployment jobs all completed successfully.
 - Published route: `https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-browser-capability-probe-v03.html`.
-- The existing Pages home has a single current action at the top and collapses old model experiments / old Phase 0 diagnostic under a historical section.
+- The Pages root `index.html` has a top-level current action and collapses old experiments, but this is NOT the screen the user identified as the installed Zerochi PWA. The user's actual current app entry is `trial0-pwa-model-install-v083.html`; do not treat the root index card as visible inside v0.8.3.
 - Service Worker shell cache version is v14; prior shell caches remain. Only the new static page is added to shell precache.
 - Manifest `id`, `start_url`, `scope`, `display` blob remains identical (`28895fa519965bffd840bceee19abd5f1d58b6e3`).
 - New page and home entry were deployed atomically. The route is an HTML page under the existing Pages origin/scope, not a raw-file CDN response. The browser rendering still needs the user's real device confirmation.
@@ -58,24 +58,32 @@ It does not perform model inference, fetch model/runtime files, create or write 
 - These tests do not constitute iPhone/Chromebook runtime evidence.
 - Pages deployment is a separate operation; only the deployment run can confirm GitHub Pages publication.
 - No model downloaded. No inference executed. No model cache, IndexedDB, encrypted Vault, backup data, individual ID, GLB, or main branch changed.
-- Published branch update was done in one atomic Git commit containing only `index.html`, `sw.js`, and the new diagnostic HTML. This keeps the current PWA identity and lets the existing Home Screen app navigate to the HTML page, avoiding the jsDelivr raw-file problem.
+- Published branch update was done in one atomic Git commit containing only `index.html`, `sw.js`, and the new diagnostic HTML. It published the new same-origin route and added it to the v14 shell precache; it did NOT add a visible link inside the user's v0.8.3 page. The installed v0.8.3 page already has a same-PWA filename-navigation field, which is the correct path into the diagnostic.
 
-## Next user-device action after verified deployment
-1. iPhone 16: open the existing Trial Zero Home Screen PWA (do not reinstall or use a separate app), tap the top card "端末実行環境チェック v0.3", run it, copy JSON.
-2. Chromebook: open the same GitHub Pages home in Chrome, tap the same top card, run it, copy JSON.
-3. Paste both JSON reports here.
-4. No Qwen or other model download until results are interpreted and the next experiment is deliberately scoped.
+## Corrected user-device gate — use the actual v0.8.3 PWA entry
 
+The user confirmed the installed Zerochi PWA entry URL is:
+`https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-pwa-model-install-v083.html?fresh=20261119&utm_source=chatgpt.com`
 
-## User-device gate (now ready)
-The next user operation is deliberately limited to two no-download capability reports.
+This supersedes all earlier instructions in this document that say to open the Pages root, look for a top card, or treat `index.html` as the app's visible screen.
 
-1. iPhone 16: open the already-installed Trial Zero Home Screen app. If the old home screen is still visible, close and reopen that same app once so Service Worker v14 can become active; do not reinstall, clear site data, or create another icon. Tap the top card **端末実行環境チェック v0.3（モデルDLなし）**.
-2. Press **端末環境を検査する**. It checks capabilities and creates/releases a WebGPU Device if available; it does not load a model, run a compute shader, write OPFS/IndexedDB/Cache Storage, or register a Service Worker.
-3. Press **診断JSONをコピー** and paste it into the current conversation.
-4. Chromebook: open the existing GitHub Pages home in Chrome, use the same top card, and paste its JSON separately.
+Why the previous instruction failed:
+- The previous deployment changed the Pages root `index.html`, not the visible content of the v0.8.3 page.
+- Therefore no new top card should be expected inside the user's current v0.8.3 screen.
+- The v0.8.3 source already contains a section titled **今後も同じPWAから開くための案内**, with an input `nextFile` and button **同じPWA内で次の診断に移動**. Its click handler allows `trial0-*.html` filenames and navigates to `ORIGIN + ROOT + file` on the same Pages project.
+- The v0.3 diagnostic is present at that same origin/scope and is included in Service Worker v14's shell list.
 
-Do not open the old Phase 0 diagnostic. Do not open v0.9.2-v0.9.6, Apple Shortcuts, the model-preflight page, or download Qwen. The only required result now is the two browser/device reports.
+Correct user action:
+1. Open the existing Home Screen PWA at the v0.8.3 URL above; do not create another icon, reinstall, clear site data, or open a separate PWA.
+2. Scroll to the bottom section **今後も同じPWAから開くための案内**.
+3. Enter exactly `trial0-browser-capability-probe-v03.html` in the filename field.
+4. Tap **同じPWA内で次の診断に移動**.
+5. On the capability page, run **端末環境を検査する**, then copy **診断JSON** and provide it here.
+6. Repeat from the Chromebook's ordinary Chrome session using the same Pages route and provide that report separately.
+
+The diagnostic remains read-only with respect to app/personal storage: no model/runtime download, no inference, no IndexedDB/OPFS/Cache Storage writes, no local/session storage writes, no persistence request, no Service Worker registration, and no access to Core ID, Vault, history or avatar data. WebGPU capability detection may request an Adapter/Device only to determine availability and then immediately destroy the Device; it does not run a compute workload.
+
+Do not change the v0.8.3 page, its marker, install ID, model cache, encrypted Vault, backup, IndexedDB, or GLB to solve navigation. The next development gate remains the two real-device capability reports. The PWA entrypoint correction is a documentation/test correction only; the currently published v0.3 diagnostic page and v14 deployment are unchanged.
 
 ## What happens after those reports
 The sequence is:
