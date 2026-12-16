@@ -12,7 +12,7 @@ The next model experiment should compare two different routes rather than assume
 
 1. **Primary research candidate: webbigdata/Qwen3-0.6B_WBD (GGUF, llama.cpp/WASM/wllama browser route).**
    - Model card explicitly describes Japanese-enhanced continued training, Japanese/English support, Apache-2.0, and browser/mobile use.
-   - The card reports a 610 MB Q8_0 artifact and a browser demo using WASM + llama.cpp. Its reported 17.20 tokens/s on an older Android device is developer-reported, not independently verified and not transferable to iPhone.
+   - The model card text reports a 610 MB Q8_0 artifact, but the repository Files listing currently shows two shards of 325 MB and 314 MB (displayed total 639 MB). This discrepancy must be resolved against raw byte sizes and a pinned revision before any download. The card also reports a browser demo using WASM + llama.cpp. Its reported 17.20 tokens/s on an older Android device is developer-reported, not independently verified and not transferable to iPhone.
    - This is the strongest language/runtime fit found so far, but it is a different inference engine from the current Transformers.js ONNX code. Treat it as an adapter experiment, not a replacement decision.
 
 2. **Secondary comparison candidate: onnx-community/Qwen3-0.6B-ONNX, q4f16 (570 MB model file).**
@@ -108,7 +108,7 @@ Keep turn states explicit: pending, completed, failed, held. Failed output must 
 - v0.9.5 plain-WASM path completed one short generation faster than the earlier Asyncify path. This is a useful runtime clue, not a reliability guarantee.
 - ONNX Runtime's current browser table lists WASM/CPU for Safari iOS and Chrome iOS, while ONNX Runtime WebGPU is not listed as supported on iOS browsers. Browser WebGPU API presence alone does not prove ONNX Runtime WebGPU provider support.
 - Fully offline cold-start is not proven. Cached model weights do not prove that the JS package, tokenizer, WASM binary/factory, and all other runtime assets are cached.
-- WBD's reported browser speed is from its author/model card; it is not independent evidence for iPhone 16 or the Chromebook.
+- WBD's reported browser speed is from its author/model card; it is not independent evidence for iPhone 16 or the Chromebook. The model card's stated 610 MB and the repository's two displayed shard sizes (325 MB + 314 MB = 639 MB) disagree; raw byte totals and a pinned revision are required.
 - The WBD route can use wllama, a browser-side llama.cpp/WASM binding that loads GGUF directly, runs inference in a worker, supports CPU WASM without a backend, and documents OPFS caching. This is a genuinely different adapter route from Transformers.js/ONNX.
 - wllama V4's default build uses JSPI and relaxed SIMD; its compatibility package provides a slower Asyncify-based fallback for Safari. The wllama documentation marks Safari as compat mode rather than the fastest path. This makes iPhone 16 PWA feasibility plausible but still unproven; exact iOS 26.6 PWA test is mandatory before choosing it.
 - The existing ONNX v0.9.5 plain-WASM improvement does not predict wllama compatibility or performance. These are separate runtimes and must be tested independently.
@@ -119,7 +119,7 @@ Keep turn states explicit: pending, completed, failed, held. Failed output must 
 - Qwen3-0.6B model card: https://huggingface.co/Qwen/Qwen3-0.6B
 - Qwen3-0.6B ONNX model card: https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX
 - Qwen3-0.6B ONNX q4f16 file: https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/blob/main/onnx/model_q4f16.onnx
-- Japanese-enhanced Qwen3-0.6B_WBD model card: https://huggingface.co/webbigdata/Qwen3-0.6B_WBD
+- Japanese-enhanced Qwen3-0.6B_WBD model card and file tree: https://huggingface.co/webbigdata/Qwen3-0.6B_WBD
 - Qwen2.5-0.5B-Instruct model card: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Qwen2.5-0.5B-Instruct ONNX q4f16 file: https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/blob/main/onnx/model_q4f16.onnx
 - ONNX Runtime Web browser compatibility: https://onnxruntime.ai/docs/get-started/with-javascript/web.html
