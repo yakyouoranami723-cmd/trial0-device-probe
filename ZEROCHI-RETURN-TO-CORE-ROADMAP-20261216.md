@@ -173,3 +173,37 @@ The user must not run the probe until the Pages deployment reports success. When
 - Browser-render verification through the assistant's web viewer is unavailable for this Pages URL. Pipeline success and GitHub source verification are confirmed; actual Safari rendering and runtime behavior remain unverified until the user opens it.
 
 Next user action is now the only remaining gate for this smoke test. Open the existing v0.8.3 Home Screen PWA, use its existing same-PWA filename navigation field with `trial0-ort-webgpu-tiny-probe-v040.html`, and explicitly start the tiny probe. It fetches pinned ONNX Runtime 1.31.1 assets (~27.4 MiB WASM) and runs one in-memory 2-value ONNX Relu operation. It does not download any LLM model or touch Zerochi's personal data.
+
+
+## Real model gate — LFM2.5-350M Q4F16 WebGPU probe staged 2026-12-16
+
+The preceding iPhone report proves ORT WebGPU can execute a tiny synthetic ONNX graph. The next gate is a real Japanese-capable language model, not a larger synthetic matrix benchmark.
+
+### Candidate selection
+- Selected for a controlled first real-model test: `LiquidAI/LFM2.5-350M-ONNX`.
+- Its model card lists Japanese among ten supported languages and 350M parameters. It is an instruction-tuned text model, but its card warns against knowledge-intensive and programming tasks; treat it as a compact on-device assistant candidate, not a complete Zerochi model.
+- Q4F16 external weights are approximately 255 MiB (repository file listing); graph file is approximately 183 KiB. Tokenizer files are a few MiB.
+- Model repository tree showed revision `d11593f`; probe pins this revision rather than mutable `main`.
+- Transformers.js stable 4.3.2 release notes explicitly say Safari 26+ WebGPU support. This is the relevant bridge from the prior iPhone success to a practical model. Sources: https://github.com/huggingface/transformers.js/releases and https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX
+- Official ONNX Runtime browser support matrix still has a conservative iOS Safari WebGPU ❌ entry. This is in tension with Transformers.js 4.3.x Safari 26+ support and this user's successful direct ORT 1.31.1 tiny-graph test. Real-model testing is therefore still necessary, not guaranteed.
+
+### Memory-safety precaution
+An open ONNX Runtime issue reports large WebAssembly/GPU memory duplication caused by ConstantFolding for tied embeddings in some larger models on iOS Safari. It records an explicit workaround:
+`extra: { optimization: { disable_specified_optimizers: "ConstantFolding" } }`
+The report shows this avoids the duplicate copy for tested larger models, and also reports LFM2.5-350M matching output on Mac with ConstantFolding disabled. It does not establish iPhone 16 success. Source: https://github.com/microsoft/onnxruntime/issues/33793
+The new probe applies this workaround, uses Q4F16, and limits generation to 16 tokens. It remains possible that iOS Safari may terminate the page for memory pressure; the user sees a warning before pressing the explicit run button.
+
+### Staged page
+`trial0-lfm25-350m-webgpu-probe-v010.html`
+- Stable ONNX Runtime Web 1.31.1 WebGPU bundle + matching Asyncify WASM.
+- Transformers.js 4.3.2 for tokenizer and chat template; its browser cache is explicitly disabled.
+- Q4F16 model weights from the pinned model revision; no automatic model fetch until explicit user tap.
+- One short Japanese prompt; greedy diagnostic generation capped at 16 tokens.
+- Records model/session load, tokenizer, first token, average token time, token count, generated text, adapter, runtime versions, and error stage.
+- Releases the ONNX session in `finally`.
+- Does not access Core identity, Vault, history, IndexedDB, Cache Storage, OPFS, Firebase, backup, avatar, or existing model cache. Safari's own ordinary HTTP cache behavior is outside page-level control.
+- Does not modify installed v0.8.3, Service Worker, manifest, existing model cache or personal data.
+
+Research-branch static test suite passed: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49758067297
+
+The test is a runtime feasibility gate only. A successful load and 16-token run does not select LFM2.5 as Zerochi's final model. Japanese response quality, multi-turn stability, memory use over longer sessions, offline persistence, and cold-start behavior remain later gates.
