@@ -115,3 +115,28 @@ Corrected user gate (supersedes the original top-card instruction):
 
 ## Entrypoint correction — 2026-12-16
 The user explicitly corrected the app URL and confirmed that v0.8.3 is the current Zerochi PWA screen. Earlier notes that point the user to a top card on the root index were inaccurate for this installed app. The new v0.3 page itself and its v14 deployment remain valid; only the user-facing navigation instructions were wrong. Use the already existing filename-navigation field on v0.8.3. Do not patch the cached v0.8.3 document or change its install/cache state as a navigation workaround.
+
+
+## Real iPhone capability report — 2026-12-16
+
+Received from the user from the v0.3 read-only capability page. Timestamp `2026-12-16T05:17:10.945Z` UTC (14:17:10.945 JST).
+
+Observed:
+- Safari on iOS; platform iPhone; secure context/online/standalone all true.
+- Service Worker controller false.
+- hardwareConcurrency 4; deviceMemory hint unavailable.
+- WebAssembly, SIMD, exception handling, Worker true.
+- JSPI, Relaxed SIMD, SharedArrayBuffer, crossOriginIsolated and WASM multithreading false.
+- OPFS API, storage estimate API and WebGPU API true.
+- Storage usage 162,137,184 bytes (~154.6 MiB); origin quota 41,231,686,042 bytes (~38.4 GiB). This is not a free-space or RAM measurement.
+- WebGPU Device create/release succeeded; feature `shader-f16` is present. No compute shader ran.
+- No writes, model downloads, inference, or access to existing app data.
+
+Interpretation / limits:
+- iPhone supports a single-threaded WASM SIMD path; multithreading must not be assumed.
+- WebGPU deserves a controlled small-workload comparison, but API/Device success does not prove ONNX Runtime WebGPU or any model works.
+- OPFS was only detected, not exercised.
+- `serviceWorkerController=false` is explained by the actual v0.8.3 file: it contains `apple-mobile-web-app-capable` metadata but no manifest link or Service Worker registration. The root index has registration code, but this user's standalone entry is v0.8.3. Therefore SW v14 deployment alone does not establish control of the installed app. Do not register or alter SW until deliberate design/audit.
+- The v0.8.3 app can still call Cache Storage directly; lack of SW control is not by itself proof that model cache APIs fail.
+
+Chromebook report pending. No architecture chosen and no model download authorized by this report.
