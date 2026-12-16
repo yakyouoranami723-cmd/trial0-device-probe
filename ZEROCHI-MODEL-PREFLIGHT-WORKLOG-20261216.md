@@ -179,3 +179,36 @@ The Pages branch publication commit is 666b8bbd85a3238f6c316e38ed6eea1041878478.
 - The assistant's web viewer cannot render/inspect this Pages route; actual Safari view and ONNX Runtime execution are not claimed verified.
 - This publication added only the probe HTML; no SW, manifest, installed v0.8.3, model cache, IndexedDB, Vault, backup or avatar modifications.
 - The next user action is to navigate from the existing v0.8.3 app using the filename field and explicitly run the probe. Runtime-only download is about 27.4 MiB; no LLM model is downloaded.
+
+
+## LFM2.5-350M real-model gate — 2026-12-16
+
+### Research outcome
+- LFM2.5-350M-ONNX model card claims Japanese support among 10 languages and describes a 350M instruction-tuned text model. It warns it is not recommended for knowledge-intensive tasks/programming.
+- ONNX Q4F16 external weights: approximately 255 MB; graph 183 KB; tokenizer files around 3 MB. Model repo listing is pinned to revision `d11593f`.
+- Transformers.js 4.3.2 release notes explicitly enable WebGPU on Safari 26+.
+- ONNX Runtime's generic browser matrix remains conservative and still marks WebGPU unsupported on iOS Safari. This must be treated as a compatibility tension, not a contradiction to dismiss: our tiny direct ORT test passed, but a real model is still unproven.
+- ONNX Runtime issue #33793 documents potential tied-embedding ConstantFolding memory amplification on iOS Safari. It reports a workaround by disabling only ConstantFolding, with no observed output/speed penalty in their tests. It does not establish the exact user's device will succeed.
+
+Sources:
+- https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX
+- https://github.com/huggingface/transformers.js/releases
+- https://onnxruntime.ai/docs/get-started/with-javascript/web.html
+- https://github.com/microsoft/onnxruntime/issues/33793
+
+### Probe staged
+`trial0-lfm25-350m-webgpu-probe-v010.html`
+- Explicit user action required before any model download.
+- Model: LiquidAI/LFM2.5-350M-ONNX, revision d11593f, Q4F16 weights (~255 MiB).
+- ORT Web 1.31.1 WebGPU + matching Asyncify WASM; Transformers.js 4.3.2 tokenizer.
+- Browser cache disabled for Transformers.js.
+- ONNX session extra config disables ConstantFolding to mitigate documented memory duplication.
+- Short Japanese prompt; greedy diagnostic output capped at 16 tokens.
+- Captures load/inference timings and output; releases session.
+- No Core/Vault/history/identity, IndexedDB, Cache Storage, OPFS, Firebase, backup, avatar or existing app model-cache access. Safari-managed HTTP cache is not controlled.
+- No automatic downloads; the page warns of the approximate download size and possible Safari memory termination before the user chooses to start.
+- No production app or PWA infrastructure changes.
+
+Research branch static suite passed: run 49758067297.
+
+Interpretation: this is the first real LLM runtime feasibility gate, not model selection. Passing does not prove quality or durable offline persistence; failure stage and exact error will guide next action.
