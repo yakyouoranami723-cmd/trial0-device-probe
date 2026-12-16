@@ -1,0 +1,21 @@
+name: Verify Trial Zero browser capability probe
+on:
+  push:
+    branches:
+      - work/zerochi-model-preflight-20261216
+    paths:
+      - 'trial0-browser-capability-probe-v01.html'
+      - 'tests/zerochi-browser-capability-probe-v01.test.mjs'
+      - '.github/workflows/verify-zerochi-browser-capability-probe-v01.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/zerochi-browser-capability-probe-v01.test.mjs
