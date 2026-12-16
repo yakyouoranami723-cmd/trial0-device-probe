@@ -140,3 +140,24 @@ Interpretation / limits:
 - The v0.8.3 app can still call Cache Storage directly; lack of SW control is not by itself proof that model cache APIs fail.
 
 Chromebook report pending. No architecture chosen and no model download authorized by this report.
+
+
+## Stable ORT WebGPU compatibility probe — staged 2026-12-16
+
+Current iPhone capability result makes a tiny ONNX Runtime test the next useful technical gate. A simple WebGPU Device creation is not equivalent to an ONNX Runtime Web execution provider working.
+
+Research:
+- npm currently lists stable `onnxruntime-web@1.31.1`; the previously staged tiny probe used `1.31.0-dev.20260914-8d85527a0`.
+- jsDelivr's exact 1.31.1 package directory exposes `ort.webgpu.bundle.min.mjs`, `ort-wasm-simd-threaded.asyncify.mjs`, and `ort-wasm-simd-threaded.asyncify.wasm` (about 27.42 MiB for the WASM binary).
+- Transformers.js current release notes mention WebGPU enabled for Safari 26+, but ONNX Runtime Web's browser matrix still marks WebGPU unsupported on iOS Safari. This discrepancy warrants a controlled runtime smoke test rather than assuming either outcome.
+- Official ORT environment typings distinguish the Asyncify artifact used by its native WebGPU bundle from the JSEP artifact used by the default JSEP build.
+
+Staged `ort-webgpu-tiny-probe-v040.html` on the research branch:
+- Pins stable ORT Web 1.31.1.
+- Creates a 2-element synthetic ONNX Relu graph in memory; expected output [0,2].
+- Requests WebGPU only and releases the session.
+- Fetches only the ORT runtime assets after explicit user action; no LLM model, model cache, personal Core data, identity, Vault, conversation history, IndexedDB, Cache Storage, OPFS, Firebase, backup, or avatar access.
+- No Service Worker registration/update and no persistent storage request.
+- Result is only a tiny-graph compatibility signal, not model feasibility or speed.
+
+Do not run this on the iPhone until the full static test suite passes and the exact page is deployed in the same Pages scope. User action will be needed to execute the test; no model download is involved.
