@@ -36,7 +36,7 @@ test("page clearly instructs On-Device and excludes cloud/extension mode", () =>
   assert.match(html, /On-Device \/ デバイス上/);
   assert.match(html, /CloudやChatGPTなどのExtension Modelは選ばない/);
   assert.match(source, /onDeviceModeUserConfirmed:modeConfirmed/);
-  assert.match(source, /if\(!modeConfirmed\)throw Error/);
+  assert.match(source, /if\(!modeConfirmed\)throw new Error/);
 });
 
 test("page does not access the Zerochi vault or model caches", () => {
