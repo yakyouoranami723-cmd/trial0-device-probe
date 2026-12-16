@@ -94,3 +94,38 @@ The sequence is:
 5. Validate a complete model/runtime manifest, storage headroom and rollback path before any model download.
 
 The model is not the product. The persistent individual is the product/test subject. Keep that principle visible in every next decision.
+
+
+## iPhone 16 capability result — received 2026-12-16 14:17 JST
+
+User supplied v0.3 report; testedAt `2026-12-16T05:17:10.945Z` (UTC; 14:17:10.945 JST).
+
+### Observed values (not inferred)
+- Environment: Safari on iOS, platform iPhone, secure context true, online true, standalone true.
+- `serviceWorkerController=false`.
+- `hardwareConcurrency=4`; `deviceMemoryGB=null` (browser did not expose this hint).
+- WASM, WASM SIMD, WASM exception handling: true.
+- JSPI, Relaxed SIMD: false.
+- Worker: true; SharedArrayBuffer, crossOriginIsolated, WASM multithreading: false.
+- OPFS API, storage estimate API, WebGPU API: true.
+- Storage estimate: usage 162,137,184 bytes (~154.6 MiB); quota 41,231,686,042 bytes (~38.4 GiB). These are origin-level storage estimates, not free disk, RAM, or GPU memory measurements.
+- WebGPU: Adapter/Device creation succeeded and the Device was released. Reported feature list includes `shader-f16`; reported maxBufferSize and maxStorageBufferBindingSize are each 1 GiB, and maxComputeWorkgroupSizeX is 1024. No shader/compute/model workload ran.
+- Report explicitly confirms no writes, no model download, no inference, and no access to existing app data.
+
+### What this establishes
+1. The existing iPhone home-screen context is running in standalone mode and has a working WebAssembly SIMD/exception-handling path.
+2. A WASM route should initially be treated as single-threaded. Do not choose a multithread-only runtime based on this iPhone result.
+3. WebGPU is a credible second runtime path to prototype because Device creation worked and `shader-f16` is exposed. It is not yet evidence that ONNX Runtime WebGPU or any particular LLM model works or performs well.
+4. OPFS is only API-presence evidence. No read/write/persistence/recovery test has been run.
+5. Storage quota is not memory headroom and cannot be used to claim the phone has 38.4 GiB free. The reported ~154.6 MiB usage is origin-wide and cannot be attributed to a specific model/cache from this report.
+6. `serviceWorkerController=false` means this diagnostic page was not controlled by a Service Worker at test time. It does not mean Safari lacks Service Worker support.
+
+### Source-level explanation of the Service Worker result
+- Actual app page `trial0-pwa-model-install-v083.html` (blob `8d68de5d2930bfe14282360668cfcfd1ef12fa46`) has the Apple standalone meta tag, but contains no `navigator.serviceWorker.register` call and no `<link rel="manifest">`.
+- The Pages root `index.html` does register `./sw.js` at lines 346–348 and also attempts registration at lines 395–396. That does not prove that a Home Screen app launched directly at the v0.8.3 page has installed/activated that registration.
+- Therefore the previous assumption that deploying SW v14 would automatically make the user's existing v0.8.3 app controlled was too strong. SW v14 is deployed and lists the v0.3 page, but actual control by this installed app is not established. Keep this as a separate integration task after the Chromebook result.
+- v0.8.3's model caching logic uses Cache Storage APIs directly; direct Cache Storage use does not itself require a controlling Service Worker. However, SW fetch interception and reliable offline shell control remain unconfirmed for this entrypoint.
+- Do not register/update a Service Worker on the user's current page until the existing scope, identity, and rollback behavior are deliberately reviewed.
+
+### Remaining evidence gate
+Chromebook Chrome report is still pending. Do not finalize a common runtime or download/install another model until comparing the Chromebook result with this iPhone result and then reviewing the Core/backup/avatar boundary.
