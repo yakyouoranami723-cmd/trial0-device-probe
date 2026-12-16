@@ -44,3 +44,7 @@
 - Published as an isolated page on `trial0-v0.2.1-diagnostics`.
 - Pages shell cache advanced from v11 to v12; earlier cache entries were not removed.
 - The temporary verification PR was closed without merging. No change to the default application branch.
+
+## Final Pages deployment trigger
+
+The first three automatic Pages runs for this release were cancelled while the page, Service Worker, and navigation updates were committed in quick succession. All four files are present on this Pages branch. This final work-log commit triggers one consolidated deployment; the application code and test page contents are unchanged.
