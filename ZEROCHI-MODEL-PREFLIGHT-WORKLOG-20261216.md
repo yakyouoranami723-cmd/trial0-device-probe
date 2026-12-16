@@ -212,3 +212,12 @@ Sources:
 Research branch static suite passed: run 49758067297.
 
 Interpretation: this is the first real LLM runtime feasibility gate, not model selection. Passing does not prove quality or durable offline persistence; failure stage and exact error will guide next action.
+
+
+### Test and publication confirmation — 2026-12-16
+- Static test suite including the new LFM2.5 probe tests passed: run 49758098701.
+- Published on Pages branch by commit `45d5a2289007c9a2ec4ebdf11d56a2d88adf6caf`.
+- GitHub Pages deployment completed successfully: run 49758190502.
+- Published page source fetched back and verified: blob SHA `878369a10dc4695032bfc80d4e4a8933c13bbd16`, 14,954 characters.
+- Same-PWA route: `trial0-lfm25-350m-webgpu-probe-v010.html`.
+- No user iPhone model execution has happened yet. The ~255 MiB model is not downloaded until the user explicitly presses the page's start button.
