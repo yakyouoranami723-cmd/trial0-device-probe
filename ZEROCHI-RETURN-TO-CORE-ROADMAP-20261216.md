@@ -140,7 +140,7 @@ Research found a compatibility-document discrepancy that must be resolved by an 
 - Transformers.js' current v4 release notes specifically mention enabling WebGPU for Safari 26 and above.
 - A WebGPU Device created by Safari is not sufficient evidence that a given ONNX Runtime Web build/backend works.
 
-A new isolated probe `ort-webgpu-tiny-probe-v040.html` is staged on the research branch:
+A new isolated probe `trial0-ort-webgpu-tiny-probe-v040.html` is staged on the research branch:
 - Pins stable `onnxruntime-web@1.31.1` rather than the older `1.31.0-dev.20260914` used by the earlier probe.
 - Uses the matching native WebGPU bundle and same-release Asyncify WASM artifacts; package directory confirms the exact files exist.
 - Builds a tiny synthetic ONNX Relu graph in memory (2 float values, no weights or external data), requests only the WebGPU execution provider, checks output `[0,2]`, and releases the session.
@@ -150,3 +150,15 @@ A new isolated probe `ort-webgpu-tiny-probe-v040.html` is staged on the research
 This is a backend compatibility smoke test, not a performance benchmark or model-size test. A successful result validates only this tiny ONNX graph on the tested iPhone/Safari runtime. A failure should preserve the exact failed stage and error; it does not invalidate the browser's WebGPU API support.
 
 The new probe is not yet on the published Pages branch until the research-branch static test suite passes. It is not linked from the installed app yet. Do not ask the user to run the older development-runtime probe again.
+
+
+## Probe publication — 2026-12-16
+
+The stable ORT WebGPU tiny probe passed the research-branch Node test suite and was published as a standalone same-origin HTML page on the existing Pages branch:
+`https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-ort-webgpu-tiny-probe-v040.html`
+
+Pages branch commit: 666b8bbd85a3238f6c316e38ed6eea1041878478
+
+Publication adds only this HTML file. It does not change `index.html`, `sw.js`, the manifest, the installed v0.8.3 page, cache keys, model caches, Core data, encrypted Vault, backup or avatar. The existing v0.8.3 filename navigation can open this page because its filename starts with `trial0-` and ends in `.html`.
+
+The user must not run the probe until the Pages deployment reports success. When run, it downloads only the pinned ONNX Runtime 1.31.1 JS/WASM runtime assets (about 27.4 MiB WASM) and performs one tiny in-memory ONNX WebGPU inference. It does not download a language model.
