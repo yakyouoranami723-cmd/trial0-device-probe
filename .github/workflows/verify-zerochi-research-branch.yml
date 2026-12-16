@@ -1,0 +1,21 @@
+name: Verify Trial Zero research branch full test suite
+on:
+  push:
+    branches:
+      - work/zerochi-model-preflight-20261216
+    paths:
+      - 'trial0-*.html'
+      - 'tests/**'
+      - '.github/workflows/verify-zerochi-research-branch.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/*.test.mjs
