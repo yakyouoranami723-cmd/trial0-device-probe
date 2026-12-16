@@ -36,6 +36,8 @@ Separate the Japanese-capable model selection question from the old SmolLM2 runt
 15. Added `tests/zerochi-browser-capability-probe-v02.test.mjs` and `.github/workflows/verify-zerochi-browser-capability-probe-v02.yml`. Run `49704381080` completed successfully.
 16. Added `ZEROCHI-WBD-WLLAMA-TECHNICAL-EVALUATION-20261216.md`, documenting the immutable WBD model revision and exact shard byte counts/SHA-256 hashes; wllama 4.1.0 upstream commit and matching compat package; Safari fallback; COOP/COEP multithreading requirement; OPFS isolation; quality caveats; and staged test plan.
 17. Added `trial0-model-preflight-v02.html`, with the exact WBD model size and immutable revisions, quality caveats, and a no-download status report. Added static tests/workflow. Run `49704540380` completed successfully.
+18. Added `.github/workflows/verify-zerochi-research-branch.yml` to run the entire existing static regression suite (`node --test tests/*.test.mjs`) on this research branch. Full suite Run `49704694078` completed successfully.
+19. Selected jsDelivr's immutable GitHub-commit URL as the clean hosting route for the read-only browser probe. It is a different origin from the canonical GitHub Pages PWA and therefore outside that PWA's Service Worker scope; it does not require a new PWA installation. The exact file exists in the verified branch commit. The CDN delivery itself has not been independently fetched by this environment, so the user-facing link should be treated as the first device-access check, not as a verified Pages deployment.
 
 ## Safety / preservation
 - No model was downloaded.
