@@ -40,7 +40,7 @@ test("the override is applied before the model pipeline is created", () => {
   const ensure = source.slice(init, end);
   assert.ok(ensure.indexOf("wasm.wasmPaths=plainWasmPaths") > 0);
   assert.ok(ensure.indexOf("wasm.wasmPaths=plainWasmPaths") < ensure.indexOf("return m;"));
-  const pipeline = source.indexOf("async load(profile){return m.pipeline");
+  const pipeline = source.indexOf("return m.pipeline(profile.task,profile.model");
   assert.ok(pipeline > end);
 });
 
