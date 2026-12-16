@@ -30,3 +30,5 @@ test("WBD sampling guidance is not greedy decoding",()=>{
  assert.match(html,/top_p 0\.8/);
  assert.match(html,/repeat_penalty 1\.05/);
 });
+
+// Full research-branch regression workflow also validates this isolated preflight test.
