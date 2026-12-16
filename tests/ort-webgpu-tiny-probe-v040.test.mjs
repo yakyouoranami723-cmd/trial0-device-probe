@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Script } from "node:vm";
 
-const html = readFileSync(new URL("../ort-webgpu-tiny-probe-v040.html", import.meta.url), "utf8");
+const html = readFileSync(new URL("../trial0-ort-webgpu-tiny-probe-v040.html", import.meta.url), "utf8");
 const startTag = '<script type="module">';
 const start = html.indexOf(startTag);
 const end = html.indexOf("</script>", start + startTag.length);
