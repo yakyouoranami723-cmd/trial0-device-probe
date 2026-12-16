@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10">
+<title>Trial Zero — LFM2.5-350M iPhone WebGPU Test v0.1</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0c10;--panel:#151720;--line:#303342;--accent:#91e4c6;--warn:#ffdda2;--err:#ffc2c2;--text:#f5f6fa;--muted:#a7abba}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+main{max-width:820px;margin:0 auto;padding:22px 0 42px}.brand{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.12em}
+h1{font-size:clamp(23px,6vw,31px);line-height:1.25;margin:8px 0}h2{font-size:17px;margin:0 0 9px}
+p{margin:7px 0}.muted{color:var(--muted)}.small{font-size:12px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;margin:13px 0}
+.notice{border-color:#8c7650;background:#29261f}.danger{border-color:#805252;background:#291d20}
+button{width:100%;min-height:49px;border:1px solid #74cabb;border-radius:11px;background:#17685f;color:white;font:700 15px system-ui;padding:12px;margin:6px 0}
+button.secondary{background:#202330;border-color:#44485a}button:disabled{opacity:.45}
+.status{min-height:28px;color:var(--warn);overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#10121a;border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.5 ui-monospace,monospace;max-height:520px;overflow:auto}
+ul{padding-left:20px;margin:8px 0}li{margin:4px 0}footer{font-size:12px;color:var(--muted);margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">TRIAL ZERO / REAL MODEL PREFLIGHT</div>
+<h1>LFM2.5-350M 実モデル試験 v0.1.0</h1>
+<p class="muted">iPhone Safari上で、日本語対応の350MパラメータONNXモデルをWebGPU実行できるかを調べる、独立した一回限りの技術試験です。</p>
+
+<section class="panel danger">
+<strong>実行前に必ず確認してください</strong>
+<ul>
+<li>実行ボタンを押すと、Hugging Faceからモデル重み約255 MiBとTokenizer関連ファイル（数MiB程度）を取得します。</li>
+<li>モデルの読み込み時にSafariのメモリ上限へ達して、ページやSafariが終了する可能性があります。iPhone 16での成功は未確認です。</li>
+<li>実行中はSafariを前面に保ち、画面を閉じたり別アプリへ切り替えたりしないでください。</li>
+<li>既存のゼロち本体、個体ID、IndexedDB、Vault、会話履歴、既存モデルキャッシュ、バックアップ、アバターにはアクセスしません。</li>
+</ul>
+<p class="small">Transformers.jsのブラウザキャッシュは無効化します。Cache Storage・IndexedDB・OPFSへの書き込みは行いません。Hugging Faceへのモデル取得は発生し、Safari自身の通常のHTTPキャッシュ管理までは制御しません。</p>
+</section>
+
+<section class="panel">
+<h2>試験内容</h2>
+<ul>
+<li>モデル：LiquidAI LFM2.5-350M-ONNX（日本語を含む10言語対応の説明あり）</li>
+<li>量子化：Q4F16（重みファイル約255 MiB）</li>
+<li>推論：ONNX Runtime Web 1.31.1 / WebGPU</li>
+<li>ConstantFoldingを無効化し、既知のWebGPUメモリ増幅リスクを抑制</li>
+<li>短い日本語プロンプト1件、最大16トークン生成</li>
+<li>生成後にONNXセッションを解放</li>
+</ul>
+<p class="small">この試験はモデル品質の採点ではなく、モデル読込・初回推論・短いトークン生成・解放がiPhoneで成立するかを確認します。</p>
+</section>
+
+<section class="panel">
+<h2>1. 実行</h2>
+<button id="runBtn">約255 MiBのモデルを取得して試験を開始</button>
+<div id="status" class="status">未実行です。実行ボタンを押すまではモデルを取得しません。</div>
+</section>
+
+<section class="panel">
+<h2>2. 結果</h2>
+<pre id="output">試験結果はここに表示されます。</pre>
+<button id="copyBtn" class="secondary" disabled>結果JSONをコピー</button>
+<button id="downloadBtn" class="secondary" disabled>結果JSONを保存</button>
+</section>
+
+<footer>Trial Zero · LFM2.5-350M WebGPU Probe v0.1.0 · No Core/Vault/IndexedDB/Cache Storage access</footer>
+</main>
+
+<script type="module">
+'use strict';
+
+const VERSION = '0.1.0-lfm25-350m-webgpu-probe';
+const MODEL_ID = 'LiquidAI/LFM2.5-350M-ONNX';
+const MODEL_REVISION = 'd11593f';
+const MODEL_BASE = `https://huggingface.co/${MODEL_ID}/resolve/${MODEL_REVISION}`;
+const ONNX_URL = `${MODEL_BASE}/onnx/model_q4f16.onnx`;
+const DATA_URL = `${MODEL_BASE}/onnx/model_q4f16.onnx_data`;
+const ORT_VERSION = '1.31.1';
+const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+const TRANSFORMERS_VERSION = '4.3.2';
+const TRANSFORMERS_URL = `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${TRANSFORMERS_VERSION}`;
+const $ = id => document.getElementById(id);
+let report = null;
+let busy = false;
+
+function errorDetails(error) {
+  return {
+    name: String(error?.name || 'Error'),
+    message: String(error?.message || error || 'Unknown error').slice(0, 1800),
+    stack: typeof error?.stack === 'string' ? error.stack.split('\n').slice(0, 8).join('\n') : null
+  };
+}
+function argmax(values) {
+  let best = 0;
+  for (let i = 1; i < values.length; i++) if (values[i] > values[best]) best = i;
+  return best;
+}
+function setStatus(message) { $('status').textContent = message; }
+
+async function runProbe() {
+  if (busy) return;
+  busy = true;
+  $('runBtn').disabled = true;
+  $('copyBtn').disabled = true;
+  $('downloadBtn').disabled = true;
+  setStatus('準備中… Safariを前面に保ってください。');
+
+  const started = performance.now();
+  let stage = 'page_init';
+  let session = null;
+  let tokenizer = null;
+  const timings = {};
+  report = {
+    app: 'Trial Zero LFM2.5-350M WebGPU Probe',
+    version: VERSION,
+    testedAt: new Date().toISOString(),
+    environment: {
+      userAgent: navigator.userAgent || null,
+      platform: navigator.platform || null,
+      language: navigator.language || null,
+      online: navigator.onLine,
+      secureContext: window.isSecureContext,
+      standalone: Boolean(navigator.standalone),
+      webgpuApiAvailable: Boolean(navigator.gpu),
+      hardwareConcurrency: navigator.hardwareConcurrency || null,
+      crossOriginIsolated: Boolean(window.crossOriginIsolated),
+      sharedArrayBufferAvailable: typeof SharedArrayBuffer !== 'undefined',
+      deviceMemoryGB: navigator.deviceMemory || null
+    },
+    model: {
+      id: MODEL_ID,
+      revision: MODEL_REVISION,
+      format: 'ONNX external data',
+      variant: 'Q4F16',
+      parameters: '350M',
+      expectedWeightFileApproxMiB: 255,
+      graphFile: 'model_q4f16.onnx',
+      weightsFile: 'model_q4f16.onnx_data',
+      languagesClaimedByModelCard: ['English','Arabic','Chinese','French','German','Japanese','Korean','Portuguese','Spanish']
+    },
+    runtime: {
+      requestedOnnxRuntimeWebVersion: ORT_VERSION,
+      requestedTransformersJsVersion: TRANSFORMERS_VERSION,
+      executionProviderRequested: 'webgpu',
+      wasmNumThreads: 1,
+      constantFoldingDisabled: true,
+      constantFoldingConfig: 'optimization.disable_specified_optimizers=ConstantFolding'
+    },
+    test: {
+      prompt: 'こんにちは。私はゼロちの開発者です。あなたができることを短く教えてください。',
+      generationMode: 'greedy_argmax_diagnostic',
+      maxNewTokens: 16,
+      promptTokens: null,
+      generatedTokens: null,
+      outputText: null
+    },
+    timingsMs: timings,
+    safety: {
+      modelDownloadStarted: false,
+      modelLoaded: false,
+      tokenizerBrowserCacheEnabled: false,
+      cacheStorageAccessed: false,
+      indexedDBAccessed: false,
+      opfsAccessed: false,
+      localStorageAccessed: false,
+      sessionStorageAccessed: false,
+      firebaseAccessed: false,
+      zerochiCoreAccessed: false,
+      personalIdentityAccessed: false,
+      vaultAccessed: false,
+      conversationHistoryAccessed: false,
+      existingModelCacheAccessed: false,
+      existingModelCacheChanged: false,
+      backupAccessed: false,
+      avatarAccessed: false,
+      serviceWorkerModified: false,
+      inferenceCount: 0
+    },
+    status: 'running',
+    error: null
+  };
+
+  try {
+    if (!window.isSecureContext) throw new Error('HTTPSの安全な接続が必要です。');
+    if (!navigator.gpu) throw new Error('WebGPU APIが利用できません。');
+    if (!navigator.onLine) throw new Error('モデルとランタイムの取得にインターネット接続が必要です。');
+
+    stage = 'runtime_import';
+    setStatus('ONNX Runtime WebGPU版を読み込み中…');
+    const ortStart = performance.now();
+    const ort = await import(ORT_BASE + 'ort.webgpu.bundle.min.mjs');
+    timings.runtimeImport = Math.round(performance.now() - ortStart);
+    if (!ort?.InferenceSession || !ort?.Tensor || !ort?.env) throw new Error('ONNX Runtimeの必要なAPIが見つかりません。');
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = {
+      mjs: ORT_BASE + 'ort-wasm-simd-threaded.asyncify.mjs',
+      wasm: ORT_BASE + 'ort-wasm-simd-threaded.asyncify.wasm'
+    };
+    report.runtime.reportedOnnxRuntimeWebVersion = ort.env?.versions?.web || null;
+
+    stage = 'tokenizer_import';
+    setStatus('Tokenizerライブラリを読み込み中…');
+    const hfStart = performance.now();
+    const hf = await import(TRANSFORMERS_URL);
+    timings.transformersImport = Math.round(performance.now() - hfStart);
+    if (!hf?.AutoTokenizer || !hf?.env) throw new Error('Transformers.jsのTokenizer APIが見つかりません。');
+    hf.env.allowRemoteModels = true;
+    hf.env.allowLocalModels = false;
+    hf.env.useBrowserCache = false;
+    report.safety.tokenizerBrowserCacheEnabled = Boolean(hf.env.useBrowserCache);
+
+    stage = 'adapter_check';
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) throw new Error('WebGPU adapterを取得できませんでした。');
+    report.webgpuAdapter = {
+      obtained: true,
+      shaderF16Advertised: adapter.features.has('shader-f16'),
+      vendor: adapter.info?.vendor || null,
+      architecture: adapter.info?.architecture || null,
+      device: adapter.info?.device || null,
+      maxBufferSize: Number.isFinite(adapter.limits?.maxBufferSize) ? adapter.limits.maxBufferSize : null
+    };
+
+    stage = 'tokenizer_load';
+    setStatus('Tokenizerを取得中…（数MiB程度）');
+    const tokenizerStart = performance.now();
+    tokenizer = await hf.AutoTokenizer.from_pretrained(MODEL_ID, { revision: MODEL_REVISION });
+    timings.tokenizerLoad = Math.round(performance.now() - tokenizerStart);
+
+    stage = 'model_session_create';
+    report.safety.modelDownloadStarted = true;
+    setStatus('Q4F16モデル重み（約255 MiB）を取得し、WebGPUセッションを作成中…時間がかかる場合があります。');
+    const sessionStart = performance.now();
+    session = await ort.InferenceSession.create(ONNX_URL, {
+      executionProviders: ['webgpu'],
+      externalData: [{ path: 'model_q4f16.onnx_data', data: DATA_URL }],
+      extra: { optimization: { disable_specified_optimizers: 'ConstantFolding' } }
+    });
+    timings.modelSessionCreate = Math.round(performance.now() - sessionStart);
+    report.safety.modelLoaded = true;
+    report.runtime.sessionInputNames = session.inputNames;
+    report.runtime.sessionOutputNames = session.outputNames;
+
+    stage = 'prompt_prepare';
+    setStatus('日本語プロンプトをトークン化中…');
+    const prompt = tokenizer.apply_chat_template(
+      [{ role: 'user', content: report.test.prompt }],
+      { add_generation_prompt: true, tokenize: false }
+    );
+    const inputIds = Array.from(tokenizer.encode(prompt), Number);
+    if (!inputIds.length) throw new Error('Tokenizerから入力トークンが返りませんでした。');
+    report.test.promptTokens = inputIds.length;
+
+    const hiddenSize = 1024;
+    const numKVHeads = 8;
+    const headDim = 64;
+    const cache = {};
+    for (const name of session.inputNames) {
+      if (name.startsWith('past_conv')) {
+        cache[name] = new ort.Tensor('float32', new Float32Array(hiddenSize * 3), [1, hiddenSize, 3]);
+      } else if (name.startsWith('past_key_values')) {
+        cache[name] = new ort.Tensor('float32', new Float32Array(0), [1, numKVHeads, 0, headDim]);
+      }
+    }
+
+    stage = 'generation';
+    setStatus('WebGPUで最大16トークンを生成中…');
+    const generated = [];
+    const tokenTimes = [];
+    let curLen = inputIds.length;
+    let ids = inputIds;
+    const eosTokenId = Number(tokenizer.eos_token_id);
+    for (let step = 0; step < report.test.maxNewTokens; step++) {
+      const stepStart = performance.now();
+      const inputTensor = new ort.Tensor('int64', new BigInt64Array(ids.map(BigInt)), [1, ids.length]);
+      const attentionMask = new ort.Tensor('int64', new BigInt64Array(curLen).fill(1n), [1, curLen]);
+      const outputs = await session.run({ input_ids: inputTensor, attention_mask: attentionMask, ...cache });
+      const logits = outputs.logits;
+      const vocabSize = logits.dims[2];
+      const last = logits.data.slice((logits.dims[1] - 1) * vocabSize, logits.dims[1] * vocabSize);
+      const nextToken = argmax(last);
+      generated.push(nextToken);
+      tokenTimes.push(Math.round(performance.now() - stepStart));
+      report.safety.inferenceCount++;
+      if (nextToken === eosTokenId) break;
+      for (const [name, tensor] of Object.entries(outputs)) {
+        if (name.startsWith('present_conv')) cache[name.replace('present_conv', 'past_conv')] = tensor;
+        else if (name.startsWith('present.')) cache[name.replace('present.', 'past_key_values.')] = tensor;
+      }
+      ids = [nextToken];
+      curLen++;
+      setStatus(`生成中… ${generated.length}/${report.test.maxNewTokens} tokens`);
+    }
+    timings.firstToken = tokenTimes[0] ?? null;
+    timings.generationTotal = tokenTimes.reduce((a, b) => a + b, 0);
+    timings.averageToken = tokenTimes.length ? Math.round(timings.generationTotal / tokenTimes.length) : null;
+    report.test.generatedTokens = generated.length;
+    report.test.perTokenMs = tokenTimes;
+    report.test.outputText = tokenizer.decode(generated, { skip_special_tokens: true });
+    report.status = generated.length ? 'success' : 'empty_generation';
+    stage = 'session_release';
+  } catch (error) {
+    report.status = 'error';
+    report.failedStage = stage;
+    report.error = errorDetails(error);
+    setStatus(`失敗：${stage} · ${report.error.name}: ${report.error.message}`);
+  } finally {
+    if (session) {
+      try {
+        const releaseStart = performance.now();
+        await session.release();
+        timings.sessionRelease = Math.round(performance.now() - releaseStart);
+      } catch (releaseError) {
+        report.releaseError = errorDetails(releaseError);
+        if (report.status === 'success') report.status = 'release_warning';
+      }
+    }
+    timings.total = Math.round(performance.now() - started);
+    report.completedAt = new Date().toISOString();
+    $('output').textContent = JSON.stringify(report, null, 2);
+    if (report.status === 'success') setStatus('完了：モデル読み込み・日本語プロンプト処理・生成が完了しました。');
+    else if (report.status === 'empty_generation') setStatus('モデルは読み込めましたが、生成トークンがありませんでした。');
+    $('copyBtn').disabled = false;
+    $('downloadBtn').disabled = false;
+    $('runBtn').disabled = true;
+    busy = false;
+  }
+}
+
+$('runBtn').addEventListener('click', runProbe);
+$('copyBtn').addEventListener('click', async () => {
+  if (!report) return;
+  try { await navigator.clipboard.writeText(JSON.stringify(report, null, 2)); setStatus('結果JSONをコピーしました。'); }
+  catch { setStatus('コピーできませんでした。下のJSONを選択してコピーしてください。'); }
+});
+$('downloadBtn').addEventListener('click', () => {
+  if (!report) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `trial0-lfm25-350m-webgpu-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+  document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>
