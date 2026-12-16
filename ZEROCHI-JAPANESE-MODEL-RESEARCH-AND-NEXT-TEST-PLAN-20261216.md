@@ -196,3 +196,29 @@ v0.9.6のコードでは `contextPairs:1` とし、`contextMessages()` が直近
 3. 次の主モデル候補はQwen2.5-0.5B-Instruct。追加取得前にモデル全ファイルの合計サイズを再確認し、別キャッシュキーと明示操作を用意する。
 4. Qwenの実機試験は単一ターン、短い日本語基礎質問から始め、回答品質を確認してから継続会話・長文へ進める。
 5. 既存の個体・Vault・SmolLM2キャッシュと過去候補のデータを変更しない。
+
+
+## 10. 前提再監査の追記・2026-12-16
+
+従来の「次の主候補はQwen2.5-0.5Bをダウンロードして試す」という手順を見直す。Qwenは過去v0.5.1でキャッシュ読み取りだけ行い、実機生成は成功未確認のため、次に大容量を取るのは早い。
+
+新たにApple ShortcutsのOn-Deviceモデル経路を先に比較する。Apple公式資料で確認した内容:
+- iOS 26のShortcuts更新にはApple Intelligenceの「Use Model」アクションがある。
+- iPhone 16 (A18)はiOS 26のFoundation Models対応表に掲載。iOS 26.4以降はAFM 2.1 Core。
+- Apple Foundation ModelsのオンデバイスモデルはApple Intelligence対応言語を扱い、日本語を含む。
+- ShortcutsのURLスキームはWebブラウザから起動でき、固定テキストを入力として渡せる。
+- 「On-Device」モデルは簡単な要求をネット接続なしで処理する選択肢。Cloud / Extension Modelと区別して選ぶ。
+
+試験器:
+- `trial0-zerochi-apple-shortcuts-probe.html`
+- 新ブランチ `work/zerochi-apple-shortcuts-probe-20261216`
+- 固定プロンプト3件: 日本語二択、日本語短文、英語二択
+- 個体IDマーカーの読み取りとPWA起動判定のみ。IndexedDB/Vault/モデルキャッシュへ触れない。
+- 自由入力や個人情報をShortcutsへ渡さない。結果は手動で貼る。URL callbackで回答本文をHTTPSサーバーへ返す方式は採用しない。
+- Node静的テスト8件をGitHub Actionsで全件成功。実機動作は未検証。Pages公開前。
+
+新しい設計文書:
+- `ZEROCHI-RESET-ARCHITECTURE-AND-OPTIONS-20261216.md`
+- Model-neutral core、Memory/Knowledge/History/Identity/Avatar/ToolBroker/ModelAdapterの分離、RAG、Apple on-device/ONNX-WASM/WebGPU/Native/Hybridの比較、Gate形式の試験順序を記録。
+
+本試験の優先順位は、Apple on-device基準 → その結果を見て必要ならQwen2.5の独立キャッシュ試験。既存Qwen重みを含む大容量ファイルは、合計サイズと保存余裕を表示するまで取得しない。この方針は従来のQwen第一候補案より新しいため、今後はこの追記と再設計文書を優先する。
