@@ -64,3 +64,46 @@ Secondary route: Qwen3-0.6B ONNX q4f16 for a same-stack comparison. Qwen2.5-0.5B
 
 ## Current blocker
 The preflight page is intentionally informational. The exact complete asset manifest has not yet been established. WBD's model-card/file-tree size notation has been reconciled: 325 MB + 314 MB = 639 decimal MB, approximately 609.4 MiB, which is consistent with the model card's rounded 610 MB figure. GitHub accepted the static test and workflow files, but the workflow-run lookup returned no run; therefore CI is not claimed as passed. The page and work log were re-fetched from the branch successfully. No user action is needed yet; the next work remains immutable revision pinning and manifest verification.
+
+
+## Purpose reset and recovery release (2026-12-16 JST)
+
+The model-selection experiment is no longer the next user task. The user reported that the provided jsDelivr static-file URL showed HTML source as text. This was a delivery mistake: the capability probe must be served as an HTML document from the existing GitHub Pages site and reached from the existing PWA home, not via a raw-file CDN URL.
+
+Source documents re-read:
+- `ライメイとゼロち_統合開発説明書.md` §§5–8.
+- `00_統合研究開発白書_20261122.md`.
+- `Raimei_Research_Before_Prototype_Procedure_v1.0_20261205.md`.
+- `Raimei_Document_Sync_Rule_v1_20261203.md`.
+- `ライメイ_仕様決定第1ラウンド_回答とバンド履歴照合_20261122.md`.
+- Pages branch index, sw.js, manifest; Core v0.9.1 source audit/tests; v0.9.2–v0.9.6 device logs and user diagnostics.
+
+Design correction:
+- Trial Zero is an independent AI individual / personal companion and Raimei test subject. Its ID, persona, conversation history, long-term memory, permission boundary, audit, backup/restore and avatar continue independently from model weights.
+- The user-facing MVP is the existing iPhone Home Screen PWA; the school Chromebook remains the development/comparison device. iPhone is the first actual test device, not a permanent product lock-in.
+- The candidate Qwen3/WBD + wllama route is not adopted. No model should be downloaded until actual device/browser baseline, existing Core and storage/recovery boundaries are validated.
+- Old v0.9.2–v0.9.6 model experiments are history/regression evidence, not current required steps.
+- Apple Shortcuts remains a one-off comparison only, not a product setup requirement.
+
+New general no-download capability page:
+- `trial0-browser-capability-probe-v03.html` checks browser/standalone context, WASM and runtime features, storage estimate (read-only), and WebGPU Adapter/Device acquisition/release.
+- It performs no model/runtime download, no inference/compute workload, no IndexedDB/OPFS/Cache Storage writes, no persistence request, no Service Worker registration, and no access to personal Core data.
+- Static test `tests/zerochi-browser-capability-probe-v03.test.mjs`.
+- Pages home entry test `tests/zerochi-pages-entry-v14.test.mjs`.
+- Full research branch test run `49722989082`: SUCCESS.
+
+Published recovery release:
+- Pages branch `trial0-v0.2.1-diagnostics`, commit `a052da7a12aada26082c33532e0a01a6aa0bce58`.
+- Pages deployment run `49723166016`: SUCCESS.
+- Published route: `https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-browser-capability-probe-v03.html`.
+- Atomic commit changed only `index.html`, `sw.js`, and the new capability page.
+- Service Worker shell cache advanced v13→v14, precaches v0.3 page; old caches retained, no cache deletion.
+- Manifest blob unchanged: `28895fa519965bffd840bceee19abd5f1d58b6e3`; install id/start_url/scope/display untouched.
+- Current home presents one clear device-check action; historical model/shortcut/old Phase 0 diagnostic links are collapsed. Core v0.9.1 remains accessible separately with warning not to start model or restore yet.
+- Live browser rendering still awaits user-device confirmation; GitHub Pages deployment success verifies publish pipeline, not the user's Safari rendering outcome.
+
+Next user gate:
+- iPhone: use the existing Home Screen PWA, reopen the same app once only if old home remains visible so v14 SW can take over; do not reinstall or clear site data. Tap the top device-check card, run, copy JSON.
+- Chromebook: open the same Pages home in Chrome, use the same card, copy JSON.
+- Do not use old Phase 0, v0.9.2–v0.9.6, Apple Shortcuts, or download models now.
+- After both JSON reports, choose the smallest valid shared browser/runtime path, then inspect Core identity/backup/avatar boundaries. Re-evaluate model choices only after these gates.
