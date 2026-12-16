@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ゼロち｜Apple On-Device Model Probe</title>
+<style>
+:root{color-scheme:dark;--bg:#08151d;--panel:#132a34;--line:#375865;--text:#eff9f7;--muted:#aec9cc;--accent:#8fe1c4;--warn:#ffdda0;--bad:#ffb9c0}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#08151d,#102b36 58%,#08151d);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+main{max-width:720px;margin:14px auto 42px}header{display:flex;align-items:center;gap:12px;padding:12px 4px 16px}.mark{width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:#1b6558;color:#e0fff4;font-size:24px;font-weight:900}.eyebrow{color:var(--accent);font-size:10px;letter-spacing:.16em;font-weight:850}h1{font-size:24px;margin:2px 0;line-height:1.2}h2{font-size:17px;margin:0 0 9px}.small{font-size:12px;color:var(--muted)}.muted{color:var(--muted)}
+.panel{border:1px solid var(--line);background:var(--panel);padding:14px;border-radius:15px;margin:12px 0}.notice{border-color:#8d7046;background:#30291f}.notice strong{color:var(--warn)}.danger{border-color:#8a535c;background:#302025}
+button{width:100%;border:1px solid #75cdb0;background:#176a59;color:white;border-radius:11px;padding:12px 14px;min-height:46px;font:700 14px system-ui;cursor:pointer;margin:5px 0}button.secondary{background:#284653;border-color:#577987}button:disabled{opacity:.42;cursor:default}
+input,textarea{width:100%;background:#0a2029;color:var(--text);border:1px solid #648792;border-radius:10px;padding:11px;font:15px/1.45 system-ui}textarea{min-height:88px;resize:vertical}label{display:block;margin:8px 0 5px;font-size:13px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #31515d}.row:last-child{border:0}.status{min-height:22px;color:var(--warn);font-size:13px;margin-top:7px;overflow-wrap:anywhere}
+.pill{display:inline-block;border:1px solid #53727c;border-radius:99px;padding:3px 8px;font-size:11px;color:var(--muted)}.question{background:#0b222b;border:1px solid #345864;padding:10px;border-radius:10px;white-space:pre-wrap;margin:8px 0;color:#e0f3ef}
+.step{margin:9px 0;padding-left:24px;position:relative}.step:before{content:attr(data-n);position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:#246b5b;color:white;font-size:11px;font-weight:800}
+details{margin:8px 0;color:var(--muted)}summary{color:var(--text);font-weight:700;cursor:pointer}
+footer{font-size:11px;color:#87a9ae;padding:10px 4px}
+</style>
+</head>
+<body>
+<main>
+<header><div class="mark">0</div><div><div class="eyebrow">TRIAL ZERO / MODEL ALTERNATIVE</div><h1>Apple On-Device Model 試験</h1><div class="small">Shortcuts bridge · v0.1 · 個体データ非接続</div></div></header>
+
+<section class="panel">
+<h2>今回の目的</h2>
+<p>SmolLM2の代わりに、iPhone本体に用意されているApple Intelligenceのオンデバイスモデルで日本語の質問に答えられるか確認する。</p>
+<p class="small">これはゼロちへの正式組み込みではなく、モデルの日本語能力を比較するための独立試験です。モデルファイルのダウンロードや、ゼロちの会話・記憶データへのアクセスは行いません。</p>
+<div class="row"><span>既存PWAの個体ID</span><span id="identityStatus">未確認</span></div>
+<div class="row"><span>起動方式</span><span id="pwaStatus">未確認</span></div>
+<div class="row"><span>Apple Intelligence</span><span id="aiStatus">端末設定で要確認</span></div>
+</section>
+
+<section id="gate" class="panel notice">
+<strong>既存のホーム画面PWA内で開いてください。</strong>
+<p class="small">別のホーム画面アプリを作ったり、Safariから新規インストールしたりしないでください。この試験は既存PWAの同じオリジンで開く補助ページです。</p>
+</section>
+
+<section class="panel">
+<h2>一度だけ作るショートカット</h2>
+<p>iPhoneの「ショートカット」アプリで次のショートカットを作成します。</p>
+<div class="step" data-n="1"><strong>新規ショートカット</strong><p class="small">名前を正確に <code>Trial Zero On-Device Probe</code> にする。</p></div>
+<div class="step" data-n="2"><strong>「モデルを使用（Use Model）」アクションを追加</strong><p class="small">モデル選択は必ず <b>On-Device / デバイス上</b>。CloudやChatGPTなどのExtension Modelは選ばない。</p></div>
+<div class="step" data-n="3"><strong>入力欄に指示文を入れる</strong>
+<div class="question">あなたは日本語で答えるアシスタントです。入力された質問に直接、自然で簡潔に回答してください。分からない事実を作らず、指定された回答形式を守ってください。
+
+質問：
+［ショートカットの入力］</div>
+<p class="small">最後の「ショートカットの入力」は、キーボード上の変数候補から「ショートカットの入力（Shortcut Input）」を挿入する。</p></div>
+<div class="step" data-n="4"><strong>結果を表示</strong><p class="small">次のアクションに「結果を表示（Show Result）」または「コンテンツを表示（Show Content）」を追加し、直前の「モデルを使用」のResponseを選ぶ。Follow Upはオフ。これを最後のアクションにする。</p></div>
+<div class="step" data-n="5"><strong>ショートカットを一度だけ単体実行</strong><p class="small">適当なテスト文で動作するか確かめる。表示されたモデルがOn-Deviceであることを再確認する。</p></div>
+<p class="small">Apple Intelligenceがオフ、モデル準備中、またはOn-Deviceが選べない場合は、ここで止めてください。モデルの取得や設定変更を無理に進める必要はありません。</p>
+</section>
+
+<section class="panel">
+<h2>固定プロンプト試験</h2>
+<p class="small">ボタンを押すと、固定された一般知識の質問だけをショートカットへ渡します。個人情報・会話履歴・長期記憶は渡しません。</p>
+
+<div class="question"><b>日本語 A：二択の基礎知識</b>
+サメは魚類ですか。「はい」か「いいえ」だけで答えてください。</div>
+<button id="launch-ja-fact">日本語AをOn-Deviceモデルで実行</button>
+<label for="answer-ja-fact">戻ってきた回答を貼り付け</label>
+<textarea id="answer-ja-fact" placeholder="ショートカットで表示された回答をここに貼り付け"></textarea>
+
+<div class="question"><b>日本語 B：短い説明</b>
+サメの特徴を一つ、日本語で短く説明してください。</div>
+<button id="launch-ja-desc">日本語BをOn-Deviceモデルで実行</button>
+<label for="answer-ja-desc">戻ってきた回答を貼り付け</label>
+<textarea id="answer-ja-desc" placeholder="ショートカットで表示された回答をここに貼り付け"></textarea>
+
+<div class="question"><b>English C：言語比較の対照</b>
+Are sharks fish? Answer only Yes or No.</div>
+<button id="launch-en-fact" class="secondary">English CをOn-Deviceモデルで実行</button>
+<label for="answer-en-fact">戻ってきた回答を貼り付け</label>
+<textarea id="answer-en-fact" placeholder="Paste the shortcut's response here"></textarea>
+<div class="status" id="status">まだ試験していません。</div>
+<button id="copy-report" class="secondary">試験結果をコピー</button>
+</section>
+
+<section class="panel danger">
+<h2>重要なプライバシー境界</h2>
+<p>このページでは、固定された一般知識の質問だけをショートカットに渡します。自由入力、本人の名前、会話履歴、記憶、バックアップ、個体IDは渡しません。</p>
+<p>On-Deviceが選ばれていることを確認してください。Shortcutsの「Use Model」は選択次第でCloudや外部モデルにも接続できるため、モデル選択を誤ると今回の目的と異なる試験になります。</p>
+<p class="small">回答欄はこのページを開いている間だけメモリ上に保持し、IndexedDB、localStorage、ゼロちのVault、サーバーには保存しません。結果をコピーした場合のみ、自分でこのチャットへ共有できます。</p>
+</section>
+
+<footer>Trial Zero · Apple Shortcuts bridge probe · no model download · no vault access · no telemetry</footer>
+</main>
+
+<script>
+'use strict';
+const EXPECTED_MARKER='trial0-v083-canonical-pwa';
+const EXPECTED_ID='e17e70bd-f0e6-4439-9168-ac6573c1c855';
+const SHORTCUT_NAME='Trial Zero On-Device Probe';
+const $=id=>document.getElementById(id);
+const prompts={
+ 'ja-fact':'サメは魚類ですか。「はい」か「いいえ」だけで答えてください。',
+ 'ja-desc':'サメの特徴を一つ、日本語で短く説明してください。',
+ 'en-fact':'Are sharks fish? Answer only Yes or No.'
+};
+const report={version:'v0.1-apple-shortcuts-probe',shortcutName:SHORTCUT_NAME,tests:{},at:new Date().toISOString()};
+function isPwa(){return navigator.standalone===true||matchMedia('(display-mode:standalone)').matches;}
+function appVerified(){
+ try{
+  const marker=JSON.parse(localStorage.getItem(EXPECTED_MARKER)||'null');
+  return marker?.id===EXPECTED_ID;
+ }catch{return false;}
+}
+const verified=appVerified();
+$('identityStatus').textContent=verified?'既存PWA識別子一致':'識別できない';
+$('pwaStatus').textContent=isPwa()?'ホーム画面PWA':'ブラウザー';
+$('aiStatus').textContent='iPhoneの設定で確認';
+const canLaunch=verified&&isPwa();
+if(!canLaunch){
+ $('gate').classList.add('danger');
+ $('gate').innerHTML='<strong>既存PWAを確認できません。</strong><p class="small">個体領域を作成・変更せず、この試験を停止しました。今まで使っているホーム画面アイコンから開いてください。</p>';
+}
+function buildShortcutUrl(prompt){
+ const query=new URLSearchParams({name:SHORTCUT_NAME,input:'text',text:prompt});
+ return 'shortcuts://run-shortcut?'+query.toString();
+}
+function launch(id){
+ if(!canLaunch){$('status').textContent='既存PWAの識別に失敗したため実行を停止しました。';return;}
+ const prompt=prompts[id];
+ if(!prompt){$('status').textContent='固定プロンプトが見つかりません。';return;}
+ report.tests[id]={promptId:id,launchedAt:new Date().toISOString(),resultEntered:false};
+ $('status').textContent='ショートカットを開いています。モデル選択がOn-Deviceであることを確認してください。';
+ window.location.href=buildShortcutUrl(prompt);
+}
+function readReport(){
+ for(const [id] of Object.entries(prompts)){
+  const answer=$('answer-'+id).value.trim();
+  if(report.tests[id]||answer){
+   report.tests[id]={...(report.tests[id]||{promptId:id}),answer:answer||null,resultEntered:Boolean(answer)};
+  }
+ }
+ return {
+  version:report.version,
+  shortcutName:report.shortcutName,
+  onDeviceModeUserConfirmed:true,
+  tests:report.tests,
+  note:'Prompts are fixed generic test questions. No person ID, private memory, chat history, or original vault data was sent or read.'
+ };
+}
+for(const [id] of Object.entries(prompts)){
+ $('launch-'+id).addEventListener('click',()=>launch(id));
+ $('answer-'+id).addEventListener('input',()=>{report.tests[id]={...(report.tests[id]||{promptId:id}),resultEntered:Boolean($('answer-'+id).value.trim())};});
+}
+$('copy-report').addEventListener('click',async()=>{
+ const text=JSON.stringify(readReport(),null,2);
+ try{await navigator.clipboard.writeText(text);$('status').textContent='試験結果をコピーしました。';}
+ catch(e){$('status').textContent='コピーできませんでした。回答欄を手動で共有してください。';}
+});
+</script>
+</body>
+</html>
