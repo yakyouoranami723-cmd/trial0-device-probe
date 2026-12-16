@@ -5,6 +5,7 @@ import { Script } from "node:vm";
 const root=new URL("../release-candidate/",import.meta.url);
 const page=readFileSync(new URL("trial0-browser-capability-probe-v03.html",new URL("../",import.meta.url)),"utf8");
 const index=readFileSync(new URL("index.html",root),"utf8");
+const installedPwa=readFileSync(new URL("../trial0-pwa-model-install-v083.html",import.meta.url),"utf8");
 const sw=readFileSync(new URL("sw.js",root),"utf8");
 const manifest=JSON.parse(readFileSync(new URL("manifest.webmanifest",root),"utf8"));
 const marker="<script>",start=page.indexOf(marker)+marker.length,end=page.indexOf("</script>",start);
@@ -45,4 +46,14 @@ test("WebGPU device is released and no compute/model workload is used",()=>{
  assert.match(source,/navigator\.gpu\.requestAdapter/);
  assert.match(source,/device\.destroy\(\)/);
  assert.doesNotMatch(source,/createComputePipeline|dispatchWorkgroups/);
+});
+
+test("actual installed v0.8.3 page exposes same-PWA navigation to the new diagnostic",()=>{
+ assert.match(installedPwa,/今後も同じPWAから開くための案内/);
+ assert.match(installedPwa,/id="nextFile"/);
+ assert.match(installedPwa,/id="navigate"/);
+ assert.match(installedPwa,/trial0-\[a-z0-9-\]\+\\\.html/);
+ assert.match(installedPwa,/location\.assign\(ORIGIN\+ROOT\+file\)/);
+ assert.match(installedPwa,/ROOT='\/trial0-device-probe\//);
+ assert.match(sw,/trial0-browser-capability-probe-v03\.html/);
 });
