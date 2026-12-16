@@ -1,0 +1,54 @@
+# Zerochi model preflight work log
+Date: 2026-12-16 JST
+Branch: `work/zerochi-model-preflight-20261216`
+Base: `research/zerochi-japanese-model-evaluation-20261216`
+
+## Objective
+Separate the Japanese-capable model selection question from the old SmolLM2 runtime debugging and from the iPhone-only Shortcuts experiment. Prepare a safe read-only step before any model download.
+
+## Completed
+1. Recovered and used the 2026-12-16 reset audit as the current project boundary record.
+2. Confirmed that the project is an independent AI individual / Raimei test subject, not merely an iPhone chatbot.
+3. Froze Apple Shortcuts as an optional one-off iPhone comparison; it is not a deployment requirement.
+4. Kept SmolLM2-135M only as a runtime regression fixture, not the Japanese conversational model.
+5. Compared three model routes:
+   - Japanese-enhanced Qwen3-0.6B_WBD GGUF with a llama.cpp/WASM browser adapter;
+   - Qwen3-0.6B ONNX q4f16;
+   - Qwen2.5-0.5B-Instruct ONNX q4f16.
+6. Researched wllama as a separate browser-side llama.cpp/WASM adapter. It documents worker-based inference, direct GGUF loading, CPU WASM, OPFS model caching, and a Safari compatibility package. Safari compatibility uses a slower Asyncify fallback; actual iOS 26.6 PWA behavior remains unverified.
+7. Created a read-only candidate comparison prototype:
+   - `trial0-model-preflight-v01.html`
+   - no model fetches, no downloads, no cache writes, no IndexedDB access, no service-worker registration, no production integration.
+   - explicitly shows that full asset manifest and total transfer/storage remain unknown.
+8. Added static Node tests:
+   - `tests/zerochi-model-preflight-v01.test.mjs`
+   - checks script syntax, candidate identities, known-vs-unknown file sizes, no-download behavior and no access to existing Trial Zero storage.
+9. Added isolated GitHub Actions workflow:
+   - `.github/workflows/verify-zerochi-model-preflight-v01.yml`
+10. Updated the research baseline with wllama/Safari compatibility caveats and the next work order.
+
+## Safety / preservation
+- No model was downloaded.
+- No inference was executed.
+- No Pages deployment was made.
+- No change was made to `main`, the canonical Pages branch, the existing PWA, install identity, IndexedDB, encrypted Vault, backup data, GLB, or existing model cache.
+- No Apple Shortcuts setup is required from the user.
+- The preflight prototype is not yet published into the existing PWA scope.
+
+## Current recommendation
+Primary research route: test feasibility of Japanese-enhanced Qwen3-0.6B_WBD GGUF through wllama's browser WASM adapter, because it directly addresses Japanese-language fit and provides a different runtime architecture from the failed tiny ONNX experiment.
+
+This is a research priority only, not a production model selection. Safari compatibility fallback, memory pressure, complete download size, OPFS persistence, and Chromebook performance remain unverified.
+
+Secondary route: Qwen3-0.6B ONNX q4f16 for a same-stack comparison. Qwen2.5-0.5B-Instruct ONNX remains a smaller control.
+
+## Required before user device testing
+- Pin immutable model and runtime revisions.
+- Enumerate every required asset, including runtime WASM variants and tokenizer/template files.
+- Calculate exact total download and storage bytes.
+- Determine OPFS / browser storage behavior and rollback boundaries.
+- Assess peak-memory risk for iPhone 16 and the actual school HP Chromebook.
+- Build a user-facing explicit download gate only after the manifest is complete.
+
+## Current blocker
+The preflight page is intentionally informational. The exact complete asset manifest has not yet been established, so a download-ready button would be premature. No user action is needed yet; the next work remains repository research and manifest verification.
