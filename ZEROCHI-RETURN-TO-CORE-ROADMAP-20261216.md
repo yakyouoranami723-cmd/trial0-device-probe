@@ -129,3 +129,24 @@ User supplied v0.3 report; testedAt `2026-12-16T05:17:10.945Z` (UTC; 14:17:10.94
 
 ### Remaining evidence gate
 Chromebook Chrome report is still pending. Do not finalize a common runtime or download/install another model until comparing the Chromebook result with this iPhone result and then reviewing the Core/backup/avatar boundary.
+
+
+## iPhone GPU runtime follow-up — stable ONNX Runtime probe staged 2026-12-16
+
+The iPhone report proves WebGPU API + Adapter/Device creation and exposes `shader-f16`, but does not prove that ONNX Runtime Web can execute a graph on this iOS Safari build.
+
+Research found a compatibility-document discrepancy that must be resolved by an exact-device smoke test:
+- ONNX Runtime Web's published browser matrix currently marks WebGPU unsupported on iOS Chrome and iOS Safari, while WebAssembly CPU is supported.
+- Transformers.js' current v4 release notes specifically mention enabling WebGPU for Safari 26 and above.
+- A WebGPU Device created by Safari is not sufficient evidence that a given ONNX Runtime Web build/backend works.
+
+A new isolated probe `ort-webgpu-tiny-probe-v040.html` is staged on the research branch:
+- Pins stable `onnxruntime-web@1.31.1` rather than the older `1.31.0-dev.20260914` used by the earlier probe.
+- Uses the matching native WebGPU bundle and same-release Asyncify WASM artifacts; package directory confirms the exact files exist.
+- Builds a tiny synthetic ONNX Relu graph in memory (2 float values, no weights or external data), requests only the WebGPU execution provider, checks output `[0,2]`, and releases the session.
+- Does not download an LLM, access Hugging Face model files, Firebase, Core identity, Vault, IndexedDB, Cache Storage, OPFS, backup, avatar, or model cache. It does fetch the pinned ONNX Runtime JS/WASM runtime from jsDelivr when the user explicitly runs it; expected WASM artifact is approximately 27.42 MiB.
+- It does not register/update a Service Worker or request persistent storage.
+
+This is a backend compatibility smoke test, not a performance benchmark or model-size test. A successful result validates only this tiny ONNX graph on the tested iPhone/Safari runtime. A failure should preserve the exact failed stage and error; it does not invalidate the browser's WebGPU API support.
+
+The new probe is not yet on the published Pages branch until the research-branch static test suite passes. It is not linked from the installed app yet. Do not ask the user to run the older development-runtime probe again.
