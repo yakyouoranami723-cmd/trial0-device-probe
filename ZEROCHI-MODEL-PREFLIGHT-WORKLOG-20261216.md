@@ -152,7 +152,7 @@ Research:
 - Transformers.js current release notes mention WebGPU enabled for Safari 26+, but ONNX Runtime Web's browser matrix still marks WebGPU unsupported on iOS Safari. This discrepancy warrants a controlled runtime smoke test rather than assuming either outcome.
 - Official ORT environment typings distinguish the Asyncify artifact used by its native WebGPU bundle from the JSEP artifact used by the default JSEP build.
 
-Staged `ort-webgpu-tiny-probe-v040.html` on the research branch:
+Staged `trial0-ort-webgpu-tiny-probe-v040.html` on the research branch:
 - Pins stable ORT Web 1.31.1.
 - Creates a 2-element synthetic ONNX Relu graph in memory; expected output [0,2].
 - Requests WebGPU only and releases the session.
@@ -161,3 +161,11 @@ Staged `ort-webgpu-tiny-probe-v040.html` on the research branch:
 - Result is only a tiny-graph compatibility signal, not model feasibility or speed.
 
 Do not run this on the iPhone until the full static test suite passes and the exact page is deployed in the same Pages scope. User action will be needed to execute the test; no model download is involved.
+
+
+## Publication record — 2026-12-16
+
+The stable ORT 1.31.1 tiny WebGPU compatibility page is published on the existing Pages branch at:
+`https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-ort-webgpu-tiny-probe-v040.html`
+
+The Pages branch publication commit is 666b8bbd85a3238f6c316e38ed6eea1041878478. Only the new HTML page was added; `sw.js`, manifest, root index, and current v0.8.3 app page were not modified. The current v0.8.3 filename navigation accepts this `trial0-*.html` route.
