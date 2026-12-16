@@ -193,3 +193,19 @@ Appleモデルの性能が不十分、あるいはユーザーが自分でモデ
 - Qwen2.5-0.5Bの総取得量・必要ファイル一覧・iPhone 16でのメモリ・速度・安定性。
 - 完全オフラインの冷起動、Service Worker初回更新後の保持、長期保存の実機確認。
 - モデル出力品質ゲートの誤検知率と適用境界。
+
+
+## 10. 実装・公開ステータスの追記（2026-12-16）
+
+- 最新版の試験ページは `work/zerochi-apple-shortcuts-probe-20261216` で管理。
+- 最終ページHTML commit: `37db3e11d5a722d7a963a998af0e6778da40e560`。
+- 静的・安全性テスト8件: GitHub Actions成功。run: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49688036973
+- Pages公開ブランチ `trial0-v0.2.1-diagnostics` に反映。
+- Service Worker shell cache: `trial0-phase0-shell-v13`。試験ページをprecache対象に追加。旧cacheは削除しない。
+- index.htmlのナビゲーションにもリンク追加。
+- GitHub Pages build/deploy run #61: success。https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/49688094573
+- 公開URL: https://yakyouoranami723-cmd.github.io/trial0-device-probe/trial0-zerochi-apple-shortcuts-probe.html
+- GitHub側の公開ブランチからHTML・index.html・sw.jsの内容を再取得し、ページ配置・ナビリンク・v13・precache設定を確認。web preview側はURL表示エラーとなったため、ブラウザプレビュー自体が動くことは未検証。Pagesのビルド・デプロイ処理は成功。
+- まだ未確認なのはiPhone実機でのShortcuts作成・URL起動・On-Device応答品質。コード／公開成功を実機成功と混同しない。
+
+この公開は既存PWAの同じドメイン・同じService Worker scope内の追加ページであり、新しいホーム画面PWAを作成しない。個体DB、暗号化Vault、個体ID、モデル重み、既存キャッシュには書き込んでいない。
