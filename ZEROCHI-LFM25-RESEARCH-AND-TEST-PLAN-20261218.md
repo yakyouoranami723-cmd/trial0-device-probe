@@ -1,0 +1,232 @@
+# Trial Zero / LFM2.5 research-led test plan
+Date: 2026-12-18 JST
+Status: research and staged plan. v0.1.8 tokenizer audit is published for the next user-device action. No model asset cache or Core integration is authorized by this plan.
+
+## Executive decision
+
+Do not run the earlier v0.1.7 direct-answer/context-recall inference page yet. A tokenizer/input-format ambiguity was found in the pinned Transformers.js source and LFM2.5 template. First run the lightweight v0.1.8 tokenizer audit, which does not load ONNX Runtime or the 243.15 MiB model weights. After that result, publish one corrected model-inference diagnostic that batches the required direct-answer and multi-turn checks into a single ONNX session.
+
+The overall method changes from “make another probe page for every question” to:
+1. research official model/runtime behavior and inspect the exact pinned source;
+2. run cheap, narrow audits without loading the LLM whenever possible;
+3. combine model behavior checks into one bounded session;
+4. retain that loaded session across user turns inside the eventual app lifetime;
+5. design and validate asset persistence separately from inference;
+6. only integrate with Core after the preceding gates pass.
+
+## 1. Environment and device evidence
+
+Actual target: iPhone 16, iOS 26.6, Safari 26.6, installed standalone v0.8.3 PWA. Development is performed from the separate GitHub/Chromebook workflow; the Chromebook is not the inference target.
+
+Previously supplied actual-device evidence:
+- Safari PWA was secure-context and standalone.
+- Apple WebGPU adapter obtained, `shader-f16` advertised, `maxBufferSize=1 GiB`.
+- LFM2.5-350M-ONNX Q4F16 ran actual `session.run()` iterations on this device.
+- v0.1.2 completed 16 generated tokens; v0.1.4 code completed 64 tokens; v0.1.6 completed two turns (8 tokens total) and released the session.
+- v0.1.6 did not trigger a user-observed forced reload in that run.
+- v0.1.6 turn 2 received `user → assistant → user`, including the actual assistant answer from turn 1, but returned `覚えました` rather than the expected `青いカモメ`.
+- Existing Core/identity/Vault/history/IndexedDB/Cache Storage/OPFS/local/session storage/Firebase/backups/avatar/Service Worker access flags remained false in the supplied model-probe reports.
+
+Platform nuance:
+- WebKit states Safari 26.0 added WebGPU support on iOS/iPadOS and that ONNX Runtime and Transformers.js work with Safari 26.0.
+- The current ONNX Runtime browser support matrix still lists WebGPU as unsupported for iOS Safari. This is a documentation/matrix discrepancy; do not make a blanket compatibility claim from that table. The real-device result is direct evidence that this exact app/runtime/model path ran on this iPhone.
+- Device success does not establish production stability, thermal margin, or support for every ONNX operator/model.
+
+References:
+- https://webkit.org/blog/17333/webkit-features-in-safari-26-0/
+- https://onnxruntime.ai/docs/get-started/with-javascript/web.html
+- Actual iPhone reports are recorded in `ZEROCHI-MODEL-PREFLIGHT-WORKLOG-20261216.md`.
+
+## 2. Important tokenizer finding — hold v0.1.7
+
+Exact pinned implementation inspected:
+- Transformers.js tag: `4.3.2`.
+- File: `packages/transformers/src/tokenization_utils.js`.
+- Source blob SHA: `30fc58ea6e45e28468ae729d2b4afbca7e76c878`.
+- `PreTrainedTokenizer.encode()` defaults `add_special_tokens=true`.
+- `apply_chat_template(tokenize=true)` internally calls the tokenizer with `add_special_tokens=false`.
+- Pinned LFM2.5 `tokenizer_config.json` defines BOS token `<|startoftext|>`, and the chat template begins by emitting `bos_token`.
+
+Relevant source links:
+- https://github.com/huggingface/transformers.js/blob/4.3.2/packages/transformers/src/tokenization_utils.js
+- https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX/blob/d11593fd9eb408e322667926656598896c2d5ff9/tokenizer_config.json
+
+The existing v0.1.6/v0.1.7 probes use:
+`apply_chat_template(... tokenize:false)` followed by `tokenizer.encode(prompt)`.
+That means the default `add_special_tokens=true` path is used after a template which already contains BOS text. It may produce a different token sequence than the intended chat-template route; whether a duplicate BOS is actually injected depends on the pinned tokenizer backend/postprocessor. Do not label the failed recall as a model-only issue until this has been checked.
+
+There is also a documentation inconsistency:
+- LFM2.5 Python example uses `tokenizer.encode(prompt, add_special_tokens=False)`.
+- The model card's browser snippet currently shows `tokenizer.encode(prompt)`.
+- The v4.3.2 source confirms the two calls have different options, and `apply_chat_template(tokenize=true)` deliberately disables special-token additions.
+Therefore perform the direct Token ID comparison on-device before changing the generation path. Do not assume the model card's browser snippet is proof that the default path is optimal.
+
+## 3. Model loading, session reuse, and the different kinds of cache
+
+Keep these concepts separate:
+
+1. **Network/browser HTTP cache:** may reduce repeated transfer, but is browser-managed and not a durable application guarantee.
+2. **Transformers.js Cache API:** stores files fetched through Transformers.js model loading. In v4.3.2, `env.useBrowserCache` defaults to Cache API availability; `useWasmCache` and `cacheKey` are also exposed. The probes explicitly set `hf.env.useBrowserCache=false`.
+3. **ONNX graph/weights asset cache:** the current probe passes explicit graph and external-weight URLs directly to `InferenceSession.create()`. Do not assume the Transformers.js cache setting automatically caches those separately supplied ORT URLs. A deliberate asset loader/cache must be designed for the graph and `.onnx_data`.
+4. **ONNX InferenceSession:** loaded model/runtime state in the current page's process. One session can be reused for multiple inference calls; it is released when the test ends or the page/process is lost. A file cache does not preserve the live WebGPU session across reloads.
+5. **KV/Conv cache:** temporary sequence state used during autoregressive token generation. It is updated across tokens within one response. In the current correctness-first full-history method, every new assistant turn starts with a fresh empty KV/Conv cache and re-encodes the complete bounded conversation.
+6. **Conversation history / long-term memory:** persistent, user-owned records managed by Trial Zero Core. These are not interchangeable with model weights or inference KV cache. The model remains a replaceable inference engine; Core owns identity, encrypted turns and approved memories.
+
+Session strategy:
+- During one active app session, load one ONNX `InferenceSession`, reuse it for all user turns, and release it only when the engine is intentionally unloaded.
+- Do not re-create the session for each message.
+- A page reload/process termination loses the live session; the next active session must reconstruct it. A persistent model asset cache can avoid network transfer, not session initialization.
+- First preserve full-prompt + fresh-per-turn-cache correctness. Incremental cross-turn KV reuse is a later optimization after basic conversational quality and cache lifecycle are verified.
+
+References:
+- https://onnxruntime.ai/docs/tutorials/web/large-models.html
+- https://huggingface.co/docs/transformers.js/api/env
+- https://github.com/huggingface/transformers.js/blob/4.3.2/packages/transformers/src/env.js
+- https://onnxruntime.ai/docs/tutorials/web/ep-webgpu.html
+
+## 4. Generation and performance methodology
+
+Current diagnostics use deterministic greedy argmax. That is useful for repeatable debugging, but it is not identical to the LFM2.5 model-card recipe, which lists temperature 0.1, top-k 50, and repetition penalty 1.05.
+
+Plan:
+- Keep greedy decoding for the first corrected direct-vs-history diagnostic so the comparison is controlled and repeatable.
+- If the corrected prompt format passes the direct control but still fails history recall, conduct a later, separately labelled comparison against the model-card sampling policy. Use an explicitly seeded PRNG if determinism is required; record that the seed is a diagnostic measure.
+- Do not compare quality scores from different decoding settings as if they were the same test.
+- Do not enable graph capture, IO binding, or other optimizations in the first corrected diagnostic. The decoder has dynamic prompt/sequence shapes; graph capture is model/shape dependent. First obtain stable baseline behavior.
+- Add ORT CPU/WebGPU profiling only if a timing bottleneck needs localization. Current timing fields already separate tokenizer load, session creation, and per-token inference.
+
+Model-card reference:
+- https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX
+
+Performance references:
+- https://onnxruntime.ai/docs/tutorials/web/performance-diagnosis.html
+- https://onnxruntime.ai/docs/tutorials/web/env-flags-and-session-options.html
+
+## 5. Model asset cache and offline requirements
+
+Exact pinned ONNX model:
+- Model: `LiquidAI/LFM2.5-350M-ONNX`
+- Revision: `d11593fd9eb408e322667926656598896c2d5ff9`
+- Variant: Q4F16
+- External weights: 254,965,760 bytes = about 243.15 MiB
+- Graph: 182,827 bytes
+- Tokenizer JSON: approximately 3.3 MB; config/template files are additional.
+- The complete exact tokenizer/runtime fetch manifest is not yet complete.
+
+ONNX Runtime Web officially documents that:
+- model files can be cached with Cache API or OPFS to avoid fetching them again after page refresh;
+- the external-data `data` field can accept a URL, Blob or Uint8Array;
+- the graph's internal external-data path must match the actual `path` field passed to ORT.
+This supports a later isolated asset cache, but does not mean the current probe has one.
+
+Recommended order:
+1. Finish inference/tokenizer behavior gates first.
+2. Run a read-only storage inventory (cache names, `navigator.storage.estimate()`, `persisted()`) without changing storage.
+3. Test a disposable small file in a new dedicated Cache Storage cache and/or OPFS test directory; verify write, reopen, readback, and delete only the test object.
+4. Build a complete immutable manifest for the graph, weights, tokenizer/config/template, Transformers.js module and all required ORT WebGPU/WASM assets. Record sizes, revisions and checksums.
+5. Test large asset storage and reopen independently from inference. Avoid `arrayBuffer()` on a large weight file during download; prefer a streamed Cache API response path where possible.
+6. Only then combine cached asset loading with session creation and verify a cold-start cache hit.
+7. Verify true offline startup separately: page shell, tokenizer, graph, external weights, Transformers.js JS modules, ORT WebGPU bundle, WASM factory and WASM binaries must all be locally available. A cached model alone does not make the current CDN/Hugging Face based test offline.
+
+Storage-risk boundary:
+- WebKit storage eviction is origin-based; a new Cache Storage namespace separates application keys but does not isolate that namespace from origin-wide eviction.
+- Home Screen PWA and Safari use the same origin quota class. `estimate()` is only an estimate, not guaranteed free capacity.
+- Do not automatically call `navigator.storage.persist()`: persistent mode is origin-wide and can affect Core identity/Vault and other app data on this origin.
+- Do not modify or delete existing `trial0-smollm135-v060`, Core IndexedDB, encrypted Vault, Service Worker, manifest, backups, identity or avatar.
+
+References:
+- https://onnxruntime.ai/docs/tutorials/web/large-models.html
+- https://onnxruntime.ai/docs/tutorials/web/deploy.html
+- https://webkit.org/blog/14403/updates-to-storage-policy/
+- https://developer.mozilla.org/en-US/docs/Web/API/Cache
+- https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria
+
+## 6. Revised staged test plan and acceptance gates
+
+### Gate 1 — tokenizer-only audit (published, user device run pending)
+
+Page: `trial0-lfm25-tokenizer-audit-v018.html`
+
+- Loads only Transformers.js 4.3.2 and the pinned tokenizer/config/template.
+- Does not import ONNX Runtime, create an ONNX session, or request the 243.15 MiB model weight file.
+- Compares:
+  A. `apply_chat_template(tokenize:true)`;
+  B. `apply_chat_template(tokenize:false)` then `encode(add_special_tokens:false)`;
+  C. the current manual `encode()` default path.
+- Runs against direct-control, turn-1, and representative turn-2 history shapes.
+- Reports the rendered prompt, Token ID arrays, BOS counts and exact equality results.
+- Pass criterion: A and B must match for all three samples. C is documented as matching or differing; use the canonical A/B-equivalent route for the next inference test.
+- No model weights, ONNX runtime, Core/personal storage, or persistent Cache API writes.
+
+### Gate 2 — corrected model behavior test (prepare after Gate 1 result)
+
+Prepare one independent page and one ONNX session. In the same session, run:
+1. direct-answer control (passphrase appears in the current user prompt);
+2. turn 1 introduces phrase and obtains actual assistant answer;
+3. turn 2 sends the exact `user → assistant → user` history and requests the phrase.
+
+- Use canonical chat-template Token IDs from Gate 1.
+- Keep greedy decoding and each generation capped at 12 tokens (36 maximum across three calls).
+- Start each full-prompt call with a fresh cache. Reuse the ONNX session.
+- Store the exact rendered prompt and message role list for each run in the report.
+- Score runtime success, direct answer, and history recall separately.
+- Keep URL-fragment-only report recovery.
+- Pass criterion for runtime: all three calls complete, non-empty outputs, session release succeeds.
+- Pass criterion for direct control: output contains `青いカモメ`.
+- Pass criterion for history recall: turn 2 output contains `青いカモメ`.
+- Do not infer durable memory from this synthetic in-context recall task.
+
+### Gate 3 — decoder-profile comparison (only if needed)
+
+If direct control or history recall remains poor after canonical tokenization, compare the fixed greedy diagnostic with the model-card sampler (temperature 0.1, top-k 50, repetition penalty 1.05). Keep prompt tokens and model session setup identical. Seed sampling if the test needs repeatability. Record the settings in the report.
+
+### Gate 4 — same-session multi-turn stability
+
+After content tests pass, run a bounded several-turn sequence in one page/session, measuring:
+- one session creation;
+- per-turn prompt token count;
+- per-turn first-token/mean-token latency;
+- generated tokens and EOS;
+- session release after all turns.
+No repeated session creation per user message. Do not deliberately push the phone to memory/thermal failure. Stop at unexpected heat, visual instability, or repeated reloads.
+
+### Gate 5 — read-only storage and runtime inventory
+
+Inspect only:
+- existing Cache Storage names;
+- current origin usage/quota estimate;
+- `navigator.storage.persisted()` status;
+- whether OPFS read/write APIs are present.
+No writes, no cache deletion, no origin persistence request.
+
+### Gate 6 — disposable storage test (requires explicit user approval)
+
+Test a newly named, small disposable Cache Storage and/or OPFS object. Verify round-trip contents and delete only that object. Because WebKit eviction is origin-wide, explain the shared origin risk before a later large model write.
+
+### Gate 7 — complete model asset install and reload test
+
+Only after manifest, checksums, cleanup/rollback and storage capacity diagnostics are ready. Use a new model-specific cache namespace; never mutate the old SmolLM cache. Store and reopen the full model separately from ORT session load. Test a cold start after a real page/process restart.
+
+### Gate 8 — offline and Core integration
+
+Verify all page/runtime/tokenizer/model assets work offline. Only then connect the engine adapter to the existing Core interface (`cache/load/generate/release`). Core remains sole owner of identity, encrypted turns and approved memories. No model session/KV cache is written into the Vault or user backup.
+
+## 7. Current published artifact and next user action
+
+v0.1.8 page:
+`trial0-lfm25-tokenizer-audit-v018.html`
+
+Branches:
+- Pages: `trial0-v0.2.1-diagnostics`
+- Research: `work/zerochi-model-preflight-20261216`
+
+Pages and research files were fetched after publication and match at blob SHA:
+`5d75ca7b1260f671a2b1d9b66d9e8e12ff09dc2f` (13,518 characters).
+
+Static test:
+`tests/zerochi-lfm25-tokenizer-audit-v018.test.mjs`
+
+GitHub Actions run:
+`50270357216` — completed successfully.
+
+**Next device action:** from the installed v0.8.3 PWA's same-page filename navigation field, enter `trial0-lfm25-tokenizer-audit-v018.html`, run it once while online, then return the result JSON. This page does not load the large ONNX model. Do not run v0.1.7 until the tokenizer audit is reviewed.
