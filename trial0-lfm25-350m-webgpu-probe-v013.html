@@ -29,7 +29,7 @@ ul{padding-left:20px;margin:8px 0}li{margin:4px 0}footer{font-size:12px;color:va
 <section class="panel danger">
 <strong>実行前に必ず確認してください</strong>
 <ul>
-<li>実行ボタンを押すと、Hugging Faceからモデル重み約255 MiBとTokenizer関連ファイル（数MiB程度）を取得します。</li>
+<li>実行ボタンを押すと、Hugging Faceからモデル重み254,965,760 bytes（約243.15 MiB）とTokenizer関連ファイル（数MiB程度）を取得します。</li>
 <li>モデルの読み込み時にSafariのメモリ上限へ達して、ページやSafariが終了する可能性があります。iPhone 16での成功は未確認です。</li>
 <li>実行中はSafariを前面に保ち、画面を閉じたり別アプリへ切り替えたりしないでください。</li>
 <li>既存のゼロち本体、個体ID、IndexedDB、Vault、会話履歴、既存モデルキャッシュ、バックアップ、アバターにはアクセスしません。</li>
@@ -41,7 +41,7 @@ ul{padding-left:20px;margin:8px 0}li{margin:4px 0}footer{font-size:12px;color:va
 <h2>試験内容</h2>
 <ul>
 <li>モデル：LiquidAI LFM2.5-350M-ONNX（日本語を含む10言語対応の説明あり）</li>
-<li>量子化：Q4F16（重みファイル約255 MiB）</li>
+<li>量子化：Q4F16（重みファイル254,965,760 bytes（約243.15 MiB））</li>
 <li>推論：ONNX Runtime Web 1.31.1 / WebGPU</li>
 <li>ConstantFoldingを無効化し、既知のWebGPUメモリ増幅リスクを抑制</li>
 <li>日本語プロンプト1件、最大64トークン生成</li>
@@ -53,7 +53,7 @@ ul{padding-left:20px;margin:8px 0}li{margin:4px 0}footer{font-size:12px;color:va
 
 <section class="panel">
 <h2>1. 実行</h2>
-<button id="runBtn">約255 MiBのモデルを取得して試験を開始</button>
+<button id="runBtn">約243.15 MiBの重みを取得して試験を開始</button>
 <div id="status" class="status">未実行です。実行ボタンを押すまではモデルを取得しません。</div>
 </section>
 
@@ -134,7 +134,8 @@ async function runProbe() {
       format: 'ONNX external data',
       variant: 'Q4F16',
       parameters: '350M',
-      expectedWeightFileApproxMiB: 255,
+      expectedWeightFileBytes: 254965760,
+      expectedWeightFileApproxMiB: 243.15,
       graphFile: 'model_q4f16.onnx',
       weightsFile: 'model_q4f16.onnx_data',
       languagesClaimedByModelCard: ['English','Arabic','Chinese','French','German','Japanese','Korean','Portuguese','Spanish']
@@ -233,7 +234,7 @@ async function runProbe() {
 
     stage = 'model_session_create';
     report.safety.modelDownloadStarted = true;
-    setStatus('Q4F16モデル重み（約255 MiB）を取得し、WebGPUセッションを作成中…時間がかかる場合があります。');
+    setStatus('Q4F16モデル重み（254,965,760 bytes / 約243.15 MiB）を取得し、WebGPUセッションを作成中…時間がかかる場合があります。');
     const sessionStart = performance.now();
     session = await ort.InferenceSession.create(ONNX_URL, {
       executionProviders: ['webgpu'],
