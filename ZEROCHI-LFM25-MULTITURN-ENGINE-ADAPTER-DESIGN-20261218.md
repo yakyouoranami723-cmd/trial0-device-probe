@@ -214,3 +214,30 @@ This comparison is diagnostic only. If direct control passes while history recal
 ### Safety and runtime boundary
 
 The v0.1.7 file remains a stand-alone probe. It downloads the same pinned model/runtime assets and does not read/write the Core, personal identity, Vault, encrypted turns, memories, IndexedDB, Cache Storage, OPFS, local/session storage, Firebase, model cache, backups, avatar, manifest or Service Worker. Report recovery stays in the URL fragment. Device execution remains pending; no Core integration or durable model-cache behavior is authorized by this diagnostic.
+
+
+## Research review and tokenizer audit hold — 2026-12-18 JST
+
+### New tokenizer finding
+
+The exact Transformers.js v4.3.2 source (`packages/transformers/src/tokenization_utils.js`, SHA `30fc58ea6e45e28468ae729d2b4afbca7e76c878`) confirms:
+- `encode(text, options)` defaults `add_special_tokens=true`.
+- `apply_chat_template(..., { tokenize:true })` internally calls `_call(rendered, { add_special_tokens:false, ... })`.
+The pinned LFM2.5 tokenizer config defines BOS `<|startoftext|>`; its chat template begins by emitting `bos_token`.
+
+The earlier probe's two-step route (render with `tokenize:false`, then call default `encode()`) is therefore not known to be equivalent to the built-in chat-template route. The LFM2.5 model card has a split example: Python uses explicit `add_special_tokens=false`, while the browser snippet calls `encode(prompt)` with default options. This is an evidence conflict, not proof of duplicated BOS in the tokenizer's postprocessor. A narrow Token ID comparison is required.
+
+### v0.1.8 pre-inference audit
+
+Published `trial0-lfm25-tokenizer-audit-v018.html` to compare built-in template tokenization, manual no-special-token encoding, and default encoding for a direct prompt and the two-turn history format. It loads only the tokenizer, no ONNX runtime/session or large weights. All results are collected in the URL-fragment report. The user has not run it yet. v0.1.7 direct/context model test is intentionally held pending this audit.
+
+### Revised inference test strategy
+
+After the tokenizer audit:
+1. Choose the tokenization path whose ID arrays match the built-in `apply_chat_template(tokenize:true)` result; use this canonical path in the next model page.
+2. Re-run direct-answer, dialogue turn 1, and dialogue turn 2 within one ONNX session; use fresh per-prompt KV/Conv cache for each full-prompt call and keep the same session for all calls.
+3. Keep greedy decoding as the controlled first diagnostic. Only if necessary, separately compare model-card sampling (temperature 0.1, top-k 50, repetition penalty 1.05) with a recorded seed.
+4. Do not implement incremental cross-turn KV reuse until full-prompt multi-turn behavior passes.
+5. After content quality and same-session stability pass, investigate durable asset storage and offline startup separately.
+
+The complete staged gates and references are in `ZEROCHI-LFM25-RESEARCH-AND-TEST-PLAN-20261218.md`.
