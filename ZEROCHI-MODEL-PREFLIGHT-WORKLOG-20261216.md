@@ -491,3 +491,49 @@ Verification:
 - No iPhone execution of v0.1.6 has happened yet.
 
 Next user gate: use the v0.1.6 filename from the installed PWA same-page navigation field. Run only once, keep Safari foreground, and stop rather than retrying immediately if abnormal heat or repeated rapid reloads occur. A successful run must record both inference passes, the second turn's exact passphrase result, and session release; a recovered interrupted checkpoint is useful evidence but is not a full two-turn pass.
+
+
+## v0.1.6 actual iPhone result — 2026-12-18 JST
+
+The user supplied the v0.1.6 report after running it in the installed iPhone PWA and explicitly reported that no forced reload occurred during this run.
+
+Observed:
+- Version identity: `0.1.6-lfm25-350m-webgpu-two-turn-probe`; iPhone 16/Safari 26.6, standalone PWA, online, secure context, Apple WebGPU adapter.
+- Pinned LFM2.5-350M-ONNX revision `d11593f`, Q4F16; ONNX Runtime Web 1.31.1; Transformers.js 4.3.2.
+- Model session creation: 38,642 ms.
+- Turn 1: 50 prompt tokens, 4 generated tokens, output `覚えました`, 804 ms generation.
+- Turn 2: 85 prompt tokens, 4 generated tokens, output `覚えました`, 687 ms generation.
+- Total 8 generated tokens; average measured generation time 186 ms/token (~5.4 tokens/s); session release 10 ms; total test 41,093 ms.
+- Both turns were complete and non-empty; status `success`, error null; one ONNX session reused and fresh cache initialized per turn.
+- The second turn was supplied a three-message `user → assistant → user` sequence. The assistant message was the actual first-turn output; report field `historyContainsExactTurn1Answer=true`.
+- Context recall did not pass: expected `青いカモメ`, but turn 2 returned `覚えました`; `contextRecallPassed=false`.
+- User reported no forced reload this time. Report ended at `lastStage=completed`, `completedTurns=2`, and `sessionReleaseStatus=released`.
+- All reported Core, personal identity, Vault, history, IndexedDB, Cache Storage, OPFS, local/session storage, Firebase, existing model cache, backup, avatar and Service Worker access/mutation flags were false.
+
+Interpretation:
+- The iPhone completed two consecutive LFM2.5 WebGPU generations and released the session without a reported forced reload in this run.
+- Runtime and actual history-message construction passed; exact content recall did not.
+- The report does not test whether the model can emit the passphrase when it is present in the immediate prompt. This leaves Japanese instruction/output ability versus history-use ability unresolved.
+- The next diagnostic therefore adds a separate direct-answer control with the same synthetic passphrase, and records the rendered chat-template prompt text for each run. This is a diagnostic distinction, not a model-quality verdict.
+
+## v0.1.7 direct-answer vs context-recall diagnostic — 2026-12-18 JST
+
+Created isolated page `trial0-lfm25-350m-webgpu-context-diagnostic-v017.html` on Pages and research branches.
+
+Design:
+- Keep model/revision/runtime/quantization/WebGPU/cache dtype/greedy decoding unchanged.
+- One model session, three bounded generations: (1) direct-answer control where the passphrase is in the current prompt; (2) first dialogue turn introducing it; (3) second dialogue turn asking for it using the actual user + assistant + user history.
+- Each generation capped at 12 tokens; maximum aggregate is 36 tokens.
+- Each call starts with a fresh empty KV/Conv cache; no previous cache is persisted or reused.
+- Add a rendered chat-template prompt and a Boolean showing whether the expected passphrase actually appears in each rendered prompt.
+- Score direct output and context recall independently; do not treat runtime success as content success.
+- Preserve URL-fragment checkpoint recovery and two animation-frame yields between stages.
+- Preserve the no-Core/no-identity/no-Vault/no-history-store/no-browser-persistent-storage boundary.
+- Device execution remains pending. A total three-generation run is longer than v0.1.6 by one short generation, while model/session memory footprint remains effectively unchanged; keep the foreground and stop if unusual heat or reloads recur.
+
+Source verification at publication:
+- Pages and research copies of the v0.1.7 HTML were fetched and have identical blob SHA `47c676ba8815da5f4a1c36bc45f579b0e4054658` (26,216 characters).
+- Regression test: `tests/zerochi-lfm25-context-diagnostic-v017.test.mjs`.
+- Workflow: `.github/workflows/verify-zerochi-lfm25-context-diagnostic-v017.yml`.
+- GitHub Actions run `50268978883` was created for the research-branch regression test; final result not yet verified at the time this note was written.
+- Published filename: `trial0-lfm25-350m-webgpu-context-diagnostic-v017.html`.
