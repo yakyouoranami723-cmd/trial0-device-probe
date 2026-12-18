@@ -221,3 +221,36 @@ Interpretation: this is the first real LLM runtime feasibility gate, not model s
 - Published page source fetched back and verified: blob SHA `878369a10dc4695032bfc80d4e4a8933c13bbd16`, 14,954 characters.
 - Same-PWA route: `trial0-lfm25-350m-webgpu-probe-v010.html`.
 - No user iPhone model execution has happened yet. The ~255 MiB model is not downloaded until the user explicitly presses the page's start button.
+
+
+## First iPhone run — 2026-12-18 JST
+
+User supplied the first real-model LFM2.5-350M iPhone report from the v0.1.0 probe.
+
+Observed:
+- iPhone Safari 26.6; online, secure context, standalone PWA, WebGPU API and Apple WebGPU adapter all reported available.
+- Tokenizer load: 1,163 ms.
+- ONNX Runtime WebGPU session creation: 31,131 ms.
+- The session was created successfully with the pinned Q4F16 model; modelLoaded=true.
+- Inference did not execute: inferenceCount=0, generatedTokens=null, outputText=null.
+- The first session.run() failed before model execution with: `input 'num_logits_to_keep' is missing in 'feeds'`.
+- Total test duration 32,386 ms; session release 3 ms.
+- No Core/identity/Vault/history/backup/avatar/IndexedDB/OPFS/Cache Storage/Firebase/existing model-cache access or mutation was reported.
+
+Interpretation:
+- This is not evidence that iPhone WebGPU cannot run the real model. Runtime and WebGPU session creation reached completion; the first run was rejected because the probe omitted a required graph input.
+- The observed ONNX input-name list explicitly includes `num_logits_to_keep`.
+- The related LFM2 ONNX reference uses an int64 scalar value 1 for this input. The next isolated probe therefore adds `num_logits_to_keep = Tensor('int64', [1n], [])` to every feed. This is a targeted correction, not yet device-verified.
+- The ~31-second session-creation time is a substantial cold-start cost. Whether Safari reuses the previously fetched weights is unknown; page code disables Transformers.js browser cache but does not control Safari's HTTP cache.
+- The first test does not establish generation speed, answer quality, long-session behavior, persistent offline availability, or suitability as the production model.
+
+## Corrected probe staged — 2026-12-18 JST
+
+- Added `trial0-lfm25-350m-webgpu-probe-v011.html` as a separate version; v0.1.0 remains unchanged.
+- Adds the required int64 scalar `num_logits_to_keep=1` to each inference feed and records this in the report.
+- Keeps the same pinned model revision, Q4F16 weights, ORT WebGPU 1.31.1, Transformers.js 4.3.2, ConstantFolding workaround, bounded 16-token test, no-auto-run gate, and no-personal-storage boundary.
+- Added `tests/zerochi-lfm25-350m-webgpu-probe-v011.test.mjs`.
+- Pages branch source SHA: `30903cc0faf46626b03f32788aa8ab68a75f975c`.
+- Research branch source SHA: `30903cc0faf46626b03f32788aa8ab68a75f975c`.
+- Research test source SHA: `d7351dbb7e2f527094bb2450eada680aa7e602cd`.
+- Static suite and Pages deployment were triggered; final workflow status and device execution remain pending at this log entry.
