@@ -217,3 +217,12 @@ The test is a runtime feasibility gate only. A successful load and 16-token run 
 - Published file verified from Pages branch: blob SHA `878369a10dc4695032bfc80d4e4a8933c13bbd16`, 14,954 characters.
 - Exact same-PWA route: `trial0-lfm25-350m-webgpu-probe-v010.html`.
 - Actual iPhone model load and generation are not yet tested. The next user step is explicit navigation and a deliberate start after reading the 255 MiB warning. Do not assume the model has been downloaded or cached.
+
+
+### First real-model iPhone attempt — 2026-12-18
+
+The user ran the v0.1.0 LFM2.5 probe on iPhone Safari 26.6. Tokenizer loading completed in 1.16 seconds and ONNX Runtime WebGPU session creation completed in 31.13 seconds. The session's input list included `num_logits_to_keep`, but the hand-written feed omitted it; `session.run()` rejected the feed before inference. The report confirms zero inference calls and no access to Zerochi Core, identity, Vault, history, backups, avatar, IndexedDB, OPFS, Cache Storage, Firebase, or existing model cache. This is a probe implementation defect, not a demonstrated WebGPU incompatibility.
+
+A separate v0.1.1 probe adds the ONNX-required int64 scalar `num_logits_to_keep=1` (rank-0 tensor) to the feed. It retains the same pinned model/runtime and isolation boundary. Static tests and Pages deployment are in progress; the device must run this new version before any claim of real-model inference success.
+
+Cold-start note: model session creation took about 31 seconds. Safari's ordinary HTTP cache may or may not reuse previously fetched weight data; the page does not control that cache. Do not assume this 255 MiB transfer will be free on retry.
