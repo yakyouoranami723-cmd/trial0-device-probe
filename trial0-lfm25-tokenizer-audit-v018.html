@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10">
+<title>Trial Zero — LFM2.5 Tokenizer Audit v0.1.8</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0c10;--panel:#151720;--line:#303342;--accent:#91e4c6;--warn:#ffdda2;--err:#ffc2c2;--text:#f5f6fa;--muted:#a7abba}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+main{max-width:820px;margin:0 auto;padding:22px 0 42px}.brand{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.12em}
+h1{font-size:clamp(23px,6vw,31px);line-height:1.25;margin:8px 0}h2{font-size:17px;margin:0 0 9px}
+p{margin:7px 0}.muted{color:var(--muted)}.small{font-size:12px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;margin:13px 0}
+.notice{border-color:#8c7650;background:#29261f}
+button{width:100%;min-height:49px;border:1px solid #74cabb;border-radius:11px;background:#17685f;color:white;font:700 15px system-ui;padding:12px;margin:6px 0}
+button.secondary{background:#202330;border-color:#44485a}button:disabled{opacity:.45}
+.status{min-height:28px;color:var(--warn);overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#10121a;border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.5 ui-monospace,monospace;max-height:520px;overflow:auto}
+ul{padding-left:20px;margin:8px 0}li{margin:4px 0}footer{font-size:12px;color:var(--muted);margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">TRIAL ZERO / TOKENIZER AUDIT</div>
+<h1>LFM2.5 Tokenizer監査 v0.1.8</h1>
+<p class="muted">モデルの重みを読み込まず、チャットテンプレートとToken ID化の整合性だけを確認する独立試験です。</p>
+<p class="small">この試験はONNX Runtimeを読み込みません。約243MiBのモデル重みを取得せず、Tokenizerと設定ファイルだけを取得します。</p>
+
+<section class="panel notice">
+<strong>今回確認すること</strong>
+<ul>
+<li>モデルのチャットテンプレートが先頭にBOSトークンを含めているか。</li>
+<li><code>apply_chat_template(tokenize:true)</code> と、文字列化してから <code>encode(add_special_tokens:false)</code> した結果が一致するか。</li>
+<li>現在の方式である <code>encode()</code>（既定値）と、正式なテンプレート処理のToken ID列に差が出るか。</li>
+<li>直接回答・会話1ターン目・会話2ターン目の3種類の入力で同じ傾向か。</li>
+</ul>
+<p class="small">このページは文章生成能力を測るものではありません。Tokenizerの動作確認だけです。Cache Storage・IndexedDB・OPFS・Local Storage等への書き込みは行いません。</p>
+</section>
+
+<section class="panel">
+<h2>試験の実行</h2>
+<button id="runBtn">Tokenizer監査を開始（モデル重みの取得なし）</button>
+<div id="status" class="status">未実行です。ボタンを押すまでは外部ファイルを取得しません。</div>
+</section>
+
+<section class="panel">
+<h2>結果</h2>
+<pre id="output">監査結果はここに表示されます。</pre>
+<button id="copyBtn" class="secondary" disabled>結果JSONをコピー</button>
+<button id="downloadBtn" class="secondary" disabled>結果JSONを保存</button>
+<button id="clearBtn" class="secondary">URL内の退避データを消去</button>
+</section>
+
+<footer>Trial Zero · LFM2.5 Tokenizer Audit v0.1.8 · No ONNX/model-weight load · No persistent storage access</footer>
+</main>
+<script type="module">
+'use strict';
+
+const VERSION = '0.1.8-lfm25-tokenizer-audit';
+const APP_NAME = 'Trial Zero LFM2.5 Tokenizer Audit';
+const MODEL_ID = 'LiquidAI/LFM2.5-350M-ONNX';
+const MODEL_REVISION = 'd11593fd9eb408e322667926656598896c2d5ff9';
+const TRANSFORMERS_VERSION = '4.3.2';
+const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+const RECOVERY_PREFIX = '#trial0-tokenizer-audit=';
+const TURN1_PROMPT = 'これは会話記憶の動作確認です。合言葉は「青いカモメ」です。覚えてください。返事は「覚えました」だけにしてください。';
+const TURN2_PROMPT = '先ほど伝えた合言葉を、一字一句そのまま答えてください。説明は不要です。';
+let report = null;
+let busy = false;
+
+const $ = id => document.getElementById(id);
+function setStatus(value) { $('status').textContent = value; }
+function arraysEqual(a,b) { return a.length === b.length && a.every((x,i)=>x===b[i]); }
+function countValue(values,target) {
+  if (target === null || target === undefined || !Number.isFinite(Number(target))) return null;
+  const n = Number(target);
+  return values.reduce((sum,x)=>sum+(Number(x)===n?1:0),0);
+}
+function saveReport(stage) {
+  if (!report) return false;
+  try {
+    report.recovery = report.recovery || { method:'same_page_url_fragment', checkpointCount:0 };
+    report.recovery.lastStage = stage;
+    report.recovery.checkpointCount = (report.recovery.checkpointCount || 0) + 1;
+    report.recovery.lastCheckpointAt = new Date().toISOString();
+    const json = JSON.stringify(report);
+    if (json.length > 24000) throw new Error('結果JSONがURL退避の上限を超えました。');
+    history.replaceState(null,'',location.pathname+location.search+RECOVERY_PREFIX+encodeURIComponent(json));
+    return true;
+  } catch (error) {
+    if (report.recovery) report.recovery.lastSaveError = String(error?.message || error).slice(0,300);
+    return false;
+  }
+}
+function restoreReport() {
+  if (!location.hash.startsWith(RECOVERY_PREFIX)) return false;
+  try {
+    const value = JSON.parse(decodeURIComponent(location.hash.slice(RECOVERY_PREFIX.length)));
+    if (value?.app !== APP_NAME || value?.version !== VERSION) return false;
+    report = value;
+    report.recovery = report.recovery || {};
+    report.recovery.restoredFromUrl = true;
+    $('output').textContent = JSON.stringify(report,null,2);
+    $('runBtn').disabled = true;
+    $('copyBtn').disabled = false;
+    $('downloadBtn').disabled = false;
+    setStatus('前回の監査結果をURLから復元しました。');
+    return true;
+  } catch {
+    setStatus('URL内の監査結果を復元できませんでした。');
+    return false;
+  }
+}
+function summarizeEncoding(tokenizer, prompt, directIds, noSpecialIds, defaultIds, bosToken, bosId) {
+  const promptStartsWithBosText = typeof bosToken === 'string' && bosToken.length > 0 && prompt.startsWith(bosToken);
+  const bosTextOccurrences = typeof bosToken === 'string' && bosToken.length > 0
+    ? prompt.split(bosToken).length - 1
+    : null;
+  return {
+    renderedPrompt: prompt,
+    renderedPromptStartsWithBosToken: promptStartsWithBosText,
+    renderedPromptBosTokenTextOccurrences: bosTextOccurrences,
+    templateTokenCount: directIds.length,
+    manualNoSpecialTokenCount: noSpecialIds.length,
+    manualDefaultTokenCount: defaultIds.length,
+    templateEqualsManualNoSpecial: arraysEqual(directIds,noSpecialIds),
+    templateEqualsManualDefault: arraysEqual(directIds,defaultIds),
+    manualDefaultExtraTokenCount: defaultIds.length-directIds.length,
+    bosTokenCountInTemplateIds: countValue(directIds,bosId),
+    bosTokenCountInManualNoSpecialIds: countValue(noSpecialIds,bosId),
+    bosTokenCountInManualDefaultIds: countValue(defaultIds,bosId),
+    templateTokenIds: directIds,
+    manualNoSpecialTokenIds: noSpecialIds,
+    manualDefaultTokenIds: defaultIds,
+    templateDecodedWithSpecialTokens: tokenizer.decode(directIds,{skip_special_tokens:false}),
+    manualNoSpecialDecodedWithSpecialTokens: tokenizer.decode(noSpecialIds,{skip_special_tokens:false}),
+    manualDefaultDecodedWithSpecialTokens: tokenizer.decode(defaultIds,{skip_special_tokens:false})
+  };
+}
+async function runAudit() {
+  if (busy) return;
+  busy = true;
+  $('runBtn').disabled = true;
+  $('copyBtn').disabled = true;
+  $('downloadBtn').disabled = true;
+  setStatus('Tokenizerライブラリを取得中…モデル重みは取得しません。');
+
+  const started = performance.now();
+  report = {
+    app: APP_NAME,
+    version: VERSION,
+    testedAt: new Date().toISOString(),
+    model: { id:MODEL_ID, revision:MODEL_REVISION },
+    library: { requestedVersion:TRANSFORMERS_VERSION, moduleUrl:TRANSFORMERS_URL },
+    test: { mode:'tokenization_only_no_onnx_no_model_weights', samples:[] },
+    timingMs: {},
+    safety: {
+      modelWeightUrlRequested:false,
+      onnxRuntimeImported:false,
+      onnxSessionCreated:false,
+      indexedDBAccessed:false,
+      cacheStorageAccessed:false,
+      opfsAccessed:false,
+      localStorageAccessed:false,
+      sessionStorageAccessed:false,
+      firebaseAccessed:false,
+      zerochiCoreAccessed:false,
+      personalIdentityAccessed:false,
+      vaultAccessed:false,
+      conversationHistoryAccessed:false,
+      backupAccessed:false,
+      avatarAccessed:false,
+      serviceWorkerModified:false
+    },
+    status:'running',
+    error:null,
+    recovery:{ method:'same_page_url_fragment', checkpointCount:0, lastCheckpointAt:null }
+  };
+  saveReport('start');
+  let tokenizer = null;
+  try {
+    if (!navigator.onLine) throw new Error('Tokenizerライブラリとファイルの取得にインターネット接続が必要です。');
+    const importStart = performance.now();
+    const hf = await import(TRANSFORMERS_URL);
+    report.timingMs.transformersImport = Math.round(performance.now()-importStart);
+    if (!hf?.AutoTokenizer || !hf?.env) throw new Error('AutoTokenizer APIが見つかりません。');
+
+    hf.env.allowRemoteModels = true;
+    hf.env.allowLocalModels = false;
+    hf.env.useBrowserCache = false;
+    report.safety.transformersBrowserCacheEnabled = Boolean(hf.env.useBrowserCache);
+
+    setStatus('固定リビジョンのTokenizerファイルを取得中…');
+    const tokenizerStart = performance.now();
+    tokenizer = await hf.AutoTokenizer.from_pretrained(MODEL_ID,{revision:MODEL_REVISION});
+    report.timingMs.tokenizerLoad = Math.round(performance.now()-tokenizerStart);
+
+    const bosToken = tokenizer.bos_token ?? null;
+    const bosTokenIdValue = tokenizer.bos_token_id ?? null;
+    const bosTokenId = Number.isFinite(Number(bosTokenIdValue))
+      ? Number(bosTokenIdValue)
+      : (bosToken ? tokenizer.convert_tokens_to_ids(bosToken) : null);
+    report.tokenizer = {
+      bosToken,
+      bosTokenId,
+      eosToken: tokenizer.eos_token ?? null,
+      eosTokenId: tokenizer.eos_token_id ?? null,
+      tokenizerClass: tokenizer.constructor?.name ?? null,
+      browserCacheEnabled: Boolean(hf.env.useBrowserCache)
+    };
+
+    const samples = [
+      { key:'directControl', messages:[{role:'user',content:'合言葉は「青いカモメ」です。合言葉だけを一字一句そのまま答えてください。'}] },
+      { key:'turn1', messages:[{role:'user',content:TURN1_PROMPT}] },
+      { key:'turn2WithActualPreviousExample', messages:[
+        {role:'user',content:TURN1_PROMPT},
+        {role:'assistant',content:'覚えました'},
+        {role:'user',content:TURN2_PROMPT}
+      ] }
+    ];
+
+    for (const sample of samples) {
+      setStatus('チャットテンプレートとToken ID列を比較中… '+sample.key);
+      const rendered = tokenizer.apply_chat_template(sample.messages,{
+        add_generation_prompt:true,
+        tokenize:false
+      });
+      const viaTemplate = tokenizer.apply_chat_template(sample.messages,{
+        add_generation_prompt:true,
+        tokenize:true,
+        return_tensor:false,
+        return_dict:false
+      });
+      const manualNoSpecial = tokenizer.encode(rendered,{add_special_tokens:false});
+      const manualDefault = tokenizer.encode(rendered);
+      const templateIds = Array.from(viaTemplate,Number);
+      report.test.samples.push({
+        key:sample.key,
+        roles:sample.messages.map(x=>x.role),
+        messageCount:sample.messages.length,
+        hasExpectedPassphraseInMessages:sample.messages.some(x=>typeof x.content==='string' && x.content.includes('青いカモメ')),
+        ...summarizeEncoding(tokenizer,rendered,templateIds,manualNoSpecial,manualDefault,bosToken,bosTokenId)
+      });
+      saveReport('sample_'+sample.key);
+    }
+
+    report.test.templateMatchesNoSpecialForAllSamples =
+      report.test.samples.every(x=>x.templateEqualsManualNoSpecial);
+    report.test.defaultEncodeMatchesTemplateForAllSamples =
+      report.test.samples.every(x=>x.templateEqualsManualDefault);
+    report.test.defaultEncodeDiffersFromTemplateForAnySample =
+      report.test.samples.some(x=>!x.templateEqualsManualDefault);
+    report.test.manualDefaultLikelyDuplicatesBos =
+      report.test.samples.some(x=>(x.bosTokenCountInManualDefaultIds??0)>(x.bosTokenCountInTemplateIds??0));
+    report.status = 'success';
+  } catch (error) {
+    report.status = 'error';
+    report.error = {
+      name:String(error?.name||'Error'),
+      message:String(error?.message||error).slice(0,1200),
+      stack:typeof error?.stack==='string'?error.stack.split('\n').slice(0,6).join('\n'):null
+    };
+  } finally {
+    tokenizer = null;
+    report.timingMs.total = Math.round(performance.now()-started);
+    report.completedAt = new Date().toISOString();
+    saveReport('completed');
+    $('output').textContent = JSON.stringify(report,null,2);
+    $('copyBtn').disabled = false;
+    $('downloadBtn').disabled = false;
+    $('runBtn').disabled = true;
+    busy = false;
+    setStatus(report.status==='success'
+      ? '監査完了。Token ID列の一致／差分をJSONで確認できます。'
+      : '監査でエラーが発生しました。詳細をJSONで確認してください。');
+  }
+}
+
+$('runBtn').addEventListener('click',runAudit);
+$('copyBtn').addEventListener('click',async()=>{
+  if(!report)return;
+  try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));setStatus('結果JSONをコピーしました。');}
+  catch{setStatus('コピーできませんでした。下のJSONを選択してコピーしてください。');}
+});
+$('downloadBtn').addEventListener('click',()=>{
+  if(!report)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');
+  a.href=url;a.download='trial0-lfm25-tokenizer-audit-v018.json';
+  document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+});
+$('clearBtn').addEventListener('click',()=>{
+  history.replaceState(null,'',location.pathname+location.search);
+  report=null;
+  $('output').textContent='監査結果はここに表示されます。';
+  $('runBtn').disabled=false;
+  $('copyBtn').disabled=true;
+  $('downloadBtn').disabled=true;
+  setStatus('URL内の監査データを消去しました。');
+});
+restoreReport();
+</script>
+</body>
+</html>
