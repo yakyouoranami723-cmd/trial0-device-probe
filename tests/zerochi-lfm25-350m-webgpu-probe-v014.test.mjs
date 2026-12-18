@@ -26,6 +26,13 @@ test("probe retains the pinned 64-token LFM2.5 WebGPU configuration", () => {
   assert.match(source, /num_logits_to_keep: numLogitsToKeep/);
 });
 
+test("model download start is checkpointed before the long session-creation await", () => {
+  const start = source.indexOf("report.safety.modelDownloadStarted = true;");
+  const save = source.indexOf("saveReportToUrl(stage);", start);
+  const create = source.indexOf("session = await ort.InferenceSession.create", start);
+  assert.ok(start >= 0 && save > start && create > save);
+});
+
 test("report is checkpointed into the current URL before session release", () => {
   assert.match(source, /const RECOVERY_PREFIX = '#trial0-result='/);
   assert.match(source, /history\.replaceState\(null, '', nextUrl\)/);
