@@ -309,3 +309,14 @@ Added design-only note `ZEROCHI-LFM25-MULTITURN-ENGINE-ADAPTER-DESIGN-20261218.m
 Key architectural conclusion: Core v0.9.6 already accepts a `messages` array through its engine-adapter boundary and independently builds it from encrypted turn history plus selected user-entered memories. A later ORT adapter can keep the model as a replaceable inference engine without moving identity or persistent memory into the model. Recommended first multi-turn test: full prompt rebuilt from supplied history each turn, fresh empty KV/conv cache per turn, one still-loaded ONNX session reused across two turns, and release after the second turn. KV cache remains ephemeral and is never persisted.
 
 This is only a design preparation. Do not implement v0.1.4 until the user-supplied v0.1.3 64-token report is inspected and meets stability criteria. No existing Core, Vault, identity, model cache, PWA or avatar was changed.
+
+
+## Model asset storage / offline boundary — 2026-12-18 JST
+
+Added design-only note `ZEROCHI-LFM25-MODEL-ASSET-STORAGE-DESIGN-20261218.md`.
+
+The candidate future storage path is a dedicated Cache Storage namespace, not the existing SmolLM cache and not the encrypted Core Vault. The installed PWA has a direct-stream Cache Storage precedent, and ONNX Runtime Web accepts Blob external data. However, iPhone writes at the exact 254,965,760-byte weight size remain untested, and ONNX Runtime still materializes external weights into memory during load. OPFS API presence alone is not evidence of reliable file I/O.
+
+The note records the required immutable asset checksums, incomplete tokenizer manifest, origin-wide Safari eviction caveat, full-origin scope of `navigator.storage.persist()`, missing runtime assets for offline operation, and staged read/write validation order. No storage operation or PWA/Core modification was performed.
+
+Do not proceed with large model storage until v0.1.3 longer-generation report and then a bounded two-turn LFM2.5 test have passed. After that: read-only storage inventory, disposable OPFS round-trip, separate large Cache Storage trial, and only then evaluate a dedicated model asset cache.
