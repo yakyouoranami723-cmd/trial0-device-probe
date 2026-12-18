@@ -303,6 +303,7 @@ async function runProbe() {
 
     stage = 'model_session_create';
     report.safety.modelDownloadStarted = true;
+    saveReportToUrl(stage);
     setStatus('Q4F16モデル重み（254,965,760 bytes / 約243.15 MiB）を取得し、WebGPUセッションを作成中…時間がかかる場合があります。');
     const sessionStart = performance.now();
     session = await ort.InferenceSession.create(ONNX_URL, {
