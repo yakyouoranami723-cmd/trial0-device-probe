@@ -537,3 +537,14 @@ Source verification at publication:
 - Workflow: `.github/workflows/verify-zerochi-lfm25-context-diagnostic-v017.yml`.
 - GitHub Actions run `50268978883` was created for the research-branch regression test; final result not yet verified at the time this note was written.
 - Published filename: `trial0-lfm25-350m-webgpu-context-diagnostic-v017.html`.
+
+
+### v0.1.7 static verification complete — 2026-12-18 JST
+
+- GitHub Actions workflow run `50268978883` completed with conclusion `success`.
+- The verify job completed checkout, Node 22 setup, and `node --test tests/zerochi-lfm25-context-diagnostic-v017.test.mjs` successfully.
+- Fetched the published Pages-branch and research-branch v0.1.7 HTML after publication; both copies match exactly: blob SHA `47c676ba8815da5f4a1c36bc45f579b0e4054658`, 26,216 characters.
+- Pages-branch page commit: `2be8a93b096aee1eea10f674dae9f4c25a2871b5`.
+- Research-branch page commit: `863c467ac1898d04f55269378a24cd4e2f5297e2`.
+- Actual iPhone execution of v0.1.7 is still pending. The available web page reader could not independently fetch the live GitHub Pages URL, so external endpoint availability is not claimed solely from that check; the exact source is present and identical on the two Git branches.
+- User next action: from the already-installed v0.8.3 PWA's same-page filename navigation field, enter `trial0-lfm25-350m-webgpu-context-diagnostic-v017.html`; do not reinstall or clear site data. Run once with Wi-Fi and Safari foreground, then return the report JSON. If unusual heat or a reload recurs, stop rather than immediately retrying.
