@@ -178,3 +178,17 @@ No Core integration is authorized by this sequence change.
 - No Core, identity, Vault, IndexedDB, Cache Storage, OPFS, local/session storage, Firebase, backup, avatar or Service Worker access/change.
 - The v0.1.5 page and static tests were added to both Pages and research branches. Research CI passed run 50266976172; Pages deployment succeeded run 50266965972. Published Pages and research page copies match at blob SHA `2d03a42df7cfea1b78bf0c846b0da4a37dac1edb`.
 - Actual iPhone two-turn execution has not yet occurred.
+
+
+## Conservative reload-aware two-turn plan — v0.1.6
+
+Because the user reported another forced reload after the completed 64-token test, the 24-token-per-turn v0.1.5 test was superseded as the recommended device gate. The cause of the reload remains unknown. v0.1.4 recovery confirms the report was restored, not that WebKit memory pressure is the only cause.
+
+v0.1.6 reduces each turn to 12 tokens (24 total) and inserts a checkpoint + result-panel update + two animation-frame yield between turns. It retains one loaded ONNX session, actual turn-1 assistant text in the second prompt, and a fresh empty float16 cache for each turn. This limits generation-side work, but model load/weights and WebGPU session footprint remain the same; therefore this is a cautious diagnostic, not a memory-pressure fix.
+
+Validation/publication:
+- Research full regression suite passed run 50267692911.
+- Pages deployment succeeded run 50267682571.
+- Pages and research source SHA match: `258be4f2dbc18c56a8d61e83e75085ad5466ac3e`.
+- Published page: `trial0-lfm25-350m-webgpu-two-turn-probe-v016.html`.
+- Actual iPhone result remains pending.
