@@ -78,7 +78,7 @@ No adapter should read or write Core identity, Vault key, turn store, memory sto
 
 ## 4. Next device experiment — only after v0.1.3 passes
 
-Candidate next file: `trial0-lfm25-350m-webgpu-two-turn-probe-v014.html`. Do not create/publish it until the v0.1.3 report shows a stable 64-token single-turn run.
+Candidate next file: `trial0-lfm25-350m-webgpu-two-turn-probe-v015.html`. Do not create/publish it until the v0.1.3 report shows a stable 64-token single-turn run.
 
 Proposed bounded test:
 - Load the same pinned Q4F16 model/runtime once, using the explicit start gate.
@@ -135,3 +135,15 @@ This work does not:
 - ONNX model card and browser WebGPU inference example: https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX
 - Base model card (context length, generation guidance and task caveats): https://huggingface.co/LiquidAI/LFM2.5-350M
 - ONNX Runtime WebGPU guide: https://onnxruntime.ai/docs/tutorials/web/ep-webgpu.html
+
+
+## Sequence update — 2026-12-18 JST
+
+The user's v0.1.3 report collection was interrupted by an apparent immediate forced reload after the 64-token test. The cause is not yet proven, and this is a stability/recovery blocker rather than evidence that multi-turn inference passed or failed.
+
+The next device step has therefore been reordered:
+1. Run the isolated v0.1.4 result-recovery probe first. It keeps the same single-turn 64-token bound, adds URL-fragment checkpoints and post-reload restoration, and does not access persistent app storage.
+2. Only after v0.1.4 demonstrates that its result survives the observed reload and can be copied/recovered should the two-turn experiment proceed.
+3. The planned two-turn page is now v0.1.5, not v0.1.4.
+
+No Core integration is authorized by this sequence change.
