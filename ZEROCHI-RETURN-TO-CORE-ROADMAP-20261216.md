@@ -300,3 +300,12 @@ A separate v0.1.3 probe extends only the generation cap from 16 to 64 tokens, re
 User action is now required for the next gate: from the installed v0.8.3 PWA's existing filename field, navigate to v0.1.3 and explicitly run it. The run may request the same ~255 MiB model asset again if Safari's ordinary HTTP cache does not reuse it. No need to reinstall, clear site data or change existing personal storage.
 
 Passing v0.1.3 would strengthen evidence for longer single-turn generation only. It will not prove repeated cold-start reliability, multi-turn conversation, context-window limits, robust Japanese quality, memory/thermal headroom, offline persistence or production suitability. Next after that: inspect output and timings; then design a distinct, bounded second-turn test only if the 64-token run is stable.
+
+
+## Multi-turn engine-adapter architecture prepared — 2026-12-18 JST
+
+Added design-only note `ZEROCHI-LFM25-MULTITURN-ENGINE-ADAPTER-DESIGN-20261218.md`.
+
+Key architectural conclusion: Core v0.9.6 already accepts a `messages` array through its engine-adapter boundary and independently builds it from encrypted turn history plus selected user-entered memories. A later ORT adapter can keep the model as a replaceable inference engine without moving identity or persistent memory into the model. Recommended first multi-turn test: full prompt rebuilt from supplied history each turn, fresh empty KV/conv cache per turn, one still-loaded ONNX session reused across two turns, and release after the second turn. KV cache remains ephemeral and is never persisted.
+
+This is only a design preparation. Do not implement v0.1.4 until the user-supplied v0.1.3 64-token report is inspected and meets stability criteria. No existing Core, Vault, identity, model cache, PWA or avatar was changed.
