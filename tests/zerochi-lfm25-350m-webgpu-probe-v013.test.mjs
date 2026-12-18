@@ -42,7 +42,7 @@ test("probe keeps required int64 scalar and WebGPU-only path", () => {
 
 test("probe bounds generation to 64 tokens and remains explicit/cache isolated", () => {
   assert.match(source, /maxNewTokens: 64/);
-  assert.match(source, /\$\('runBtn'\)\.addEventListener\('click', runProbe/);
+  assert.ok(source.includes("$('runBtn').addEventListener('click', runProbe);"));
   assert.match(source, /hf\.env\.useBrowserCache = false/);
   assert.doesNotMatch(source, /indexedDB\.(open|deleteDatabase)|caches\.(open|delete)|navigator\.storage|localStorage\.|sessionStorage\.|serviceWorker\.register|firebase\/|trial0-zerochi-core|Zerochi\.glb|backupPassword/i);
   assert.match(source, /await session\.release\(\)/);
