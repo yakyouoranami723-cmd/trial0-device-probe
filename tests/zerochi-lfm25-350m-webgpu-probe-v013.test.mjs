@@ -28,7 +28,7 @@ test("probe pins same model and runtime", () => {
 test("probe reports exact Q4F16 external weight size and correct MiB units", () => {
   assert.match(source, /expectedWeightFileBytes: 254965760/);
   assert.match(source, /expectedWeightFileApproxMiB: 243\.15/);
-  assert.match(source, /254,965,760 bytes（約243\.15 MiB）/);
+  assert.match(html, /254,965,760 bytes（約243\.15 MiB）/);
   assert.doesNotMatch(source, /255 MiB/);
 });
 
