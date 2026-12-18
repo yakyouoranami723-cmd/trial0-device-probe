@@ -265,3 +265,30 @@ Interpretation:
 - Published same-PWA filename: `trial0-lfm25-350m-webgpu-probe-v011.html`.
 - The v0.1.0 source and installed PWA entry remain unchanged.
 - Next device gate: user must explicitly navigate from the installed v0.8.3 PWA via its existing same-PWA filename field and run v0.1.1. Safari may reuse previously fetched model bytes through its own HTTP cache, but this is not guaranteed; plan for a possible repeat transfer of about 255 MiB. No actual v0.1.1 device inference result exists yet.
+
+
+## Second iPhone run — 2026-12-18 JST (v0.1.1)
+
+User supplied the v0.1.1 device report:
+- Tokenizer load 648 ms; WebGPU ONNX session creation 38,509 ms.
+- Model session creation succeeded; first inference attempt failed at generation.
+- Error: `Unexpected input data type. Actual: tensor(float), expected: tensor(float16)`.
+- Inference count remained 0; no generated tokens or text.
+- WebGPU adapter and shader-f16 remained available; no personal/core/vault/history/backup/avatar or existing storage/cache access reported.
+
+Root-cause analysis:
+- v0.1.1 initialized every `past_conv*` and `past_key_values*` cache input as float32.
+- The pinned model revision's `config.json` explicitly maps `transformers.js_config.kv_cache_dtype.q4f16` to `float16`. Source: https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX/blob/d11593fd9eb408e322667926656598896c2d5ff9/config.json
+- Therefore float32 cache feeds are incompatible with the Q4F16 graph's float16 cache inputs. The precise first offending cache name is not reported by ORT in this error; v0.1.2 switches both convolution and attention cache initializers to float16.
+- Safari iOS 26.6 supports Float16Array; source: https://caniuse.com/mdn-javascript_builtins_float16array
+- ONNX Runtime Web accepts Float16Array for float16 tensors at runtime; see https://github.com/microsoft/onnxruntime/issues/26741 and https://onnxruntime.ai/docs/api/js/interfaces/Tensor.html
+- Note: the model README's older generic JavaScript sample initializes caches as float32, but the exact pinned revision's config is more specific to Q4F16 and is the basis for the correction. Do not assume the next run succeeds until device-verified.
+
+## v0.1.2 correction staged — 2026-12-18 JST
+
+- New isolated page `trial0-lfm25-350m-webgpu-probe-v012.html`.
+- Both `past_conv*` and `past_key_values*` cache tensors now use `ort.Tensor('float16', new Float16Array(...))`.
+- Adds a preflight guard for Float16Array availability and reports intended cache dtype.
+- Keeps the int64 scalar `num_logits_to_keep=1`, same pinned Q4F16 model/runtime, WebGPU-only provider, ConstantFolding workaround, 16-token cap, explicit start gate and storage isolation.
+- Adds regression test `tests/zerochi-lfm25-350m-webgpu-probe-v012.test.mjs`.
+- Page/test publication workflow status is pending at time of this note.
