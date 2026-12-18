@@ -467,3 +467,27 @@ Observed device result:
 - Initial research test run for the page/test source passed: 50266841113; final research run after page refinement passed: 50266976172.
 - Pages deployment succeeded: run 50266965972 (https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/50266965972). Published Pages and research page copies match at blob SHA `2d03a42df7cfea1b78bf0c846b0da4a37dac1edb` (23,910 characters). Final research regression suite passed: run 50266976172 (https://github.com/yakyouoranami-cmd/trial0-device-probe/actions/runs/50266976172). Test file SHA `799137025db7d962e81ba0ef60c62ed6af001a39`.
 - User device action is still required before two-turn behavior can be considered verified.
+
+
+## Forced-reload caution and conservative v0.1.6 two-turn gate — 2026-12-18 JST
+
+The user confirmed that the iPhone again appeared to force a reload after the successful 64-token single-turn run. The supplied report proves the 64-token inference completed and the ONNX session release succeeded before/at the stored completed checkpoint; `restoredFromUrl=true` proves the diagnostic URL-fragment report was restored. It does **not** identify the reload trigger or prove that it was an OS-initiated kill rather than another reload path.
+
+Decision: do not ask the user to run the original v0.1.5 24-token-per-turn test unchanged. Instead stage a more conservative v0.1.6:
+- 12 generated tokens maximum per turn, 24 total.
+- Keep one model session and separate fresh per-turn KV/Conv caches.
+- After turn 1, checkpoint the complete answer, update the visible result panel, and yield two animation frames before constructing/running turn 2.
+- Keep URL-fragment checkpoints and restoration at every eight tokens and at the turn boundary / release.
+- This reduces generation length and gives the browser a render opportunity between turns; it does **not** reduce the approximately 243.15 MiB model-weight/session memory footprint or prove that Safari reloads will stop.
+- Same no-Core/no-personal-storage boundary.
+
+Verification:
+- Research full test suite passed: run 50267692911.
+- GitHub Pages deployment succeeded: run 50267682571.
+- Final v0.1.6 source SHA matches between Pages and research branches: `258be4f2dbc18c56a8d61e83e75085ad5466ac3e` (24,176 characters).
+- Regression test SHA: `714eb5f9b21b5a1267c782fbbce839d2524c3baa`.
+- Published filename: `trial0-lfm25-350m-webgpu-two-turn-probe-v016.html`.
+- v0.1.5 remains available but is superseded as the recommended next device test.
+- No iPhone execution of v0.1.6 has happened yet.
+
+Next user gate: use the v0.1.6 filename from the installed PWA same-page navigation field. Run only once, keep Safari foreground, and stop rather than retrying immediately if abnormal heat or repeated rapid reloads occur. A successful run must record both inference passes, the second turn's exact passphrase result, and session release; a recovered interrupted checkpoint is useful evidence but is not a full two-turn pass.
