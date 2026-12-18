@@ -383,3 +383,18 @@ Main findings:
 - The current LFM2.5 probe is not offline: ORT JS/WASM and Transformers.js come from jsDelivr; tokenizer/model files from Hugging Face. A complete immutable manifest and runtime asset plan are still required.
 
 No model/runtime file was downloaded or stored. No Cache Storage namespace was created, no OPFS writes, no persistence request, no Core, identity, Vault, old cache, backup, Service Worker, manifest, PWA or avatar changes.
+
+
+## v0.1.3 exact asset-size label correction — 2026-12-18 JST
+
+Before the user's next device run, corrected the v0.1.3 page's model-size warning and report:
+- Pinned external weight file: 254,965,760 bytes = approximately 243.15 MiB.
+- Previous display said “255 MiB”, which confused decimal MB with binary MiB. The exact byte count did not change; this was a display-unit correction.
+- Added `expectedWeightFileBytes: 254965760` and changed `expectedWeightFileApproxMiB` to `243.15`.
+- Static regression test checks both the exact numeric fields and visible warning text.
+- Current full research-branch tests passed: run 50248584068, head `132cc9a88c657850dc978c4641c0f655fba475cb`.
+- Current Pages deployment succeeded: run 50248474491, head `79a2f763149f9af35292ab4836e20582640c4c7e`.
+- Fetched research and Pages versions after deployment; both are identical, blob SHA `fe745e5cfbf2314140eeffeb11ab37340e4f814a`.
+- The page still separately warns that tokenizer files (a few MB) are also downloaded. Total transfer including graph/tokenizer/runtime has not been finalized as a complete manifest.
+
+This correction does not change model weights, model revision, runtime, inference logic, 64-token cap, storage boundary or any existing personal data/cache.
