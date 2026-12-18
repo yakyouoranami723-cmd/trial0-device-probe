@@ -192,3 +192,25 @@ Validation/publication:
 - Pages and research source SHA match: `258be4f2dbc18c56a8d61e83e75085ad5466ac3e`.
 - Published page: `trial0-lfm25-350m-webgpu-two-turn-probe-v016.html`.
 - Actual iPhone result remains pending.
+
+
+## Direct-answer control vs context recall — v0.1.7 (2026-12-18 JST)
+
+### Motivation from actual v0.1.6 iPhone result
+
+The iPhone report confirms two complete, non-empty inference calls in one reused WebGPU session. The second full message list was `user → assistant → user`, included the exact first-turn user prompt and the actual assistant answer, and passed the runtime path. However, turn 2 returned `覚えました` rather than the synthetic passphrase `青いカモメ`. Since the report did not include a direct-answer control, the result alone cannot tell whether the model failed to emit the Japanese phrase even when directly prompted, or specifically failed to retrieve it from preceding dialogue.
+
+### v0.1.7 comparison design
+
+Add one isolated direct-answer generation before the unchanged two-turn dialogue:
+1. **Direct control:** a single user message contains `青いカモメ` and asks the model to repeat only that phrase.
+2. **Dialogue turn 1:** the user introduces the phrase and asks for the short acknowledgement `覚えました`.
+3. **Dialogue turn 2:** the complete prior user message, the model's actual turn-1 assistant answer, and a new user request are passed in the order `user → assistant → user`. The request asks for the phrase without including it in the current user message.
+
+The three calls use the same loaded ONNX session, each with a fresh empty float16 KV/conv cache. Each is capped at 12 generated tokens (36 maximum total). No KV cache is carried between calls. Direct-answer success and dialogue recall success are reported independently. The rendered chat-template prompt is recorded for each run, along with a Boolean confirming whether the expected phrase appears in that prompt; this distinguishes missing source text from model response behavior.
+
+This comparison is diagnostic only. If direct control passes while history recall fails, the evidence points toward weak use of prior dialogue (or the chat-template/history interaction), not a general inability to emit the phrase. If both fail, instruction following, tokenizer/model behavior or decoding quality remain candidates. If both pass, v0.1.6's failure may have been stochastic or sensitive to the exact prompt/output path. A single comparison is not sufficient to generalize model capability.
+
+### Safety and runtime boundary
+
+The v0.1.7 file remains a stand-alone probe. It downloads the same pinned model/runtime assets and does not read/write the Core, personal identity, Vault, encrypted turns, memories, IndexedDB, Cache Storage, OPFS, local/session storage, Firebase, model cache, backups, avatar, manifest or Service Worker. Report recovery stays in the URL fragment. Device execution remains pending; no Core integration or durable model-cache behavior is authorized by this diagnostic.
