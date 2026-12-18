@@ -352,3 +352,18 @@ Unchanged safeguards:
 - Same pinned model assets are requested. Safari may or may not reuse its normal HTTP cache; allow for the possibility of another ~255 MiB transfer.
 
 Next user gate: run v0.1.3 once from the installed v0.8.3 PWA's existing filename navigation field. Do not clear site data or reinstall. Review the report's status, generatedTokens, outputText, perTokenMs, total/session timings and safety flags. Passing this longer probe still will not establish multi-turn conversation, offline persistence, peak memory margin, long-session stability or production suitability.
+
+
+## Multi-turn / Core-adapter design research — 2026-12-18 JST
+
+Created `ZEROCHI-LFM25-MULTITURN-ENGINE-ADAPTER-DESIGN-20261218.md` (design only; no Core or PWA integration).
+
+The design note records:
+- The pinned model's exact Q4F16 float16 cache configuration and ChatML-like chat template.
+- The inspected Core v0.9.6 adapter interface (`cache/load/generate/release`) and its existing separation between `contextMessages`, encrypted turns/memories, and the inference engine.
+- Historical two-turn CPU probe shape, in which turn 2 receives the actual assistant answer from turn 1 as part of the complete message array.
+- Proposed ORT multi-turn design: rebuild the full prompt from Core-supplied messages on each turn, create fresh per-turn empty KV/conv cache, reuse the loaded ONNX session only across a small bounded foreground sequence, and never persist the inference cache or treat it as personal memory.
+- Proposed v0.1.4 device experiment only after v0.1.3 passes: synthetic Japanese passphrase recall, 16–24 tokens per turn, separate runtime-success and context-recall outcomes.
+- The model-card / ONNX-config context-length discrepancy (32,768 vs 128,000) and requirement to avoid assuming the larger number is a validated device limit.
+
+Reviewed source paths and pinned model references are included in the design note. No existing app/Core file, identity, Vault, database, cache, backup, Service Worker, manifest, or avatar was changed.
