@@ -435,3 +435,35 @@ This correction does not change model weights, model revision, runtime, inferenc
 
 ### Next user/device gate
 Navigate inside the installed v0.8.3 PWA to `trial0-lfm25-350m-webgpu-probe-v014.html` and run once. If the document reloads, the page should restore the last URL-fragment checkpoint and expose copy/download. Verify whether the same v0.1.4 URL (including its fragment) survives the reload. If iOS returns to the PWA's original start URL instead, that recovery transport will need a different design. Do not clear site data, reinstall the PWA, or modify existing personal storage.
+
+
+## v0.1.4 recovery verification and 64-token iPhone result — 2026-12-18 JST
+
+The user provided a full report after the recovery-capable v0.1.4 page was used. Its report version field says `0.1.3-lfm25-350m-webgpu-probe`, but it contains v0.1.4-only recovery fields (`recovery.method=same_page_url_fragment`, `restoredFromUrl=true`, checkpoint count 13). Source inspection found the cause: the v0.1.4 HTML title/footer were updated, but its internal `const VERSION` remained at the v0.1.3 value. Treat this report as a v0.1.4 execution with a version-label defect; the actual inference/recovery result is still valid.
+
+Observed device result:
+- iPhone Safari 26.6, standalone PWA, online, secure context, Apple WebGPU adapter.
+- Pinned LFM2.5-350M Q4F16 model revision d11593f, ORT Web 1.31.1, Transformers.js 4.3.2, WebGPU only.
+- Model session creation 36,606 ms.
+- 32 prompt tokens; 64 generated tokens, all 64 inference calls completed.
+- Generation 12,522 ms; average 196 ms/token (~5.1 tokens/s); first token 400 ms.
+- Session release 8 ms; full test 49,990 ms.
+- Non-empty Japanese output, but the answer was off-topic relative to the original capability prompt. Runtime success does not demonstrate conversational relevance/quality.
+- `status=success`, `error=null`, `inferenceCount=64`.
+- Recovery: 13 checkpoints, `lastCompletedTokenCount=64`, `lastStage=completed`, `sessionReleaseStatus=released`, `restoredFromUrl=true`.
+- Existing Core/identity/Vault/history/IndexedDB/OPFS/Cache Storage/Firebase/model cache/backup/avatar/SW flags all report no access or mutation.
+- This confirms URL-fragment report restoration was exercised successfully. The JSON does not identify whether the reload was automatic OS action or manually initiated.
+- Token latency was variable (32–815 ms per token in the supplied list), slower than the 16-token test; memory/thermal causes remain unproven.
+
+## v0.1.5 two-turn LFM2.5 probe implementation — 2026-12-18 JST
+
+- Added `trial0-lfm25-350m-webgpu-two-turn-probe-v015.html` to Pages and research branches.
+- Corrects the internal version identity to `0.1.5-lfm25-350m-webgpu-two-turn-probe`.
+- Uses one model session for both turns and a new empty float16 KV/Conv cache for each full prompt.
+- Synthetic phrase `青いカモメ` is introduced in turn 1. Turn 2 includes the exact turn-1 user prompt, the model's actual turn-1 answer as an assistant message, and asks for the phrase.
+- Caps each turn at 24 tokens; records separate prompts, outputs, timings, actual message roles, total inference count, and exact phrase recall.
+- Keeps URL-fragment recovery and the same no-Core/no-personal-storage boundary.
+- Added static test `tests/zerochi-lfm25-webgpu-two-turn-probe-v015.test.mjs`.
+- Initial research test run for the page/test source passed: 50266841113; final research run after page refinement passed: 50266976172.
+- Pages deployment for the refined file is pending at this log entry.
+- User device action is still required before two-turn behavior can be considered verified.
