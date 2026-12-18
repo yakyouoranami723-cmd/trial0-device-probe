@@ -11,7 +11,7 @@ Source inspection confirms that v0.1.3 holds the report only in JavaScript memor
 New isolated page: `trial0-lfm25-350m-webgpu-probe-v014.html`.
 
 - Keep the same pinned LFM2.5-350M Q4F16 model revision, ORT WebGPU and Transformers.js versions, float16 cache inputs, int64 `num_logits_to_keep`, WebGPU-only execution, ConstantFolding workaround, and 64-token bound.
-- Checkpoint the report into the current page URL fragment (`#trial0-result=`) at test start, after model load, every eight generated tokens, on error, immediately before session release, and after release.
+- Checkpoint the report into the current page URL fragment (`#trial0-result=`) at test start, immediately before model download/session creation, after session load, every eight generated tokens, on error, immediately before session release, and after release.
 - Restore that diagnostic JSON during page initialization if Safari reloads the page.
 - If the last checkpoint says the inference was still running, mark the restored result as interrupted and expose the last completed token count/partial decoded text.
 - If the inference completed but session release was not checkpointed, preserve the inference result while explicitly marking release status unverified.
