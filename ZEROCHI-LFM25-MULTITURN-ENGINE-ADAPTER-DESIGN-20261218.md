@@ -4,9 +4,9 @@ Status: design only; no Core integration or device test authorized by this note.
 
 ## 1. Purpose
 
-The v0.1.2 probe proved that the pinned LFM2.5-350M Q4F16 ONNX model can execute real autoregressive inference through ONNX Runtime WebGPU on the user's iPhone Safari 26.6 PWA. v0.1.3 is currently the next device gate: extend the same single-turn output cap from 16 to 64 tokens.
+The v0.1.2 probe proved the first 16-token inference. The v0.1.3/v0.1.4 single-turn 64-token device test then generated 64 tokens successfully. The v0.1.4 URL-fragment result-recovery path was exercised and restored the completed JSON after the page was loaded again. The next device gate is v0.1.5: two sequential Japanese turns in one WebGPU session, with a fresh cache for each full prompt.
 
-This note prepares the next stage only. It does not assume v0.1.3 passes, does not change the installed PWA or Core, and does not authorize any model persistence, personal-data access, or production integration.
+This note documents the bounded v0.1.5 multi-turn experiment only. It does not change the installed PWA or Core, and does not authorize model persistence, personal-data access, or production integration.
 
 ## 2. Evidence inspected
 
@@ -18,6 +18,22 @@ The user-provided device report records:
 - Float16 cache inputs and rank-0 int64 `num_logits_to_keep=1` were accepted.
 - 16 tokens generated; average 27 ms/token; model-session creation 27,020 ms.
 - The output was intentionally truncated by the 16-token cap. No conclusion about full-answer quality or multi-turn behavior is drawn.
+
+### Actual device result — 64-token single-turn test and recovery (2026-12-18)
+
+The user-supplied report includes `recovery.restoredFromUrl=true`, `status=success`, `generatedTokens=64`, and `sessionReleaseStatus=released`. The report itself labels its version as v0.1.3; source inspection shows the v0.1.4 page had a stale internal `VERSION` constant left at the v0.1.3 value. The page was therefore v0.1.4 code with a v0.1.3 report-label bug, not the original v0.1.3 code.
+
+Observed:
+- 64/64 tokens generated; 32 prompt tokens.
+- ONNX session creation: 36,606 ms.
+- Generation: 12,522 ms, average 196 ms/token (about 5.1 tokens/s); first token 400 ms.
+- Session release: 8 ms; total: 49,990 ms.
+- User-visible Japanese output was non-empty but not a good answer to the diagnostic's original capability question; this is a runtime pass, not a Japanese conversation-quality pass.
+- All reported existing-data access flags remained false.
+- Recovery checkpoint count 13; last stage `completed`; all 64 tokens checkpointed; report was restored from the URL and recorded as released.
+- `restoredFromUrl=true` proves that the page initialization restored the URL-fragment report. It does not by itself reveal whether the page reload was triggered automatically by iOS or manually.
+
+Recovery interpretation: the URL-fragment transport passed its first device exercise. It does not mitigate peak model memory or identify the reload cause. The v0.1.4 report version field was mislabelled because the internal constant was not bumped; the v0.1.5 page uses its own correct version identifier.
 
 ### Exact pinned model configuration
 
@@ -78,7 +94,7 @@ No adapter should read or write Core identity, Vault key, turn store, memory sto
 
 ## 4. Next device experiment — only after v0.1.3 passes
 
-Candidate next file: `trial0-lfm25-350m-webgpu-two-turn-probe-v015.html`. Do not create/publish it until the v0.1.3 report shows a stable 64-token single-turn run.
+Published candidate page: `trial0-lfm25-350m-webgpu-two-turn-probe-v015.html`. It keeps the 64-token single-turn result-recovery architecture and adds two sequential turns.
 
 Proposed bounded test:
 - Load the same pinned Q4F16 model/runtime once, using the explicit start gate.
@@ -102,7 +118,7 @@ Do not proceed from v0.1.3 to the two-turn test if:
 - the output is empty or the report does not show session release;
 - the user reports abnormal heating, severe slowdown, or instability.
 
-For the future v0.1.4, a technical pass requires:
+For v0.1.5, a technical pass requires:
 - two inference loops in one loaded model session;
 - first and second outputs non-empty;
 - no missing-input or float dtype errors;
@@ -147,3 +163,18 @@ The next device step has therefore been reordered:
 3. The planned two-turn page is now v0.1.5, not v0.1.4.
 
 No Core integration is authorized by this sequence change.
+
+
+## v0.1.5 two-turn probe staged — 2026-12-18 JST
+
+- New page: `trial0-lfm25-350m-webgpu-two-turn-probe-v015.html`.
+- Correct report identity: `0.1.5-lfm25-350m-webgpu-two-turn-probe`.
+- Uses one ONNX Runtime WebGPU session for both turns, but initializes fresh empty float16 KV/Conv caches for each full prompt.
+- Turn 1 gives the synthetic phrase `青いカモメ` and asks the model to acknowledge it.
+- Turn 2 passes the exact turn-1 user prompt, the actual decoded assistant answer from turn 1, and the follow-up user question asking for the phrase.
+- Each answer is capped at 24 tokens (maximum 48 generated tokens total).
+- Separate outputs and timings are reported per turn; runtime success and exact passphrase recall are separate result fields.
+- URL-fragment checkpoints remain enabled (start, model load, every 8 tokens, turn boundary, pre-release and post-release). A reload can restore completed/partial results.
+- No Core, identity, Vault, IndexedDB, Cache Storage, OPFS, local/session storage, Firebase, backup, avatar or Service Worker access/change.
+- The v0.1.5 page and static tests were added to both Pages and research branches. Research CI passed run 50266976172. Pages deployment is pending at this log entry.
+- Actual iPhone two-turn execution has not yet occurred.
