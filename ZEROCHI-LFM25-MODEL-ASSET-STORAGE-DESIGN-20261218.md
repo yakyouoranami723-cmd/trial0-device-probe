@@ -187,3 +187,26 @@ Sources:
 - Pinned repository tree: https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX/tree/d11593fd9eb408e322667926656598896c2d5ff9
 - Pinned chat template: https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX/blob/d11593fd9eb408e322667926656598896c2d5ff9/chat_template.jinja
 - Transformers.js AutoTokenizer and chat-template API: https://huggingface.co/docs/transformers.js/en/api/tokenizers
+
+
+## Transformers.js v4.3.2 cache scope clarification — 2026-12-18 JST
+
+Inspected the exact `@huggingface/transformers` 4.3.2 source:
+- `packages/transformers/src/env.js`, SHA `5b00064c3805417de7c615500587de32ec79e58f`.
+- `useBrowserCache` defaults to Cache API availability.
+- `useWasmCache` defaults to Cache API or filesystem availability.
+- `cacheKey` defaults to `transformers-cache`.
+- `useCustomCache` defaults false.
+
+Important scope distinction:
+- `env.useBrowserCache` controls the Transformers.js loader's own Cache API use for assets fetched through Transformers.js (for example tokenizer/config assets).
+- The current LFM2.5 probe imports ONNX Runtime directly from jsDelivr and passes explicit ONNX graph/external-weight URLs to `InferenceSession.create()`. Those direct ORT URL fetches must not be assumed to be stored by the Transformers.js cache toggle.
+- The probes explicitly set `hf.env.useBrowserCache=false`; this intentionally avoids application-level Cache API writes, but it also means tokenizer files are not intentionally persisted by Transformers.js.
+- The current model weight remains fetched directly by ORT from Hugging Face. A future dedicated Cache Storage/OPFS implementation is needed if we want controlled graph/weight reuse. The ONNX Runtime `externalData.data` field accepts URL, Blob, or Uint8Array, and the official large-model guide documents Cache API/OPFS for model assets.
+
+This reinforces the separation between (a) durable files and (b) live ONNX session state: an asset cache can reduce repeated network transfer but cannot preserve the live WebGPU session across page/process termination.
+
+Sources:
+- https://github.com/huggingface/transformers.js/blob/4.3.2/packages/transformers/src/env.js
+- https://onnxruntime.ai/docs/tutorials/web/large-models.html
+- https://onnxruntime.ai/docs/tutorials/web/deploy.html
