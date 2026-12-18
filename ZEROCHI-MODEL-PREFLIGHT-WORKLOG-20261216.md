@@ -398,3 +398,40 @@ Before the user's next device run, corrected the v0.1.3 page's model-size warnin
 - The page still separately warns that tokenizer files (a few MB) are also downloaded. Total transfer including graph/tokenizer/runtime has not been finalized as a complete manifest.
 
 This correction does not change model weights, model revision, runtime, inference logic, 64-token cap, storage boundary or any existing personal data/cache.
+
+
+## v0.1.3 result-capture failure and v0.1.4 recovery implementation — 2026-12-18 JST
+
+### User-observed behavior
+- User reports that the v0.1.3 64-token run appears to execute through completion, but the iPhone forcibly reloads the page before the result JSON can be copied.
+- No v0.1.3 report JSON was captured, so the actual generated-token count, completion status and failure point remain unknown.
+- The exact cause of the reload is not proven. WebKit WebContent termination under memory pressure is plausible given the ~243 MiB external model weights and WebGPU session, but a PWA/browser lifecycle reload has not been excluded.
+
+### Source-level finding
+- v0.1.3 kept the report only in the page's JavaScript variable and did not render it into the result panel until after awaiting `session.release()` in `finally`.
+- It had no report recovery path if the page was reloaded/destroyed before the user copied it.
+- This explains why an apparently completed inference could still leave no retrievable report, but does not establish why iOS reloads the page.
+
+### v0.1.4 recovery implementation
+- Added `trial0-lfm25-350m-webgpu-probe-v014.html` on both the Pages branch and research branch.
+- Keeps the exact LFM2.5-350M Q4F16 revision `d11593f`, ORT WebGPU 1.31.1, Transformers.js 4.3.2, float16 cache, int64 `num_logits_to_keep=1`, WebGPU-only execution, ConstantFolding workaround and bounded 64-token test.
+- Checkpoints diagnostic JSON into the current page URL fragment at test start, model-download start, after session creation, every 8 generated tokens, on error, immediately before session release, and after release.
+- Restores the report after same-URL page reload. An interrupted run is marked as interrupted with its last completed-token checkpoint and partial output. If release was pending at the last saved checkpoint, release status is marked unverified.
+- Makes the result visible and copy/download controls available before awaiting session release; gives the browser two animation frames to paint.
+- Adds an explicit clear control that removes only the diagnostic URL fragment.
+- Uses URL-fragment recovery only. Does not access localStorage, sessionStorage, IndexedDB, Cache Storage, OPFS, Firebase, Core, personal identity, Vault, turns, existing model cache, backup, avatar, Service Worker or manifest.
+- Sharing the URL also shares the diagnostic report; this warning is displayed in the page.
+- The mechanism protects report retrieval but does not reduce model peak memory or prove the cause of the forced reload.
+
+### Verification and publication
+- Research full regression suite after the final model-download-start checkpoint: SUCCESS, run 50265844913.
+- Pages deployment after the final code refinement: SUCCESS, run 50265828494.
+- Final page blob SHA in Pages and research branches: `5ba9fb02ec7774560b220127e49e1808716b7a6f`, 20,342 characters; branch copies match.
+- Research page commit: `4958d97d2d259460af3f819751f2f92785586367`.
+- Pages branch page commit: `eb13f0a14ecfb797756a748500090cfa67e1a7a7`.
+- Regression test: `tests/zerochi-lfm25-350m-webgpu-probe-v014.test.mjs`.
+- The live GitHub Pages endpoint could not be directly fetched by the available page reader in this run; successful Pages deployment and matching source blobs are confirmed.
+- Actual iPhone execution of v0.1.4 remains pending.
+
+### Next user/device gate
+Navigate inside the installed v0.8.3 PWA to `trial0-lfm25-350m-webgpu-probe-v014.html` and run once. If the document reloads, the page should restore the last URL-fragment checkpoint and expose copy/download. Verify whether the same v0.1.4 URL (including its fragment) survives the reload. If iOS returns to the PWA's original start URL instead, that recovery transport will need a different design. Do not clear site data, reinstall the PWA, or modify existing personal storage.
