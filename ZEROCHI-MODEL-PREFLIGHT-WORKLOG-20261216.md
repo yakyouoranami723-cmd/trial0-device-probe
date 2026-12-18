@@ -367,3 +367,19 @@ The design note records:
 - The model-card / ONNX-config context-length discrepancy (32,768 vs 128,000) and requirement to avoid assuming the larger number is a validated device limit.
 
 Reviewed source paths and pinned model references are included in the design note. No existing app/Core file, identity, Vault, database, cache, backup, Service Worker, manifest, or avatar was changed.
+
+
+## Model asset storage / offline design research — 2026-12-18 JST
+
+Created `ZEROCHI-LFM25-MODEL-ASSET-STORAGE-DESIGN-20261218.md` (design only; no storage writes performed).
+
+Main findings:
+- Exact ONNX Q4F16 weight asset is 254,965,760 bytes (~243.15 MiB) and graph is 182,827 bytes; hashes and pinned full revision are recorded. Prior “255 MiB” display wording is a unit approximation and must be corrected in future UI.
+- The installed v0.8.3 PWA already uses Cache Storage with direct Response streaming, but prior device evidence covered the old ~117 MB SmolLM file, not this ~243 MiB LFM2.5 weight.
+- ONNX Runtime Web accepts Blob for external data, so an isolated Cache Storage namespace is a plausible candidate. The runtime still materializes sub-1GB external data into a Uint8Array during session initialization, so caching avoids repeat network transfer but not the main memory peak.
+- OPFS is only API-detected on the user's iPhone; no create/write/read test has been run.
+- Safari/WebKit storage quota and eviction are origin-wide. A new cache name prevents application-level collisions but does not isolate against origin-wide eviction.
+- Do not call `navigator.storage.persist()` automatically: its scope is the whole origin, including Core Vault and the old SmolLM cache. Read-only `persisted()` status first; user consent would be required before a persistent-storage request.
+- The current LFM2.5 probe is not offline: ORT JS/WASM and Transformers.js come from jsDelivr; tokenizer/model files from Hugging Face. A complete immutable manifest and runtime asset plan are still required.
+
+No model/runtime file was downloaded or stored. No Cache Storage namespace was created, no OPFS writes, no persistence request, no Core, identity, Vault, old cache, backup, Service Worker, manifest, PWA or avatar changes.
