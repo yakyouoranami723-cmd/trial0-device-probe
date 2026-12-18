@@ -328,3 +328,27 @@ The approximately 27-second model-session creation is a significant cold-start c
 
 ### Next gate
 Prepare an isolated v0.1.3 longer-generation diagnostic (about 64 tokens) using the same pinned model/runtime and the same storage/privacy boundary. Its purpose is to inspect complete Japanese output and modestly longer KV-cache progression, not to benchmark maximum context or select the production model. Keep explicit user start, bounded generation, session release, no persistent model caching, and no access to existing personal data. Only after that should repeated prompts / multi-turn state be tested in a separately bounded step.
+
+
+## v0.1.3 longer-generation probe validation and publication — 2026-12-18 JST
+
+Purpose: extend only the bounded generation cap from 16 to 64 tokens, keeping the same pinned LFM2.5-350M Q4F16 model/runtime and the same privacy boundary. This is a longer autoregressive/KV-cache progression and Japanese-output inspection step, not a max-context or production benchmark.
+
+Source / test / deployment:
+- New isolated page: `trial0-lfm25-350m-webgpu-probe-v013.html`.
+- Adds regression test: `tests/zerochi-lfm25-350m-webgpu-probe-v013.test.mjs`.
+- Research full regression suite passed: run 50246022788, head `2aeabb2916248cb3e5f1ab87d4df404eaede56a4`.
+- Pages deployment succeeded: run 50245667667, head `2c8b2668814a7c0080ee15648aff565435020524`.
+- Fetched both research and Pages copies; exact matching blob SHA `839a0547ea0fdc2228ffb16aa41bc049e8a5e7c7`, 15,548 characters.
+- Published same-PWA filename: `trial0-lfm25-350m-webgpu-probe-v013.html`.
+- Static regression cleanup: full-suite run exposed a malformed click-handler assertion in the older v0.1.2 test file; fixed it to inspect the literal event-handler line. The v0.1.3 test uses the same literal assertion. The production probe logic was not changed to fix this test issue.
+
+Unchanged safeguards:
+- Model remains `LiquidAI/LFM2.5-350M-ONNX` revision `d11593f`, Q4F16.
+- ORT Web 1.31.1; Transformers.js 4.3.2; WebGPU only; ConstantFolding disabled.
+- Float16 cache tensors; int64 scalar `num_logits_to_keep=1`; one WASM thread.
+- Explicit start button, max 64 generated tokens, session release.
+- No Core/identity/Vault/history, IndexedDB, OPFS, Cache Storage, local/session storage, Firebase, backup, avatar, existing model cache, or Service Worker access/mutation.
+- Same pinned model assets are requested. Safari may or may not reuse its normal HTTP cache; allow for the possibility of another ~255 MiB transfer.
+
+Next user gate: run v0.1.3 once from the installed v0.8.3 PWA's existing filename navigation field. Do not clear site data or reinstall. Review the report's status, generatedTokens, outputText, perTokenMs, total/session timings and safety flags. Passing this longer probe still will not establish multi-turn conversation, offline persistence, peak memory margin, long-session stability or production suitability.
