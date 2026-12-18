@@ -465,5 +465,5 @@ Observed device result:
 - Keeps URL-fragment recovery and the same no-Core/no-personal-storage boundary.
 - Added static test `tests/zerochi-lfm25-webgpu-two-turn-probe-v015.test.mjs`.
 - Initial research test run for the page/test source passed: 50266841113; final research run after page refinement passed: 50266976172.
-- Pages deployment for the refined file is pending at this log entry.
+- Pages deployment succeeded: run 50266965972 (https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/50266965972). Published Pages and research page copies match at blob SHA `2d03a42df7cfea1b78bf0c846b0da4a37dac1edb` (23,910 characters). Final research regression suite passed: run 50266976172 (https://github.com/yakyouoranami-cmd/trial0-device-probe/actions/runs/50266976172). Test file SHA `799137025db7d962e81ba0ef60c62ed6af001a39`.
 - User device action is still required before two-turn behavior can be considered verified.
