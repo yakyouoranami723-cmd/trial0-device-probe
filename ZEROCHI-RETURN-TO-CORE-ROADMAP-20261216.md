@@ -285,3 +285,18 @@ Pipeline and source:
 This closes the first real-model feasibility gate: **LFM2.5-350M Q4F16 inference via WebGPU is now proven on the user's iPhone Safari environment.** It does not yet establish response quality, long generation, multi-turn behavior, resource headroom, offline persistence, repeated cold-start reliability, or production suitability. Model-session creation at ~27 seconds remains a significant initial latency.
 
 Next: isolated v0.1.3 longer Japanese generation test (approximately 64 tokens), still explicit-start and storage-isolated. After that, test repeated prompts and only then examine how an inference engine could be attached to an independent Zerochi Core. Do not fold model weights or transient session state into the individual identity.
+
+
+## v0.1.3 longer-generation validation and next device gate — 2026-12-18 JST
+
+A separate v0.1.3 probe extends only the generation cap from 16 to 64 tokens, retaining the proven LFM2.5-350M Q4F16 / ORT WebGPU setup and storage-isolation boundary. It is intended to check a longer Japanese output and KV-cache progression.
+
+- Research full regression suite: SUCCESS, run 50246022788.
+- Pages deployment: SUCCESS, run 50245667667.
+- Research and Pages files match exactly: SHA `839a0547ea0fdc2228ffb16aa41bc049e8a5e7c7`, 15,548 characters.
+- Same-PWA filename: `trial0-lfm25-350m-webgpu-probe-v013.html`.
+- The older v0.1.2 test's malformed event-handler assertion was corrected; no inference/runtime code change was needed for that test cleanup.
+
+User action is now required for the next gate: from the installed v0.8.3 PWA's existing filename field, navigate to v0.1.3 and explicitly run it. The run may request the same ~255 MiB model asset again if Safari's ordinary HTTP cache does not reuse it. No need to reinstall, clear site data or change existing personal storage.
+
+Passing v0.1.3 would strengthen evidence for longer single-turn generation only. It will not prove repeated cold-start reliability, multi-turn conversation, context-window limits, robust Japanese quality, memory/thermal headroom, offline persistence or production suitability. Next after that: inspect output and timings; then design a distinct, bounded second-turn test only if the 64-token run is stable.
