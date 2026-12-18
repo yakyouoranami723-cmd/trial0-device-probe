@@ -548,3 +548,63 @@ Source verification at publication:
 - Research-branch page commit: `863c467ac1898d04f55269378a24cd4e2f5297e2`.
 - Actual iPhone execution of v0.1.7 is still pending. The available web page reader could not independently fetch the live GitHub Pages URL, so external endpoint availability is not claimed solely from that check; the exact source is present and identical on the two Git branches.
 - User next action: from the already-installed v0.8.3 PWA's same-page filename navigation field, enter `trial0-lfm25-350m-webgpu-context-diagnostic-v017.html`; do not reinstall or clear site data. Run once with Wi-Fi and Safari foreground, then return the report JSON. If unusual heat or a reload recurs, stop rather than immediately retrying.
+
+
+## Research-led method revision and tokenizer audit v0.1.8 — 2026-12-18 JST
+
+The user asked to improve the process by researching fundamentals/implementation guidance before designing tests, and to continue work until a user device action is necessary. The prior workflow was revised from repeated model-load probes to staged, research-led validation.
+
+### New source-level finding: tokenizer path requires an audit
+
+Inspected the exact Transformers.js v4.3.2 source:
+- `packages/transformers/src/tokenization_utils.js`, blob SHA `30fc58ea6e45e28468ae729d2b4afbca7e76c878`.
+- `PreTrainedTokenizer.encode()` defaults `add_special_tokens=true`.
+- `apply_chat_template(tokenize=true)` calls the internal tokenizer with `add_special_tokens=false`.
+- `packages/transformers/src/env.js`, blob SHA `5b00064c3805417de7c615500587de32ec79e58f`, confirms browser model cache is enabled by default when Cache API exists; `useWasmCache` and `cacheKey='transformers-cache'` are separately exposed.
+
+Pinned LFM2.5 `tokenizer_config.json` at revision `d11593fd9eb408e322667926656598896c2d5ff9` specifies BOS token `<|startoftext|>` and the chat template begins with `bos_token`.
+
+The prior v0.1.6/v0.1.7 code used `apply_chat_template(tokenize:false)` followed by `tokenizer.encode(prompt)` with its default `add_special_tokens=true`. This may differ from the intended template tokenization. The Python model-card sample explicitly uses `add_special_tokens=false`, while the current browser snippet uses the default form. This discrepancy is not yet proof of an actual duplicate BOS because the pinned tokenizer backend/postprocessor must be inspected on-device. Do not interpret v0.1.6 history recall failure as model-only failure until the token sequence is audited.
+
+### v0.1.7 hold
+
+The v0.1.7 direct-answer/context-recall page and its static CI test were already published, but the user has not run it on iPhone. It is now **on hold** until v0.1.8 tokenizer audit is reviewed. Do not instruct the user to run v0.1.7.
+
+### Lightweight tokenizer-only page v0.1.8
+
+Created `trial0-lfm25-tokenizer-audit-v018.html` on both the Pages and research branches. It:
+- Imports only Transformers.js 4.3.2 and loads the pinned tokenizer/config/template.
+- Does not import ONNX Runtime, create an ONNX session, or request the 254,965,760-byte (~243.15 MiB) weight file.
+- Compares `apply_chat_template(tokenize:true)`, manual `encode(add_special_tokens:false)`, and manual default `encode()`.
+- Runs three prompt shapes: direct-answer control, turn 1, and representative `user → assistant → user` history.
+- Reports rendered prompts, Token ID arrays, BOS token counts and exact equality.
+- Disables Transformers.js browser Cache API for this audit and does not access Core, identity, Vault, conversation stores, IndexedDB, Cache Storage, OPFS, local/session storage, Firebase, backups, avatar or Service Worker.
+- Keeps report recovery in the URL fragment only.
+
+Publication and verification:
+- Pages and research copies fetched after publication; identical blob SHA `5d75ca7b1260f671a2b1d9b66d9e8e12ff09dc2f` (13,518 characters).
+- Static test: `tests/zerochi-lfm25-tokenizer-audit-v018.test.mjs`, blob SHA `ab295a21e5b28ec75869be1a9f1d174cf084247c`.
+- Workflow: `.github/workflows/verify-zerochi-lfm25-tokenizer-audit-v018.yml`.
+- GitHub Actions run `50270357216` completed successfully; verify job and `node --test` step succeeded.
+- User has not yet run v0.1.8 on iPhone.
+
+### Existing PWA same-install navigation verified
+
+Inspected the installed PWA's v0.8.3 page source `trial0-pwa-model-install-v083.html`:
+- Exact Pages source SHA `8d68de5d2930bfe14282360668cfcfd1ef12fa46`.
+- It has the `nextFile` field and `navigate` button.
+- It allows only filenames matching `^trial0-[a-z0-9-]+\.html$` and navigates to `https://yakyouoranami723-cmd.github.io/trial0-device-probe/` + the filename using `location.assign()`.
+- v0.1.8 filename matches this existing rule. No PWA reinstall or index/SW/manifest/Core change is required.
+
+### Research-led test-plan document
+
+Created `ZEROCHI-LFM25-RESEARCH-AND-TEST-PLAN-20261218.md`. It captures:
+- Safari 26/WebGPU evidence and the current ONNX Runtime platform-matrix discrepancy;
+- tokenizer source mismatch and the v0.1.8 audit design;
+- differences between HTTP cache, Transformers.js asset cache, ONNX weight cache, live ONNX session, per-generation KV cache and Core conversation memory;
+- session reuse strategy;
+- model-card sampler vs deterministic greedy diagnostic;
+- a staged plan from tokenizer audit through corrected inference, same-session stability, read-only storage inventory, small disposable storage test, large model asset install, offline validation and eventual Core integration;
+- explicit no-Core/no-Vault/no-existing-cache modification boundary.
+
+Next user action: inside the existing installed v0.8.3 PWA, enter `trial0-lfm25-tokenizer-audit-v018.html` into its existing same-PWA filename navigation field, run once while online, and return the JSON report. This does not load the ONNX model weights.
