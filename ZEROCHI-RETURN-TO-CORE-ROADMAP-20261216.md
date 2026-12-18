@@ -320,3 +320,15 @@ The candidate future storage path is a dedicated Cache Storage namespace, not th
 The note records the required immutable asset checksums, incomplete tokenizer manifest, origin-wide Safari eviction caveat, full-origin scope of `navigator.storage.persist()`, missing runtime assets for offline operation, and staged read/write validation order. No storage operation or PWA/Core modification was performed.
 
 Do not proceed with large model storage until v0.1.3 longer-generation report and then a bounded two-turn LFM2.5 test have passed. After that: read-only storage inventory, disposable OPFS round-trip, separate large Cache Storage trial, and only then evaluate a dedicated model asset cache.
+
+
+## v0.1.3 model-size warning correction — 2026-12-18 JST
+
+Corrected the user-facing size label before the next iPhone test: pinned Q4F16 external weight bytes are 254,965,760 bytes, approximately 243.15 MiB. The previous “255 MiB” label was a unit-conversion/display error. The page now reports both exact bytes and binary MiB, and a regression test verifies them.
+
+- Research full suite passed: run 50248584068.
+- Pages deployment succeeded: run 50248474491.
+- Research and Pages HTML match exactly: SHA `fe745e5cfbf2314140eeffeb11ab37340e4f814a`.
+- No model/runtime code, Core, PWA, identity, Vault, old cache, backup, avatar, Service Worker or manifest was changed by this label correction.
+
+The next required user gate remains the v0.1.3 64-token device run. Its exact asset list and full transfer size are not yet fully enumerated; the weight size is known and tokenizer/runtime assets are additional.
