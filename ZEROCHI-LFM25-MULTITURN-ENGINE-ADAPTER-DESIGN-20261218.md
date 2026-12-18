@@ -176,5 +176,5 @@ No Core integration is authorized by this sequence change.
 - Separate outputs and timings are reported per turn; runtime success and exact passphrase recall are separate result fields.
 - URL-fragment checkpoints remain enabled (start, model load, every 8 tokens, turn boundary, pre-release and post-release). A reload can restore completed/partial results.
 - No Core, identity, Vault, IndexedDB, Cache Storage, OPFS, local/session storage, Firebase, backup, avatar or Service Worker access/change.
-- The v0.1.5 page and static tests were added to both Pages and research branches. Research CI passed run 50266976172. Pages deployment is pending at this log entry.
+- The v0.1.5 page and static tests were added to both Pages and research branches. Research CI passed run 50266976172; Pages deployment succeeded run 50266965972. Published Pages and research page copies match at blob SHA `2d03a42df7cfea1b78bf0c846b0da4a37dac1edb`.
 - Actual iPhone two-turn execution has not yet occurred.
