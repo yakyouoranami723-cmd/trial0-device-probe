@@ -264,3 +264,24 @@ Root-cause analysis:
 - Keeps the int64 scalar `num_logits_to_keep=1`, same pinned Q4F16 model/runtime, WebGPU-only provider, ConstantFolding workaround, 16-token cap, explicit start gate and storage isolation.
 - Adds regression test `tests/zerochi-lfm25-350m-webgpu-probe-v012.test.mjs`.
 - Page/test publication workflow status is pending at time of this note.
+
+
+## LFM2.5-350M real iPhone inference reached — 2026-12-18 JST
+
+The user supplied a successful v0.1.2 report from the actual iPhone 16 / Safari 26.6 standalone PWA. The corrected Q4F16 float16 cache tensors and required int64 scalar input now pass validation, and a real model session completed 16 autoregressive inference iterations on Apple WebGPU.
+
+Verified result:
+- `status=success`, `error=null`, `modelLoaded=true`, `inferenceCount=16`.
+- Q4F16 pinned LFM2.5-350M revision `d11593f`; ORT Web 1.31.1; Transformers.js 4.3.2; WebGPU-only.
+- Tokenizer 557 ms; model session creation 27,020 ms; generation 433 ms for 16 tokens; average 27 ms/token (~37 tokens/s); total 28,078 ms.
+- First generated token 117 ms. The short Japanese output starts with `こんにちは！ゼロちの開発者として、短いメ`, then stops because the diagnostic maximum is 16 tokens.
+- No Core, personal identity, Vault, history, IndexedDB, OPFS, Cache Storage, Firebase, backup, avatar, existing model cache or Service Worker access/mutation.
+
+Pipeline and source:
+- Research full suite passed: run 50245017532.
+- Pages deployment succeeded: run 50245009747.
+- Research and Pages page source match exactly, blob SHA `12e94c1b794d608749feeac0902033d9fe3da471` (15,550 chars).
+
+This closes the first real-model feasibility gate: **LFM2.5-350M Q4F16 inference via WebGPU is now proven on the user's iPhone Safari environment.** It does not yet establish response quality, long generation, multi-turn behavior, resource headroom, offline persistence, repeated cold-start reliability, or production suitability. Model-session creation at ~27 seconds remains a significant initial latency.
+
+Next: isolated v0.1.3 longer Japanese generation test (approximately 64 tokens), still explicit-start and storage-isolated. After that, test repeated prompts and only then examine how an inference engine could be attached to an independent Zerochi Core. Do not fold model weights or transient session state into the individual identity.
