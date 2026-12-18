@@ -254,3 +254,14 @@ Interpretation:
 - Research branch source SHA: `30903cc0faf46626b03f32788aa8ab68a75f975c`.
 - Research test source SHA: `d7351dbb7e2f527094bb2450eada680aa7e602cd`.
 - Static suite and Pages deployment were triggered; final workflow status and device execution remain pending at this log entry.
+
+
+### v0.1.1 validation and publication — 2026-12-18
+
+- Research-branch full regression suite passed: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/50244412420 (head `1c6a50f425817d3a8d768491894c43a2922c37b1`).
+- An earlier run on the page-add commit also passed: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/50244407766.
+- GitHub Pages deployment succeeded: https://github.com/yakyouoranami723-cmd/trial0-device-probe/actions/runs/50244400292.
+- Fetched the published file back from the Pages branch. SHA `30903cc0faf46626b03f32788aa8ab68a75f975c`, 15,326 characters; it matches the research-branch page and contains the scalar input feed.
+- Published same-PWA filename: `trial0-lfm25-350m-webgpu-probe-v011.html`.
+- The v0.1.0 source and installed PWA entry remain unchanged.
+- Next device gate: user must explicitly navigate from the installed v0.8.3 PWA via its existing same-PWA filename field and run v0.1.1. Safari may reuse previously fetched model bytes through its own HTTP cache, but this is not guaranteed; plan for a possible repeat transfer of about 255 MiB. No actual v0.1.1 device inference result exists yet.
