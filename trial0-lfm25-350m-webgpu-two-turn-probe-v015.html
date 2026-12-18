@@ -52,6 +52,8 @@ ul{padding-left:20px;margin:8px 0}li{margin:4px 0}footer{font-size:12px;color:va
 <li>必須入力 <code>num_logits_to_keep</code> に int64 スカラー 1 を渡す</li>
 <li>生成後にONNXセッションを解放</li>
 </ul>
+<p class="small">1通目：合言葉を覚えて、短く返事をするよう依頼。</p>
+<p class="small">2通目：直前の会話に含まれる合言葉を、そのまま答えるよう依頼。</p>
 <p class="small">実行成功（2回とも推論が完了したか）と文脈再現（2ターン目が合言葉を含むか）は別々に記録します。合言葉の再現に失敗しても、推論処理そのものが成功する場合があります。</p>
 </section>
 
@@ -450,7 +452,6 @@ async function runProbe() {
     timings.averageToken = report.safety.inferenceCount ? Math.round(timings.generationTotal / report.safety.inferenceCount) : null;
     report.test.outputText = answer2;
     report.status = 'success';
-    stage = 'session_release';
     stage = 'session_release';
   } catch (error) {
     report.status = 'error';
