@@ -1,0 +1,21 @@
+name: Verify Trial Zero LFM2.5 v0.1.7 context diagnostic
+on:
+  push:
+    branches:
+      - work/zerochi-model-preflight-20261216
+    paths:
+      - 'trial0-lfm25-350m-webgpu-context-diagnostic-v017.html'
+      - 'tests/zerochi-lfm25-context-diagnostic-v017.test.mjs'
+      - '.github/workflows/verify-zerochi-lfm25-context-diagnostic-v017.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/zerochi-lfm25-context-diagnostic-v017.test.mjs
