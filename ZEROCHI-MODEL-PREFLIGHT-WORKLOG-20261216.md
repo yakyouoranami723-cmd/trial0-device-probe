@@ -292,3 +292,39 @@ Root-cause analysis:
 - Keeps the int64 scalar `num_logits_to_keep=1`, same pinned Q4F16 model/runtime, WebGPU-only provider, ConstantFolding workaround, 16-token cap, explicit start gate and storage isolation.
 - Adds regression test `tests/zerochi-lfm25-350m-webgpu-probe-v012.test.mjs`.
 - Page/test publication workflow status is pending at time of this note.
+
+
+## v0.1.2 validation, publication, and first successful iPhone inference — 2026-12-18 JST
+
+### Source and pipeline verification
+- Research branch full regression suite: SUCCESS, run 50245017532 (head `6865cf6565ad7616d1e11016f88028c64f1ab793`).
+- GitHub Pages deployment: SUCCESS, run 50245009747 (head `2b2aa6aadd0002a35d0641376cc6b748af574234`).
+- Fetched the v0.1.2 HTML back from both `work/zerochi-model-preflight-20261216` and `trial0-v0.2.1-diagnostics`; both have identical blob SHA `12e94c1b794d608749feeac0902033d9fe3da471` and 15,550 characters.
+- Published same-PWA filename: `trial0-lfm25-350m-webgpu-probe-v012.html`.
+- Installed v0.8.3 page, manifest, Service Worker, Core, ID, Vault, existing cache, backup and avatar were not modified by this probe.
+
+### User-supplied actual iPhone report
+- Tested at `2026-12-18T07:06:26.902Z` UTC (16:06:26.902 JST), completed at `2026-12-18T07:06:54.980Z` UTC.
+- Device/browser: iPhone, Safari 26.6, standalone PWA, online and secure context.
+- Model: `LiquidAI/LFM2.5-350M-ONNX`, pinned revision `d11593f`, Q4F16, 350M parameters; WebGPU-only with ORT Web 1.31.1 and Transformers.js 4.3.2.
+- The corrected float16 cache feeds and int64 scalar `num_logits_to_keep=1` were accepted. Model session loaded successfully and `session.run()` completed 16 inference iterations.
+- Status `success`, error `null`, `inferenceCount=16`, `generatedTokens=16`.
+- Japanese output began: `こんにちは！ゼロちの開発者として、短いメ`. This is expected to be truncated because the diagnostic cap is 16 tokens; it is not a completed answer-quality evaluation.
+- Timing: tokenizer 557 ms; model-session creation 27,020 ms; first token 117 ms; generation total 433 ms for 16 tokens; mean 27 ms/token (about 37 tokens/s); session release 2 ms; total elapsed 28,078 ms.
+- Per-token timings in ms: 117, 31, 20, 18, 18, 20, 24, 21, 22, 18, 18, 20, 19, 21, 17, 29.
+- Adapter reports Apple WebGPU and `shader-f16`; maxBufferSize 1 GiB. WASM multithreading remains unavailable (`crossOriginIsolated=false`, SharedArrayBuffer unavailable); run used one WASM thread.
+- Probe reports no access or mutation of Cache Storage, IndexedDB, OPFS, local/session storage, Firebase, Trial Zero Core, personal identity, Vault, conversation history, existing model cache, backup, avatar, or Service Worker.
+
+### Interpretation and boundary
+This is the first verified real-model inference on the user's actual iPhone Safari/PWA. It proves that the pinned LFM2.5-350M Q4F16 ONNX model can load and generate tokens through the WebGPU path in this environment. The prior float16-cache correction is device-verified.
+It does not yet prove:
+- answer quality or robust Japanese conversational competence beyond a short prefix;
+- long-form generation, EOS behavior, repeated prompts or multi-turn conversation;
+- stability across repeated cold starts or longer sessions;
+- peak RAM/GPU memory use, thermal behavior, or Safari termination margin;
+- reliable offline persistence or browser-cache durability;
+- production suitability or integration with the Zerochi identity/Core/Vault.
+The approximately 27-second model-session creation is a significant cold-start cost. The 433-ms generation period is fast after the session is ready, but must not be mistaken for end-to-end cold-start latency.
+
+### Next gate
+Prepare an isolated v0.1.3 longer-generation diagnostic (about 64 tokens) using the same pinned model/runtime and the same storage/privacy boundary. Its purpose is to inspect complete Japanese output and modestly longer KV-cache progression, not to benchmark maximum context or select the production model. Keep explicit user start, bounded generation, session release, no persistent model caching, and no access to existing personal data. Only after that should repeated prompts / multi-turn state be tested in a separately bounded step.
