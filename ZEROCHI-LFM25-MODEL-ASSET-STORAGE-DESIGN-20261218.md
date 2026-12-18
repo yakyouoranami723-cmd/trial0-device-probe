@@ -162,3 +162,28 @@ This note does not:
 - request persistent storage;
 - modify existing model caches, IndexedDB, Vault, identity, turns, memories, backups, Service Worker, manifest, PWA or avatar;
 - claim the model can now work offline.
+
+
+## Revision-pinned repository root files / tokenizer packaging
+
+A refreshed Hugging Face tree check at the pinned ONNX repository revision lists these root files:
+- `tokenizer.json` — 3.3 MB
+- `tokenizer_config.json` — 3.27 kB
+- `config.json` — 1.44 kB
+- `chat_template.jinja` — 2.55 kB
+- `generation_config.json` — 136 bytes
+- `README.md` — 11 kB
+- `LICENSE` — 10.6 kB
+- `.gitattributes` — 1.95 kB
+
+The model's separate `chat_template.jinja` defines system-message extraction, role blocks using `<|im_start|>` / `<|im_end|>`, and the assistant generation prefix. The current v0.1.2 runtime did successfully call `tokenizer.apply_chat_template()`, which proves the tested load path has a usable template in that environment. However, it does not reveal the exact request set or byte-level tokenizer/config assets that should be copied for a fully offline deployment.
+
+Therefore:
+- Keep the asset manifest explicitly marked incomplete until browser network requests or library source establish the precise fetch set and exact bytes/checksums.
+- Do not assume `generation_config.json` is required by the manual greedy ONNX loop; its use should be justified by the actual integration path.
+- Preserve the separate chat template in any local bundle until its loader behavior has been verified offline.
+
+Sources:
+- Pinned repository tree: https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX/tree/d11593fd9eb408e322667926656598896c2d5ff9
+- Pinned chat template: https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX/blob/d11593fd9eb408e322667926656598896c2d5ff9/chat_template.jinja
+- Transformers.js AutoTokenizer and chat-template API: https://huggingface.co/docs/transformers.js/en/api/tokenizers
