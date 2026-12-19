@@ -661,4 +661,4 @@ Created `trial0-lfm25-350m-webgpu-sampler-compare-v020.html` in both Pages and r
 Page blob SHA on both branches: `74a0a07a524e312b53a8b84a4c0f60a7a15cb6b6`.
 Research commit: `9e1363d8b1f60da305f2dbd78de2ba966ef04dad`.
 Pages commit: `9674130239ae36c27fde5f1f6e10a2d5fb11f389`.
-Added static test `tests/zerochi-lfm25-sampler-compare-v020.test.mjs` and workflow `.github/workflows/verify-zerochi-lfm25-sampler-compare-v020.yml`. Final verification run IDs: dedicated `50472006866`, full research suite `50472006867`; status pending at time of entry.
+Added static test `tests/zerochi-lfm25-sampler-compare-v020.test.mjs` and workflow `.github/workflows/verify-zerochi-lfm25-sampler-compare-v020.yml`. Final verification: dedicated run `50472006866` completed successfully; full research-branch suite `50472006867` completed successfully. The Pages and research branch HTML blobs match at `74a0a07a524e312b53a8b84a4c0f60a7a15cb6b6`. Direct GitHub Pages endpoint access was not independently verified from the research environment; user-device launch remains pending.
