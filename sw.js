@@ -1,8 +1,8 @@
 'use strict';
-const CACHE_NAME = 'trial0-phase0-shell-v14';
+const CACHE_NAME = 'trial0-phase0-shell-v15';
 const LIB_CACHE_NAME = 'trial0-runtime-jsdelivr-v01';
 const ZEROCHI_ASSET_CACHE = 'trial0-zerochi-assets-v01';
-const SHELL_FILES = ['./', './index.html', './model-test.html', './model-test.js', './cache-inspector.js', './manifest.webmanifest', './icon.svg', './trial0-zerochi-core-v091.html', './trial0-zerochi-core-v092-ja-test.html', './trial0-zerochi-core-v093-repeat-test.html', './trial0-zerochi-core-v094-stability-probe.html', './trial0-zerochi-core-v095-plain-wasm-runtime.html', './trial0-zerochi-core-v096-plain-wasm-16tokens.html', './trial0-zerochi-apple-shortcuts-probe.html', './zerochi-webgpu-probe-v01.html', './trial0-browser-capability-probe-v03.html'];
+const SHELL_FILES = ['./', './index.html', './model-test.html', './model-test.js', './cache-inspector.js', './manifest.webmanifest', './icon.svg', './trial0-zerochi-core-v091.html', './trial0-zerochi-core-v092-ja-test.html', './trial0-zerochi-core-v093-repeat-test.html', './trial0-zerochi-core-v094-stability-probe.html', './trial0-zerochi-core-v095-plain-wasm-runtime.html', './trial0-zerochi-core-v096-plain-wasm-16tokens.html', './trial0-zerochi-thinking-prototype-v097.html', './trial0-zerochi-thinking-prototype-v097.js', './trial0-zerochi-memory-reader-v097.js', './trial0-zerochi-model-adapter-v097.js', './trial0-zerochi-thinking-engine-v097.js', './trial0-zerochi-apple-shortcuts-probe.html', './zerochi-webgpu-probe-v01.html', './trial0-browser-capability-probe-v03.html'];
 const TRANSFORMERS_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
