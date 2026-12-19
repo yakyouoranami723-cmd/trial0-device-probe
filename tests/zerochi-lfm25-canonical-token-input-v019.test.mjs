@@ -38,7 +38,7 @@ test("model session is not created until tokenizer preflight has passed", () => 
 test("all real inference prompts use apply_chat_template tokenized output", () => {
   assert.match(source, /tokenize: true,[\s\S]*?return_tensor: false,[\s\S]*?return_dict: false/);
   assert.match(source, /tokenizer\.encode\(prompt, \{ add_special_tokens: false \}\)/);
-  assert.match(source, /inputIds: prepared\.inputIds/);
+  assert.match(source, /const inputIds = prepared\.inputIds/);
   assert.doesNotMatch(source, /Array\.from\(tokenizer\.encode\(prompt\), Number\)/);
   assert.match(source, /tokenizationMethod = 'apply_chat_template_tokenize_true'/);
 });
