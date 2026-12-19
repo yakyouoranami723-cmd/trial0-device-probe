@@ -642,3 +642,23 @@ Verification:
 - Full research suite passed in run `50471227409`.
 - Pages deployment succeeded run `50471138895`.
 - Initial test run `50471147205` failed only on a brittle static assertion expecting `inputIds: prepared.inputIds`; changed the assertion to the actual `const inputIds = prepared.inputIds`. No inference source change was required by this test repair.
+
+
+## v0.1.9 canonical-token model test — iPhone result 2026-12-19
+
+The user returned the full v0.1.9 report. Tokenizer preflight, WebGPU session creation and all three inference calls completed. Direct control matched `青いカモメ` exactly; turn 1 returned `覚えました`; turn 2 with the actual `user → assistant → user` history returned `覚えました` again, so context recall failed. Do not treat the mere presence of the passphrase in the rendered prompt as a recall pass.
+
+Reported timings: model session creation 34,826 ms; total 36,293 ms; 14 generated tokens; generation total 682 ms; mean 49 ms/token; session release 3 ms. The adapter identified Apple WebGPU with shader-f16 and 1 GiB maxBufferSize.
+
+The user reports a forced page reload after copying the JSON. The supplied report confirms completion and release before it was copied. Inspection of the v0.1.9 copy handler shows it only calls `navigator.clipboard.writeText`; no explicit reload or navigation is present there. Cause remains unknown. The report does not prove URL recovery occurred after reload.
+
+Persistent-data safety flags all remained false: no Cache Storage, IndexedDB, OPFS, local/session storage, Firebase, Core, identity, Vault, chat history, existing model cache, backup, avatar or Service Worker modification.
+
+## v0.2.0 model-card sampler comparison — created 2026-12-19
+
+Created `trial0-lfm25-350m-webgpu-sampler-compare-v020.html` in both Pages and research branches. It keeps the v0.1.9 canonical tokenizer guard and model/runtime pins; reuses one ONNX session for direct control, turn 1, turn-2 greedy, and two turn-2 sampler runs with fixed seeds. The three turn-2 runs use exactly the same prepared Token ID array and independent fresh empty KV/Conv caches. Sampler parameters match the pinned model-card values (temperature 0.1, top-k 50, repetition penalty 1.05), and a fixed Mulberry32 PRNG provides repeatability. Per-generation cap is 8 tokens; total cap is 40. No persistent cache, Core, identity, Vault or existing Trial Zero data is accessed.
+
+Page blob SHA on both branches: `74a0a07a524e312b53a8b84a4c0f60a7a15cb6b6`.
+Research commit: `9e1363d8b1f60da305f2dbd78de2ba966ef04dad`.
+Pages commit: `9674130239ae36c27fde5f1f6e10a2d5fb11f389`.
+Added static test `tests/zerochi-lfm25-sampler-compare-v020.test.mjs` and workflow `.github/workflows/verify-zerochi-lfm25-sampler-compare-v020.yml`. Final verification run IDs: dedicated `50472006866`, full research suite `50472006867`; status pending at time of entry.
