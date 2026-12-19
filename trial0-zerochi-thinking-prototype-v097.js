@@ -12,6 +12,7 @@ const $=id=>document.getElementById(id);
 const adapter=createZerochiModelAdapter();
 let vault={available:false,memories:[],turns:[],identity:null};
 let busy=false;
+let comparisonUsed=false;
 let diagnostics={version:'v0.9.7-thinking-engine-prototype',testedAt:new Date().toISOString(),status:'not_started',readOnly:true,modelDownloadAttempted:false};
 
 function isStandalone(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}
@@ -20,9 +21,9 @@ function isCanonicalPwa(){const marker=readMarker();return location.origin===EXP
 function setText(id,value){$(id).textContent=String(value);}
 function setBusy(value){busy=value;refreshButtons();}
 function refreshButtons(){
- $('loadBtn').disabled=busy||!isCanonicalPwa()||adapter.status.loaded;
+ $('loadBtn').disabled=busy||!isCanonicalPwa()||adapter.status.loaded||!vault.available||comparisonUsed;
  $('releaseBtn').disabled=busy||!adapter.status.loaded;
- $('compareBtn').disabled=busy||!adapter.status.loaded||!vault.available;
+ $('compareBtn').disabled=busy||!adapter.status.loaded||!vault.available||comparisonUsed;
  $('copyBtn').disabled=!diagnostics||diagnostics.status==='not_started';
 }
 function renderMemories(){
@@ -69,7 +70,8 @@ $('loadBtn').addEventListener('click',async()=>{
 
 $('compareBtn').addEventListener('click',async()=>{
  const question=$('question').value.trim();
- if(busy||!question||!adapter.status.loaded||!vault.available)return;
+ if(busy||comparisonUsed||!question||!adapter.status.loaded||!vault.available)return;
+ comparisonUsed=true;
  setBusy(true);setText('progress','\u8cea\u554f\u3092\u5206\u985e\u3057\u3001\u5f93\u6765\u65b9\u5f0f\u306e\u56de\u7b54\u3092\u751f\u6210\u4e2d\u2026');
  $('baselineOutput').textContent='\u751f\u6210\u4e2d\u2026';$('thinkingOutput').textContent='\u5f85\u6a5f\u4e2d\u2026';
  const plan=buildThinkingPlan(question,vault.memories);
