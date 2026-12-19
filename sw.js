@@ -45,6 +45,7 @@ self.addEventListener('fetch', (event) => {
   // Always prefer the deployed latest copy for the v0.9.7 prototype. This
   // avoids an older shell cache masking a fixed HTML/module after deployment.
   const freshPaths = new Set([
+    '/trial0-device-probe/trial0-pwa-model-install-v083.html',
     '/trial0-device-probe/trial0-zerochi-thinking-prototype-v097.html',
     '/trial0-device-probe/trial0-zerochi-thinking-prototype-v097-fix1.js',
     '/trial0-device-probe/trial0-zerochi-memory-reader-v097.js',
