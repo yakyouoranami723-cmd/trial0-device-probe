@@ -324,4 +324,4 @@ Publication:
 - Pages commit: `9674130239ae36c27fde5f1f6e10a2d5fb11f389`.
 - Static test: `tests/zerochi-lfm25-sampler-compare-v020.test.mjs`.
 - Dedicated workflow: `.github/workflows/verify-zerochi-lfm25-sampler-compare-v020.yml`.
-- Initial run `50471928286` began against the first page write before the corrected source was pushed; do not use it as proof of the final page. A corrected page update then triggered a fresh dedicated run `50472006866` and full research suite `50472006867`. Their final results are to be checked before recording CI as passed.
+- Initial run `50471928286` began against the first page write before the corrected source was pushed; do not use it as proof of the final page. A corrected page update then triggered a fresh dedicated run `50472006866` and full research suite `50472006867`. Dedicated CI run `50472006866` and full research suite run `50472006867` both completed successfully. The Pages and research branch HTML blobs match. The direct GitHub Pages URL could not be independently opened by the research environment, so actual iPhone launch remains the final delivery check.
