@@ -1,10 +1,10 @@
 # Trial Zero / LFM2.5 research-led test plan
-Date: 2026-12-18 JST
-Status: research and staged plan. v0.1.8 tokenizer audit is published for the next user-device action. No model asset cache or Core integration is authorized by this plan.
+Date: 2026-12-19 JST
+Status: v0.1.8 tokenizer audit and v0.1.9 canonical-token inference test have completed on the iPhone. v0.1.9 passed input/runtime/direct-answer gates but failed the synthetic context-recall gate under greedy decoding. v0.2.0 model-card sampler comparison is published and awaits the next user-device run. No model asset cache or Core integration is authorized by this plan.
 
 ## Executive decision
 
-Do not run the earlier v0.1.7 direct-answer/context-recall inference page yet. A tokenizer/input-format ambiguity was found in the pinned Transformers.js source and LFM2.5 template. First run the lightweight v0.1.8 tokenizer audit, which does not load ONNX Runtime or the 243.15 MiB model weights. After that result, publish one corrected model-inference diagnostic that batches the required direct-answer and multi-turn checks into a single ONNX session.
+Keep v0.1.7 retired. The v0.1.8 iPhone audit confirmed duplicate BOS on the old default-encode path. The corrected v0.1.9 iPhone run then passed canonical tokenization, model load, WebGPU inference and direct answer, but returned the prior acknowledgment instead of the passphrase on turn 2. Since the v0.1.9 test intentionally used greedy decoding while the pinned model card specifies sampling, the next step is a controlled same-prompt decoder comparison in v0.2.0. Do not conclude that the model has no context capability until that comparison is reviewed.
 
 The overall method changes from “make another probe page for every question” to:
 1. research official model/runtime behavior and inspect the exact pinned source;
@@ -143,7 +143,7 @@ References:
 
 ## 6. Revised staged test plan and acceptance gates
 
-### Gate 1 — tokenizer-only audit (published, user device run pending)
+### Gate 1 — tokenizer-only audit (completed on iPhone)
 
 Page: `trial0-lfm25-tokenizer-audit-v018.html`
 
@@ -158,7 +158,7 @@ Page: `trial0-lfm25-tokenizer-audit-v018.html`
 - Pass criterion: A and B must match for all three samples. C is documented as matching or differing; use the canonical A/B-equivalent route for the next inference test.
 - No model weights, ONNX runtime, Core/personal storage, or persistent Cache API writes.
 
-### Gate 2 — corrected model behavior test (prepare after Gate 1 result)
+### Gate 2 — corrected canonical-token model test (completed; context recall did not pass)
 
 Prepare one independent page and one ONNX session. In the same session, run:
 1. direct-answer control (passphrase appears in the current user prompt);
@@ -166,7 +166,7 @@ Prepare one independent page and one ONNX session. In the same session, run:
 3. turn 2 sends the exact `user → assistant → user` history and requests the phrase.
 
 - Use canonical chat-template Token IDs from Gate 1.
-- Keep greedy decoding and each generation capped at 12 tokens (36 maximum across three calls).
+- v0.1.9 kept greedy decoding and capped each of its three generations at 8 tokens (24 maximum total). Its direct-answer control passed, but turn-2 recall returned `覚えました` rather than `青いカモメ`.
 - Start each full-prompt call with a fresh cache. Reuse the ONNX session.
 - Store the exact rendered prompt and message role list for each run in the report.
 - Score runtime success, direct answer, and history recall separately.
@@ -176,9 +176,9 @@ Prepare one independent page and one ONNX session. In the same session, run:
 - Pass criterion for history recall: turn 2 output contains `青いカモメ`.
 - Do not infer durable memory from this synthetic in-context recall task.
 
-### Gate 3 — decoder-profile comparison (only if needed)
+### Gate 3 — decoder-profile comparison (v0.2.0 published; iPhone run pending)
 
-If direct control or history recall remains poor after canonical tokenization, compare the fixed greedy diagnostic with the model-card sampler (temperature 0.1, top-k 50, repetition penalty 1.05). Keep prompt tokens and model session setup identical. Seed sampling if the test needs repeatability. Record the settings in the report.
+Because v0.1.9 turn-2 recall failed, v0.2.0 compares the same prepared turn-2 token IDs in one reused ONNX session: greedy once, then model-card settings (temperature 0.1, top-k 50, repetition penalty 1.05) twice with fixed PRNG seeds. Each trial gets a fresh empty KV/Conv cache. The sampler follows the pinned browser example's repetition-penalty, temperature, top-k and softmax sequence; a deterministic seeded PRNG replaces `Math.random` for reproducibility. Interpret this as a decoder-profile check, not as a quality benchmark.
 
 ### Gate 4 — same-session multi-turn stability
 
@@ -211,7 +211,7 @@ Only after manifest, checksums, cleanup/rollback and storage capacity diagnostic
 
 Verify all page/runtime/tokenizer/model assets work offline. Only then connect the engine adapter to the existing Core interface (`cache/load/generate/release`). Core remains sole owner of identity, encrypted turns and approved memories. No model session/KV cache is written into the Vault or user backup.
 
-## 7. Current published artifact and next user action
+## 7. Historical tokenizer-audit artifact and current device action
 
 v0.1.8 page:
 `trial0-lfm25-tokenizer-audit-v018.html`
@@ -229,7 +229,7 @@ Static test:
 GitHub Actions run:
 `50270357216` — completed successfully.
 
-**Next device action:** from the installed v0.8.3 PWA's same-page filename navigation field, enter `trial0-lfm25-tokenizer-audit-v018.html`, run it once while online, then return the result JSON. This page does not load the large ONNX model. Do not run v0.1.7 until the tokenizer audit is reviewed.
+Gate 1 is complete; the v0.1.8 run was returned and reviewed. v0.1.7 remains retired. **Current next device action:** use the existing v0.8.3 PWA's same-page filename field to open `trial0-lfm25-350m-webgpu-sampler-compare-v020.html`, run once while online, and return its JSON. This will fetch the model weights again unless Safari's HTTP cache supplies them.
 
 
 ## v0.1.8 iPhone tokenizer audit result — 2026-12-19 JST
@@ -266,7 +266,7 @@ Key changes:
 - One ONNX session performs three generations: direct answer, turn 1, turn 2. Each generation has an independent fresh empty KV/Conv cache.
 - Reduced each generation cap to 8 tokens, maximum 24 total, following the successful v0.1.6 iPhone two-turn test which had no user-observed reload.
 - Keeps URL-fragment recovery and no Core/personal-storage access.
-- The user has not yet run v0.1.9 on iPhone.
+- The user subsequently ran v0.1.9 on iPhone on 2026-12-19; the observed result is documented below.
 
 Static publication/verification:
 - v0.1.9 HTML Pages and research branches match at blob SHA `1ecd5b50957a8d86d3827471c5717af21d9625f4` (29,495 characters).
@@ -277,3 +277,51 @@ Static publication/verification:
 - Corrected dedicated test workflow `50471227405` completed successfully; the full research-branch test suite `50471227409` also completed successfully.
 - GitHub Pages deployment run `50471138895` succeeded.
 - Actual iPhone execution remains pending. Use the existing v0.8.3 PWA same-page filename field with `trial0-lfm25-350m-webgpu-canonical-token-input-v019.html`. No PWA reinstall or data clearing.
+
+
+## v0.1.9 iPhone result — 2026-12-19 JST
+
+The user supplied a complete report from `trial0-lfm25-350m-webgpu-canonical-token-input-v019.html` (version `0.1.9-lfm25-350m-webgpu-canonical-token-input`), completed at 2026-12-19 09:35:54Z.
+
+**What passed**
+- Canonical tokenizer preflight passed for all three prompt shapes. `apply_chat_template(tokenize:true)` matched manual `encode(add_special_tokens:false)`; one BOS token was present; decoding the token IDs reproduced each rendered prompt.
+- Model session was created successfully using the pinned LFM2.5-350M-ONNX revision, Q4F16, ONNX Runtime Web 1.31.1, Transformers.js 4.3.2 and WebGPU.
+- The Apple WebGPU adapter was obtained and advertised `shader-f16`; `maxBufferSize` was reported as 1 GiB.
+- Direct control returned exact `青いカモメ`.
+- Turn 1 returned `覚えました`.
+- Turn 2 completed without runtime error and produced non-empty output.
+
+**What did not pass**
+- The actual user-assistant-user history contained the original passphrase and the real turn-1 assistant response, but turn 2 returned `覚えました`, not `青いカモメ`.
+- Therefore `contextRecallPassed=false`. The fact that the prompt contains the passphrase is not itself evidence of retrieval.
+- This is an in-context synthetic recall test; it is not a test of durable memory or long-term identity.
+
+**Performance and reload observation**
+- Model-session creation: 34,826 ms.
+- Total probe time: 36,293 ms.
+- Three generations produced 14 tokens total; reported mean per-token time was 49 ms and aggregate generation time 682 ms.
+- Session release completed in 3 ms.
+- The user reports a forced page reload after copying the JSON. The supplied JSON itself shows all three checks completed, 14 token checkpoints, final stage `completed`, and session release `released`. The copy handler in v0.1.9 only invokes `navigator.clipboard.writeText`; it does not call page navigation or reload. The cause of the reload remains unknown. The report does not include `restoredFromUrl=true`, so do not claim that the report proves successful URL-fragment restoration after reload.
+
+Safety boundary remained intact: no Cache Storage, IndexedDB, OPFS, local/session storage, Firebase, Core, identity, Vault, conversation history, existing model cache, backup, avatar or Service Worker modification was accessed.
+
+## v0.2.0 decoder-profile comparison — 2026-12-19 JST
+
+The pinned LFM2.5-350M-ONNX README at revision `d11593fd9eb408e322667926656598896c2d5ff9` specifies `temperature=0.1`, `top_k=50`, and `repetition_penalty=1.05`. The v0.1.9 diagnostic had intentionally used greedy argmax to isolate tokenization; it therefore did not yet test the model-card decoder profile.
+
+Created `trial0-lfm25-350m-webgpu-sampler-compare-v020.html` on both the Pages and research branches. It:
+- Preserves v0.1.9 canonical tokenization checks and the same pinned model/runtime.
+- Runs direct control and turn 1, then uses the exact same prepared turn-2 Token ID sequence for three independent generations: greedy, model-card sampler with seed A, model-card sampler with seed B.
+- Reuses one ONNX session for five bounded generations, with fresh empty KV/Conv caches per generation.
+- Caps each generation at 8 tokens and the total at 40 tokens.
+- Implements repetition penalty, temperature scaling, top-k truncation and softmax sampling as in the pinned browser sample; a seeded Mulberry32 PRNG makes both sampler trials repeatable.
+- Keeps the no-Core/no-personal-storage boundary and URL-fragment result checkpoint mechanism.
+- Does not install model files into persistent storage and does not integrate with Core.
+
+Publication:
+- Research and Pages page blob SHA: `74a0a07a524e312b53a8b84a4c0f60a7a15cb6b6`.
+- Research page commit: `9e1363d8b1f60da305f2dbd78de2ba966ef04dad`.
+- Pages commit: `9674130239ae36c27fde5f1f6e10a2d5fb11f389`.
+- Static test: `tests/zerochi-lfm25-sampler-compare-v020.test.mjs`.
+- Dedicated workflow: `.github/workflows/verify-zerochi-lfm25-sampler-compare-v020.yml`.
+- Initial run `50471928286` began against the first page write before the corrected source was pushed; do not use it as proof of the final page. A corrected page update then triggered a fresh dedicated run `50472006866` and full research suite `50472006867`. Their final results are to be checked before recording CI as passed.
