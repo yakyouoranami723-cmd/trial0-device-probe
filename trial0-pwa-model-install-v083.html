@@ -59,7 +59,8 @@
 <p class="small">5ファイルがキャッシュ済みと認識されても、内容ハッシュ・モデルの推論・完全オフライン動作は未検証。次の版で別に試験する。</p>
 </section>
 <section><h2>診断記録</h2><button id="copy" class="secondary">JSONをコピー</button><button id="restore" class="secondary">保存済み記録を表示</button><pre id="log">まだ記録がありません。</pre></section>
-<section><h2>今後も同じPWAから開くための案内</h2><p class="small">以後の検証版も<strong>同じホーム画面アプリ内でリンクを開く</strong>必要がある。別のアイコンを作るとモデルが見つからない場合がある。</p><a class="app-link" href="./trial0-zerochi-thinking-prototype-v097.html">ゼロち 独自思考エンジン試作 v0.9.7 を開く</a><p class="small">このリンクは同じTrial Zero AIホーム画面アプリ内で開く。新しいアイコンの追加は不要。</p><input type="text" id="nextFile" placeholder="後日：次のHTMLファイル名（trial0-...html）" autocomplete="off"><button class="secondary" id="navigate" disabled>同じPWA内で次の診断に移動</button><p class="small">移動は同一GitHub Pagesプロジェクト内の <code>trial0-*.html</code> のみ許可。未公開のファイルを入力しても開けない。</p></section>
+<section><h2>今後も同じPWAから開くための案内</h2><p class="small">以後の検証版も<strong>同じホーム画面アプリ内でリンクを開く</strong>必要がある。別のアイコンを作るとモデルが見つからない場合がある。</p><a class="app-link" href="./trial0-zerochi-thinking-prototype-v097.html">ゼロち 独自思考エンジン試作 v0.9.7 を開く</a>
+<p class="small" id="swUpdateStatus">PWAの更新状態を確認しています…</p><p class="small">このリンクは同じTrial Zero AIホーム画面アプリ内で開く。新しいアイコンの追加は不要。</p><input type="text" id="nextFile" placeholder="後日：次のHTMLファイル名（trial0-...html）" autocomplete="off"><button class="secondary" id="navigate" disabled>同じPWA内で次の診断に移動</button><p class="small">移動は同一GitHub Pagesプロジェクト内の <code>trial0-*.html</code> のみ許可。未公開のファイルを入力しても開けない。</p></section>
 </main>
 <script type="module">
 'use strict';
@@ -206,6 +207,32 @@ $('navigate').addEventListener('click',()=>{const file=$('nextFile').value.trim(
 window.addEventListener('pagehide',()=>{if(busy||report.status==='large_fetching'||report.status==='large_cache_put')log('pagehide',{status:report.status});});
 window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&busy)log('hidden',{status:report.status});});
 if(!siteOK){report.status='wrong_origin';report.origin=location.origin;report.path=location.pathname;}
+
+ async function updateServiceWorker(){
+  const target=$('swUpdateStatus');
+  if(!target)return;
+  if(!('serviceWorker' in navigator)){target.textContent='この環境ではService Workerを利用できません。';return;}
+  try{
+   const registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+   await registration.update();
+   const installing=registration.installing;
+   if(installing){
+    target.textContent='PWAの更新を適用中…';
+    await new Promise(resolve=>{
+     const finish=()=>resolve();
+     installing.addEventListener('statechange',()=>{
+      if(installing.state==='activated'||installing.state==='redundant')finish();
+     });
+     if(installing.state==='activated'||installing.state==='redundant')finish();
+    });
+   }
+   target.textContent='PWAの更新確認を実行しました。試作リンクを開くと最新版を取得します。';
+  }catch(error){
+   target.textContent='PWA更新確認エラー：'+String(error?.message||error).slice(0,150);
+  }
+ }
+ updateServiceWorker();
+
 restore();
 </script>
 </body>
