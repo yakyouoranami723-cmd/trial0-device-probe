@@ -65,5 +65,25 @@
 </section>
 <footer>Trial Zero v0.9.7 · Read-only vault access · Existing model cache only · No model-weight download · No Firebase write</footer>
 </main>
-<script type="module" src="./trial0-zerochi-thinking-prototype-v097.js"></script>
+<script>
+window.addEventListener('error', event => {
+  const scriptFailure = event.target instanceof HTMLScriptElement || !!event.message;
+  if (!scriptFailure) return;
+  const gate = document.getElementById('gateStatus');
+  if (gate && gate.textContent === '確認中…') {
+    gate.textContent = 'スクリプト読込エラー';
+    const message = document.getElementById('gateMessage');
+    if (message) message.textContent = '思考エンジンのJavaScriptを読み込めませんでした。ページを再読み込みしてください。詳細：' + String(event.message || 'module load failed').slice(0, 180);
+  }
+}, true);
+window.addEventListener('unhandledrejection', event => {
+  const gate = document.getElementById('gateStatus');
+  if (gate && gate.textContent === '確認中…') {
+    gate.textContent = '起動エラー';
+    const message = document.getElementById('gateMessage');
+    if (message) message.textContent = '起動処理でエラーが発生しました。詳細：' + String(event.reason?.message || event.reason || 'unknown').slice(0, 180);
+  }
+});
+</script>
+<script type="module" src="./trial0-zerochi-thinking-prototype-v097-fix1.js"></script>
 </body></html>
