@@ -608,3 +608,37 @@ Created `ZEROCHI-LFM25-RESEARCH-AND-TEST-PLAN-20261218.md`. It captures:
 - explicit no-Core/no-Vault/no-existing-cache modification boundary.
 
 Next user action: inside the existing installed v0.8.3 PWA, enter `trial0-lfm25-tokenizer-audit-v018.html` into its existing same-PWA filename navigation field, run once while online, and return the JSON report. This does not load the ONNX model weights.
+
+
+## v0.1.8 iPhone tokenizer audit — confirmed BOS duplication — 2026-12-19 JST
+
+User supplied iPhone report for `0.1.8-lfm25-tokenizer-audit`, status success.
+
+Across direct-control, turn-1 and representative turn-2 prompt samples:
+- Rendered template begins with one `<|startoftext|>` BOS marker.
+- `apply_chat_template(tokenize:true)` and manual `encode(prompt,{add_special_tokens:false})` returned identical token IDs.
+- Default `encode(prompt)` prepended one additional BOS: Token ID 1 appeared twice instead of once.
+- Token counts: direct 35 canonical vs 36 default; turn 1 49 vs 50; turn 2 84 vs 85.
+- All three rendered templates and canonical Token ID arrays decoded identically when special tokens were retained.
+- Device timing: Transformers.js import 45 ms, tokenizer load 874 ms, total 936 ms.
+- Safety: model weights not requested; ONNX Runtime not imported; no session created; no Cache Storage, IndexedDB, OPFS, local/session storage, Firebase, Core, identity, Vault, conversation history, backup, avatar or Service Worker access.
+- This is direct device evidence that the v0.1.6/v0.1.7 manual default `tokenizer.encode(prompt)` path was one token longer for these prompt shapes. It likely contributed to generation behavior but is not proof that it alone caused the v0.1.6 recall failure.
+
+### v0.1.9 corrected model inference page
+
+Created `trial0-lfm25-350m-webgpu-canonical-token-input-v019.html`.
+
+- Canonical token path uses `apply_chat_template(tokenize:true,return_tensor:false,return_dict:false)`.
+- Before model weight download/session creation, checks 3 prompt shapes have exactly one BOS; canonical IDs equal manual `encode(renderedPrompt,{add_special_tokens:false})`; decoding with special tokens retained reproduces rendered template string. If checks fail, model session is not created.
+- Actual turn 2 is checked again after inserting the real assistant answer from turn 1.
+- One ONNX session, three generations (direct, turn 1, turn 2); fresh cache per prompt; max 8 tokens per generation, 24 total; greedy argmax retained to isolate tokenization correction from sampler changes.
+- Same model/runtime/quantization and no-Core/no-personal-store boundary. URL-fragment result recovery preserved.
+- iPhone run pending.
+
+Verification:
+- Pages/research HTML SHA both `1ecd5b50957a8d86d3827471c5717af21d9625f4`, 29,495 chars.
+- Pages commit `3096fb5fc2b8bb3439970c1bcfe20cd03671c570`; research commit `aa24625fc836ac0a74cff15a5e5a5a504127cfdb`.
+- Dedicated v0.1.9 static test passed in run `50471227405`.
+- Full research suite passed in run `50471227409`.
+- Pages deployment succeeded run `50471138895`.
+- Initial test run `50471147205` failed only on a brittle static assertion expecting `inputIds: prepared.inputIds`; changed the assertion to the actual `const inputIds = prepared.inputIds`. No inference source change was required by this test repair.
