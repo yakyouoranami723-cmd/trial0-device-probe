@@ -241,3 +241,24 @@ After the tokenizer audit:
 5. After content quality and same-session stability pass, investigate durable asset storage and offline startup separately.
 
 The complete staged gates and references are in `ZEROCHI-LFM25-RESEARCH-AND-TEST-PLAN-20261218.md`.
+
+
+## v0.1.8 evidence and canonical-token input correction — 2026-12-19 JST
+
+The iPhone tokenizer audit proves that, for the pinned LFM2.5 tokenizer and Transformers.js 4.3.2:
+- `apply_chat_template(tokenize:true)` = manual `encode(renderedPrompt,{add_special_tokens:false})`;
+- manual default `encode(renderedPrompt)` prepends a second BOS ID (1).
+Counts were 35 vs 36 (direct), 49 vs 50 (turn 1), 84 vs 85 (three-message history).
+
+The pinned LFM2.5 model README has a Python example with `add_special_tokens=false` but a browser example with the implicit default. The device audit resolves the behavior of the installed browser runtime: the implicit default does add a second BOS in this setup.
+
+### v0.1.9 corrected inference experiment
+
+The next model experiment uses the canonical built-in template tokenization directly, not manual default encoding. Before model-session initialization, it preflights direct, first-turn, and representative history prompts:
+1. exactly one BOS ID, in first position;
+2. identical Token IDs to explicit `add_special_tokens=false`;
+3. decode with special tokens retained exactly reproduces the rendered template string.
+
+Only after these checks pass does it load the model. Actual turn 2 is checked again with the real turn-1 assistant text. The inference experiment runs direct control + two dialogue turns in one session, each with a fresh empty KV/Conv cache, maximum 8 tokens each and 24 overall. Greedy decoding remains unchanged to isolate the input-format correction. Sampling policy comparison is deferred until after this controlled result.
+
+The page is published as `trial0-lfm25-350m-webgpu-canonical-token-input-v019.html`; static workflow and full research suite succeeded (runs `50471227405`, `50471227409`), and Pages deployment succeeded (`50471138895`). User device execution is pending.
