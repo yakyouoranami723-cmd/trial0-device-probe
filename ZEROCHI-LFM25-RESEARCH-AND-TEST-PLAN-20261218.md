@@ -230,3 +230,50 @@ GitHub Actions run:
 `50270357216` — completed successfully.
 
 **Next device action:** from the installed v0.8.3 PWA's same-page filename navigation field, enter `trial0-lfm25-tokenizer-audit-v018.html`, run it once while online, then return the result JSON. This page does not load the large ONNX model. Do not run v0.1.7 until the tokenizer audit is reviewed.
+
+
+## v0.1.8 iPhone tokenizer audit result — 2026-12-19 JST
+
+The user supplied a complete iPhone report from `trial0-lfm25-tokenizer-audit-v018.html`. Status was success and no ONNX runtime/model-weight download occurred.
+
+Observed across all three prompt shapes (direct answer, dialogue turn 1, and user-assistant-user turn 2):
+- `apply_chat_template(tokenize:true)` exactly matched manual `encode(renderedPrompt,{add_special_tokens:false})`.
+- Manual default `encode(renderedPrompt)` differed by exactly one token.
+- The default path produced BOS token ID 1 twice; the template path and no-special path produced BOS token ID 1 once.
+- Token counts: direct 35 canonical vs 36 default; turn 1 49 vs 50; turn 2 84 vs 85.
+- Rendered prompts each contain the BOS text exactly once. Canonical token-ID decode round-trips to the rendered prompt.
+- Timing: Transformers.js import 45 ms; tokenizer load 874 ms; total audit 936 ms.
+- No ONNX Runtime import, ONNX session creation, model weight URL request, Cache Storage, IndexedDB, OPFS, local/session storage, Firebase, Core, identity, Vault, backup, avatar or Service Worker access.
+
+This confirms the v0.1.6 manual default `tokenizer.encode(prompt)` generated an extra BOS token for these exact model/runtime/browser inputs. It is a concrete input-format bug and a plausible contributor to the failed context recall, but it does not prove it was the only cause.
+
+Pinned model README at revision `d11593fd9eb408e322667926656598896c2d5ff9` has inconsistent examples: its Python sample explicitly calls `tokenizer.encode(prompt, add_special_tokens=False)`, while its browser sample calls `tokenizer.encode(prompt)`. The iPhone v0.1.8 audit confirms that, in the pinned Transformers.js 4.3.2 runtime used by this app, the latter browser-style call adds a second BOS. Therefore the next inference page uses `apply_chat_template(tokenize:true)` as canonical source of Token IDs and compares it against the explicit no-special encoding before model load.
+
+References:
+- Pinned model README: https://huggingface.co/LiquidAI/LFM2.5-350M-ONNX/blob/d11593fd9eb408e322667926656598896c2d5ff9/README.md
+- Transformers.js tokenizer API: https://huggingface.co/docs/transformers.js/api/tokenizers
+- Exact v4.3.2 implementation: https://github.com/huggingface/transformers.js/blob/4.3.2/packages/transformers/src/tokenization_utils.js
+
+## Corrected inference diagnostic v0.1.9 — 2026-12-19 JST
+
+Created `trial0-lfm25-350m-webgpu-canonical-token-input-v019.html` in both Pages and research branches.
+
+Key changes:
+- Uses `tokenizer.apply_chat_template(messages,{add_generation_prompt:true,tokenize:true,return_tensor:false,return_dict:false})` to produce the actual inference Token IDs.
+- Before requesting ONNX model weights, builds direct-control, turn-1 and representative turn-2 prompts. Each must have exactly one BOS token, its token IDs must match manual `encode(renderedPrompt,{add_special_tokens:false})`, and decoding with special tokens retained must reproduce the rendered template string. Any failure aborts before model-session creation.
+- Actual turn 2 is prepared and checked again using the actual assistant response from turn 1.
+- Keeps the pinned Q4F16 model revision, ORT WebGPU 1.31.1, Transformers.js 4.3.2, float16 cache, int64 scalar `num_logits_to_keep=1`, ConstantFolding workaround and greedy decoding unchanged.
+- One ONNX session performs three generations: direct answer, turn 1, turn 2. Each generation has an independent fresh empty KV/Conv cache.
+- Reduced each generation cap to 8 tokens, maximum 24 total, following the successful v0.1.6 iPhone two-turn test which had no user-observed reload.
+- Keeps URL-fragment recovery and no Core/personal-storage access.
+- The user has not yet run v0.1.9 on iPhone.
+
+Static publication/verification:
+- v0.1.9 HTML Pages and research branches match at blob SHA `1ecd5b50957a8d86d3827471c5717af21d9625f4` (29,495 characters).
+- Pages page commit: `3096fb5fc2b8bb3439970c1bcfe20cd03671c570`.
+- Research page commit: `aa24625fc836ac0a74cff15a5e5a5a504127cfdb`.
+- Test file current blob SHA: `0ca05f04871112fe8056912061b1cdc8aaaf3495`.
+- Initial CI run `50471147205` failed because one static-test assertion expected a nonexistent object-literal spelling (`inputIds: prepared.inputIds`) while the implementation correctly assigns `const inputIds = prepared.inputIds`. The assertion was corrected; the model page itself was not changed by this test repair.
+- Corrected dedicated test workflow `50471227405` completed successfully; the full research-branch test suite `50471227409` also completed successfully.
+- GitHub Pages deployment run `50471138895` succeeded.
+- Actual iPhone execution remains pending. Use the existing v0.8.3 PWA same-page filename field with `trial0-lfm25-350m-webgpu-canonical-token-input-v019.html`. No PWA reinstall or data clearing.
