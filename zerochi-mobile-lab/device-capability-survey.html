@@ -1226,6 +1226,7 @@ async function runWebGpu(){
 
 async function runAll(){
   report.generatedAt=new Date().toISOString();
+  report.storage={};
   report.environment=envSnapshot();
   report.platform=platformSnapshot();
   let step=0;
