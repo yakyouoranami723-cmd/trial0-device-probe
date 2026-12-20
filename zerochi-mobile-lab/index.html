@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10191f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Zerochi Mobile Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1218;--panel:#14232c;--panel2:#1a303a;--line:#35525e;--text:#edf6f6;--muted:#a9c0c5;--accent:#8cddc5;--blue:#9ac9ff;--warn:#f2ce8b;--bad:#ffb2bb;--good:#9ae0bd}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:radial-gradient(ellipse at top,#183541 0,#0b1218 58%);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 10px) 13px calc(env(safe-area-inset-bottom) + 28px)}
+main{width:min(760px,100%);margin:0 auto}
+header{display:flex;align-items:center;gap:12px;padding:8px 2px 14px}
+.mark{width:48px;height:48px;border-radius:15px;background:#195b50;color:#dffcf2;display:grid;place-items:center;font-weight:900;font-size:24px;flex:none}
+.eyebrow{color:var(--accent);font-size:10px;letter-spacing:.16em;font-weight:850}
+h1{font-size:22px;line-height:1.2;margin:2px 0}h2{font-size:17px;margin:0 0 9px}h3{font-size:14px;margin:13px 0 5px}
+p{margin:7px 0}.small{font-size:12px;color:var(--muted)}.muted{color:var(--muted)}
+.panel{background:rgba(20,35,44,.96);border:1px solid var(--line);border-radius:16px;padding:14px;margin:11px 0;box-shadow:0 8px 28px #0002}
+.notice{border-color:#806e48;background:#2a281f}.notice strong{color:var(--warn)}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.metric{background:#0d1a21;border:1px solid #2a434e;border-radius:11px;padding:9px;min-width:0}
+.metric .label{font-size:11px;color:var(--muted)}.metric .value{font-size:15px;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #29424d}.row:last-child{border:0}
+button{appearance:none;border:1px solid #66bca5;background:#176a59;color:#fff;border-radius:12px;padding:12px 13px;min-height:48px;width:100%;font:700 14px/1.3 inherit;cursor:pointer;margin:5px 0;touch-action:manipulation}
+button.secondary{background:#284653;border-color:#547683}button.pause{background:#5b4927;border-color:#a38752}button.danger{background:#56333a;border-color:#93616a}
+button:disabled{opacity:.4;cursor:default}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+textarea,input,select{width:100%;background:#091820;color:var(--text);border:1px solid #547581;border-radius:10px;padding:11px;font:14px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+textarea{min-height:170px;resize:vertical}input{min-height:44px}
+.status{min-height:24px;color:var(--warn);font-size:13px;overflow-wrap:anywhere;margin-top:7px}
+.bar{height:9px;background:#09171d;border:1px solid #314b56;border-radius:99px;overflow:hidden;margin:8px 0}
+.bar>div{height:100%;width:0%;background:linear-gradient(90deg,#52b99b,#a3e0c5);transition:width .2s}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#08171d;padding:11px;border:1px solid #29434e;border-radius:10px;min-height:56px;font:13px/1.55 ui-monospace,SFMono-Regular,monospace}
+.pill{display:inline-block;border:1px solid #54727b;border-radius:999px;padding:3px 8px;font-size:10px;color:var(--muted);margin-right:4px}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+details{margin:9px 0}summary{cursor:pointer;font-weight:700}
+footer{padding:12px 3px 24px;color:#8ba6ae;font-size:11px}
+@media(min-width:560px){.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="mark">0</div>
+ <div><div class="eyebrow">ZEROCHI / MOBILE-FIRST RESEARCH</div><h1>スマホ内・自作AI学習ラボ</h1><div class="small">Mobile Micro-LM · v0.1 · Pure JavaScript</div></div>
+</header>
+
+<section class="panel notice">
+ <strong>このページはiPhone上で実行するための独立試験です。</strong>
+ <p class="small">会話制御や学習済みモデルを完成させたものではありません。小さなニューラル言語モデルをスマホ上でランダム初期化し、学習・保存・生成できるかを確認します。生成文が不自然でも、初回は想定内です。</p>
+ <p class="small">Trial Zeroの既存Vault、暗号鍵、記憶、モデルキャッシュには接続しません。学習データと試験モデルはこのラボ専用です。</p>
+</section>
+
+<section class="panel">
+ <h2>端末・ブラウザ診断</h2>
+ <div class="metrics">
+  <div class="metric"><div class="label">CPU threads hint</div><div class="value" id="cpu">—</div></div>
+  <div class="metric"><div class="label">Web Worker</div><div class="value" id="worker">—</div></div>
+  <div class="metric"><div class="label">WebGPU API</div><div class="value" id="gpu">—</div></div>
+  <div class="metric"><div class="label">IndexedDB</div><div class="value" id="idb">—</div></div>
+ </div>
+ <div class="row"><span class="small">画面状態</span><span id="visibility">—</span></div>
+ <div class="row"><span class="small">保存領域</span><span id="storage">—</span></div>
+ <div class="row"><span class="small">永続化</span><span id="persisted">未確認</span></div>
+ <button class="secondary" id="storagePermission">このラボの保存領域を永続化できるか確認</button>
+ <p class="small">現在の学習エンジンはJavaScript CPU計算です。WebGPUの表示は機能検出のみで、GPUを使っているという意味ではありません。</p>
+</section>
+
+<section class="panel">
+ <h2>1. 学習データ</h2>
+ <p class="small">以下は開発用に作った架空の短文です。個人情報・過去の会話・既存の記憶は含めていません。内容を変えて試せます。学習データは行ごとに扱います。</p>
+ <label for="corpus">学習テキスト（1行に1つの会話例・説明文）</label>
+ <textarea id="corpus" spellcheck="false">ユーザー：こんにちは。
+ライメイ：こんにちは。今日は何を話そうか？
+ユーザー：今日は何を勉強した？
+ライメイ：今日は文章を数字に変換する方法を勉強したよ。
+ユーザー：どうして文章を数字にするの？
+ライメイ：モデルは数字の列を計算するからだよ。文章をトークンに変換して入力するんだ。
+ユーザー：日本語も数字にできる？
+ライメイ：できるよ。文字を一つずつ扱う方法なら、いろいろな日本語を表現できる。
+ユーザー：分からないことを聞かれたら？
+ライメイ：知らないことを作らず、分からないと伝えることが大切だよ。
+ユーザー：前の話を覚えている？
+ライメイ：保存された記録があれば確認できるよ。記録がなければ、覚えているふりはしないよ。
+ユーザー：もっと詳しく説明して。
+ライメイ：もちろん。どの部分を詳しく知りたいか教えてくれる？
+ユーザー：ありがとう。
+ライメイ：どういたしまして。
+ユーザー：今日は何を話そう？
+ライメイ：気になっていることや、最近あった出来事について話そうか。
+ユーザー：答えが長すぎるときは？
+ライメイ：質問に必要な範囲で、短く分かりやすく答えるよ。
+ユーザー：正確な計算が必要なら？
+ライメイ：文章の予測に頼らず、計算プログラムを使う方法があるよ。
+ユーザー：会話の話題が変わったら？
+ライメイ：新しい話題に合わせて、前の話と区別しながら返事をするよ。
+ユーザー：それって何？
+ライメイ：直前の会話で話していた対象を確認して説明するよ。分からなければ質問するね。</textarea>
+ <div class="row"><span class="small">テキスト行数</span><strong id="lineCount">—</strong></div>
+ <div class="row"><span class="small">学習モデル</span><strong>文字単位 MLP・約12K〜20K params</strong></div>
+ <button id="prepare">データを準備してモデルを初期化</button>
+ <p class="small">固定構造：文脈16文字、埋め込み12次元、隠れ層48。重みは端末内でランダム初期化。外部の学習済みモデルは読み込みません。</p>
+</section>
+
+<section class="panel">
+ <h2>2. 端末内で学習</h2>
+ <div class="metrics">
+  <div class="metric"><div class="label">Vocabulary</div><div class="value" id="vocab">—</div></div>
+  <div class="metric"><div class="label">Parameters</div><div class="value" id="params">—</div></div>
+  <div class="metric"><div class="label">Training steps</div><div class="value" id="steps">0</div></div>
+  <div class="metric"><div class="label">Validation loss</div><div class="value" id="valLoss">—</div></div>
+ </div>
+ <div class="bar"><div id="progressBar"></div></div>
+ <div class="row"><span class="small">進行状況</span><strong id="progressText">準備待ち</strong></div>
+ <div class="row"><span class="small">直近の学習loss</span><strong id="trainLoss">—</strong></div>
+ <div class="actions">
+  <button id="train" disabled>学習開始（400ステップ）</button>
+  <button class="pause" id="pause" disabled>一時停止</button>
+ </div>
+ <div class="status" id="trainStatus">まず学習データを準備してください。</div>
+ <p class="small">アプリをバックグラウンドに移すと自動で一時停止します。一定間隔でチェックポイントを保存します。長時間の連続実行には対応させず、少しずつ学習する設計です。</p>
+</section>
+
+<section class="panel">
+ <h2>3. 学習したモデルで生成</h2>
+ <label for="prompt">続きの文章を入力</label>
+ <textarea id="prompt" style="min-height:78px">ユーザー：こんにちは。
+ライメイ：</textarea>
+ <button id="generate" disabled>端末内モデルで続きを生成</button>
+ <label>生成結果</label>
+ <pre id="answer">まだ生成していません。</pre>
+ <div class="small" id="generationInfo">生成には、この端末で学習した重みを使います。</div>
+</section>
+
+<section class="panel">
+ <h2>4. 保存・復元</h2>
+ <div class="row"><span class="small">ラボ専用DB</span><strong>zerochi-mobile-lab-v001</strong></div>
+ <div class="row"><span class="small">保存済みチェックポイント</span><strong id="checkpointStatus">未確認</strong></div>
+ <div class="actions">
+  <button class="secondary" id="restore">保存モデルを読み込む</button>
+  <button class="secondary" id="save">現在のモデルを保存</button>
+ </div>
+ <button class="danger" id="reset">ラボの保存モデルを削除</button>
+ <div class="status" id="saveStatus">既存のTrial Zeroデータベースには触れません。</div>
+</section>
+
+<section class="panel">
+ <h2>試験ログ</h2>
+ <pre id="log">起動確認中…</pre>
+ <button class="secondary" id="copyLog">ログをコピー</button>
+ <details><summary>このモデルの限界</summary>
+  <p class="small">これはTransformerではなく、小さな文字単位MLP言語モデルです。直近16文字のパターンから次の文字を予測します。意味理解、長期文脈、未知の話題への汎用的な返答は期待できません。</p>
+  <p class="small">今回は「iPhoneだけでモデル構築・学習・保存・生成まで通せるか」の技術検証です。ここが通った後に、より大きなTransformerとWebGPUの実機検証へ進みます。</p>
+ </details>
+</section>
+
+<footer>
+ Zerochi Mobile Lab v0.1 · Isolated experimental database · No pretrained weights · No access to production Trial Zero storage.
+</footer>
+</main>
+
+<script>
+"use strict";
+const DB_NAME = "zerochi-mobile-lab-v001";
+const DB_VERSION = 1;
+const $ = id => document.getElementById(id);
+const DEFAULT_STEPS = 400;
+let worker = null;
+let prepared = false;
+let running = false;
+let latestCheckpoint = null;
+let db = null;
+let pendingSave = Promise.resolve();
+let lastMetric = null;
+let trainingComplete = false;
+
+const defaultCorpus = $("corpus").value;
+function appendLog(message) {
+  const stamp = new Date().toLocaleTimeString();
+  const lines = ($("log").textContent + "\n[" + stamp + "] " + message).split("\n");
+  $("log").textContent = lines.slice(-70).join("\n");
+}
+function setStatus(id, message) { $(id).textContent = String(message); }
+function setBusy(value) {
+  running = value;
+  $("prepare").disabled = value;
+  $("train").disabled = value || !prepared;
+  $("pause").disabled = !value;
+  $("generate").disabled = value || !latestCheckpoint;
+  $("restore").disabled = value;
+  $("save").disabled = value || !latestCheckpoint;
+}
+function updateLineCount() {
+  const lines = $("corpus").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  $("lineCount").textContent = lines.length;
+}
+$("corpus").addEventListener("input", updateLineCount);
+updateLineCount();
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) return reject(new Error("IndexedDBが利用できません。"));
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains("checkpoints")) database.createObjectStore("checkpoints");
+      if (!database.objectStoreNames.contains("logs")) database.createObjectStore("logs", {autoIncrement:true});
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("ラボDBを開けません。"));
+    request.onblocked = () => reject(new Error("ラボDBが別ページで使用中です。"));
+  });
+}
+function idbRequest(request) {
+  return new Promise((resolve,reject)=>{
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error("IndexedDB request failed"));
+  });
+}
+async function saveCheckpoint(checkpoint) {
+  if (!db || !checkpoint) return;
+  const tx = db.transaction("checkpoints","readwrite");
+  const done = new Promise((resolve,reject)=>{
+    tx.oncomplete=resolve;
+    tx.onerror=()=>reject(tx.error||new Error("保存に失敗しました"));
+    tx.onabort=()=>reject(tx.error||new Error("保存が中断されました"));
+  });
+  tx.objectStore("checkpoints").put(checkpoint,"latest");
+  await done;
+  latestCheckpoint = checkpoint;
+  $("checkpointStatus").textContent = new Date().toLocaleTimeString() + " 保存済み";
+  $("saveStatus").textContent = "このラボ専用DBにチェックポイントを保存しました。";
+  setBusy(running);
+}
+function queueCheckpoint(checkpoint) {
+  pendingSave = pendingSave.then(()=>saveCheckpoint(checkpoint)).catch(error=>{
+    setStatus("saveStatus","保存エラー：" + (error.message || error));
+    appendLog("CHECKPOINT SAVE ERROR: " + (error.message || error));
+  });
+}
+async function restoreCheckpoint() {
+  if (!db) throw new Error("ラボDBがまだ開かれていません。");
+  const tx = db.transaction("checkpoints","readonly");
+  const value = await idbRequest(tx.objectStore("checkpoints").get("latest"));
+  if (!value) {
+    setStatus("saveStatus","保存済みモデルは見つかりません。");
+    return null;
+  }
+  latestCheckpoint = value;
+  worker.postMessage({type:"load",checkpoint:value});
+  return value;
+}
+async function updateStorage() {
+  try {
+    if (navigator.storage?.estimate) {
+      const info = await navigator.storage.estimate();
+      const used = info.usage ?? 0;
+      const quota = info.quota ?? 0;
+      $("storage").textContent = quota ? (used/1024/1024).toFixed(1)+" / "+(quota/1024/1024).toFixed(0)+" MB" : "利用可能";
+    } else $("storage").textContent = "API非対応";
+    if (navigator.storage?.persisted) {
+      $("persisted").textContent = await navigator.storage.persisted() ? "許可済み" : "未許可";
+    } else $("persisted").textContent = "API非対応";
+  } catch (error) {
+    $("storage").textContent = "確認不可";
+    appendLog("STORAGE STATUS: " + (error.message || error));
+  }
+}
+async function requestPersistence() {
+  try {
+    if (!navigator.storage?.persist) {
+      $("persisted").textContent = "この環境ではAPI非対応";
+      return;
+    }
+    const result = await navigator.storage.persist();
+    $("persisted").textContent = result ? "許可済み" : "ブラウザが許可せず";
+    appendLog("Persistent storage request: " + result);
+  } catch (error) {
+    appendLog("PERSIST REQUEST ERROR: " + (error.message || error));
+  }
+}
+$("storagePermission").addEventListener("click",requestPersistence);
+
+async function probeGpu() {
+  if (!navigator.gpu) { $("gpu").textContent = "未公開"; return; }
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    $("gpu").textContent = adapter ? "Adapterあり" : "Adapterなし";
+    appendLog("WebGPU API exposed; adapter " + (adapter ? "available" : "unavailable") + ". CPU worker remains active.");
+  } catch (error) {
+    $("gpu").textContent = "取得失敗";
+    appendLog("WebGPU probe: " + (error.message || error));
+  }
+}
+function createWorker() {
+  if (!("Worker" in window)) throw new Error("このブラウザではWeb Workerが使えません。");
+  worker = new Worker("./worker.js");
+  worker.onmessage = async event => {
+    const message = event.data || {};
+    try {
+      switch (message.type) {
+        case "prepared":
+          prepared = true;
+          trainingComplete = false;
+          $("vocab").textContent = message.vocabSize;
+          $("params").textContent = message.parameterCount.toLocaleString();
+          $("steps").textContent = latestCheckpoint?.trainedSteps || 0;
+          $("trainStatus").textContent =
+            "準備完了：学習例 " + message.trainExamples +
+            "、検証例 " + message.validationExamples +
+            "。";
+          $("progressText").textContent = "学習準備完了";
+          $("train").disabled = false;
+          $("generate").disabled = !latestCheckpoint;
+          appendLog("PREPARED vocab=" + message.vocabSize + " params=" + message.parameterCount +
+            " trainExamples=" + message.trainExamples + " validationExamples=" + message.validationExamples);
+          break;
+        case "progress":
+          $("steps").textContent = message.step;
+          $("trainLoss").textContent = Number(message.trainLoss).toFixed(4);
+          $("valLoss").textContent = Number(message.valLoss).toFixed(4);
+          $("progressText").textContent = message.runStep + " / " + message.totalSteps + " · " + message.elapsedMs + " ms";
+          $("progressBar").style.width = Math.round(100*message.runStep/message.totalSteps) + "%";
+          lastMetric = message;
+          setStatus("trainStatus","学習中。検証lossは傾向を見るための数値で、会話品質そのものではありません。");
+          appendLog("STEP " + message.step + " train=" + Number(message.trainLoss).toFixed(4) +
+            " val=" + Number(message.valLoss).toFixed(4));
+          break;
+        case "checkpoint":
+          latestCheckpoint = message.checkpoint;
+          queueCheckpoint(latestCheckpoint);
+          $("generate").disabled = false;
+          break;
+        case "complete":
+        case "paused":
+          running = false;
+          latestCheckpoint = message.checkpoint || latestCheckpoint;
+          if (latestCheckpoint) queueCheckpoint(latestCheckpoint);
+          setBusy(false);
+          $("train").disabled = !prepared;
+          $("pause").disabled = true;
+          $("generate").disabled = !latestCheckpoint;
+          $("progressText").textContent = message.type === "complete" ? "今回の学習終了" : "一時停止・保存";
+          $("trainStatus").textContent =
+            (message.type === "complete" ? "学習処理が終了しました。" : "一時停止しました。") +
+            " 累計step " + message.step + "、検証loss " +
+            (message.valLoss == null ? "—" : Number(message.valLoss).toFixed(4));
+          appendLog(message.type.toUpperCase() + " step=" + message.step + " val=" + message.valLoss);
+          await pendingSave;
+          break;
+        case "generated":
+          $("answer").textContent = message.text || "（出力なし）";
+          $("generationInfo").textContent = "生成時間 " + message.elapsedMs + " ms · 学習済み重みを使用";
+          appendLog("GENERATED " + message.elapsedMs + "ms / " + (message.text || "").length + " chars");
+          break;
+        case "loaded":
+          latestCheckpoint = latestCheckpoint || null;
+          $("steps").textContent = message.step;
+          $("vocab").textContent = message.vocabSize;
+          $("params").textContent = latestCheckpoint ?
+            (latestCheckpoint.embedding.length + latestCheckpoint.w1.length + latestCheckpoint.b1.length +
+             latestCheckpoint.w2.length + latestCheckpoint.b2.length).toLocaleString() : "復元済み";
+          $("checkpointStatus").textContent = "読み込み済み";
+          $("generate").disabled = false;
+          $("save").disabled = false;
+          setStatus("saveStatus","保存モデルを読み込みました。");
+          appendLog("MODEL RESTORED step=" + message.step);
+          break;
+        case "error":
+          setBusy(false);
+          setStatus("trainStatus","エラー：" + message.message);
+          setStatus("saveStatus","エラー：" + message.message);
+          appendLog("WORKER ERROR: " + message.message);
+          break;
+      }
+    } catch (error) {
+      setBusy(false);
+      appendLog("UI MESSAGE ERROR: " + (error.message || error));
+    }
+  };
+  worker.onerror = event => {
+    setBusy(false);
+    appendLog("WORKER CRASH: " + (event.message || "unknown error"));
+    setStatus("trainStatus","Workerでエラーが発生しました。");
+  };
+}
+function ensureWorker() { if (!worker) createWorker(); }
+
+$("prepare").addEventListener("click",()=>{
+  try {
+    ensureWorker();
+    const text = $("corpus").value;
+    const lines = text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    if (lines.length < 4) throw new Error("学習用の行を4行以上用意してください。");
+    if (latestCheckpoint) {
+      const known = new Set(latestCheckpoint.vocab.slice(3));
+      const newChars = new Set(Array.from(text).filter(ch=>!known.has(ch)));
+      if (newChars.size) {
+        const resume = confirm("保存済みモデルにない文字が " + newChars.size +
+          " 種類あります。未知文字はUNKとして扱って学習を再開しますか？\nキャンセルすると新しい初期モデルを作ります。");
+        if (resume) {
+          worker.postMessage({type:"prepare",text,resumeCheckpoint:latestCheckpoint});
+          setStatus("trainStatus","保存済みモデルを引き継いで学習データを準備中…");
+          return;
+        }
+      }
+    }
+    worker.postMessage({type:"prepare",text});
+    prepared = false;
+    $("train").disabled = true;
+    $("generate").disabled = true;
+    $("progressBar").style.width = "0%";
+    $("progressText").textContent = "モデル初期化中";
+    setStatus("trainStatus","端末内で語彙と学習例を準備しています…");
+    appendLog("PREPARE requested lines=" + lines.length);
+  } catch (error) {
+    setStatus("trainStatus",error.message || error);
+  }
+});
+$("train").addEventListener("click",()=>{
+  if (!prepared || running || !worker) return;
+  setBusy(true);
+  $("progressBar").style.width = "0%";
+  $("progressText").textContent = "学習開始";
+  worker.postMessage({type:"train",steps:DEFAULT_STEPS,learningRate:0.025});
+  appendLog("TRAIN requested steps=" + DEFAULT_STEPS + " device=JavaScript worker");
+});
+$("pause").addEventListener("click",()=>{
+  if (!running || !worker) return;
+  worker.postMessage({type:"pause"});
+  $("pause").disabled = true;
+  setStatus("trainStatus","一時停止要求を送信。次の小区切りで停止して保存します…");
+  appendLog("PAUSE requested by user");
+});
+$("generate").addEventListener("click",()=>{
+  if (!worker || !latestCheckpoint) return;
+  const prompt = $("prompt").value;
+  worker.postMessage({type:"generate",prompt,maxTokens:100,temperature:0.8});
+  setStatus("generationInfo","端末内モデルが生成中…");
+});
+$("save").addEventListener("click",async()=>{
+  if (!latestCheckpoint) return;
+  try { await pendingSave; await saveCheckpoint(latestCheckpoint); }
+  catch(error) { setStatus("saveStatus","保存エラー：" + (error.message||error)); }
+});
+$("restore").addEventListener("click",async()=>{
+  try {
+    ensureWorker();
+    const restored=await restoreCheckpoint();
+    if (!restored) return;
+    setStatus("saveStatus","保存モデルを読み込み中…");
+  } catch(error) { setStatus("saveStatus","復元エラー：" + (error.message||error)); }
+});
+$("reset").addEventListener("click",async()=>{
+  if (!confirm("このラボ専用DBの保存済みモデルを削除します。既存Trial Zeroの記憶やモデルは削除しません。続けますか？")) return;
+  try {
+    const tx=db.transaction("checkpoints","readwrite");
+    tx.objectStore("checkpoints").delete("latest");
+    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
+    latestCheckpoint=null; prepared=false; trainingComplete=false;
+    $("checkpointStatus").textContent="削除済み";
+    $("steps").textContent="0";
+    $("train").disabled=true;$("generate").disabled=true;$("save").disabled=true;
+    setStatus("saveStatus","ラボ専用の保存済みモデルを削除しました。");
+    appendLog("LAB CHECKPOINT RESET");
+  } catch(error) { setStatus("saveStatus","削除エラー：" + (error.message||error)); }
+});
+$("copyLog").addEventListener("click",async()=>{
+  try { await navigator.clipboard.writeText($("log").textContent); setStatus("saveStatus","ログをコピーしました。"); }
+  catch { setStatus("saveStatus","コピーできませんでした。ログ欄を長押ししてコピーしてください。"); }
+});
+
+document.addEventListener("visibilitychange",()=>{
+  $("visibility").textContent=document.visibilityState;
+  if (document.visibilityState==="hidden" && running && worker) {
+    worker.postMessage({type:"pause"});
+    appendLog("AUTO PAUSE: page hidden");
+    setStatus("trainStatus","アプリがバックグラウンドへ移ったため、一時停止を要求しました。");
+  }
+});
+window.addEventListener("pagehide",()=>{
+  if (running && worker) worker.postMessage({type:"pause"});
+});
+
+async function boot() {
+  $("cpu").textContent=navigator.hardwareConcurrency ? String(navigator.hardwareConcurrency) : "非公開";
+  $("worker").textContent="Worker" in window ? "対応" : "非対応";
+  $("idb").textContent="indexedDB" in window ? "対応" : "非対応";
+  $("visibility").textContent=document.visibilityState;
+  await probeGpu();
+  try {
+    db=await openDatabase();
+    $("checkpointStatus").textContent="DB準備完了";
+    const existing=await idbRequest(db.transaction("checkpoints","readonly").objectStore("checkpoints").get("latest"));
+    if (existing) {
+      latestCheckpoint=existing;
+      $("checkpointStatus").textContent="保存済みあり · step "+existing.trainedSteps;
+      $("generate").disabled=false;
+      $("save").disabled=false;
+    } else {
+      $("checkpointStatus").textContent="保存なし";
+    }
+  } catch(error) {
+    $("checkpointStatus").textContent="利用不可";
+    setStatus("saveStatus",error.message||error);
+  }
+  await updateStorage();
+  appendLog("BOOT userAgent=" + navigator.userAgent);
+  appendLog("Target: smartphone browser; this worker trains using JavaScript CPU, not Colab.");
+  appendLog("Existing Trial Zero vault: NOT CONNECTED.");
+  setStatus("trainStatus","準備完了。学習データを確認して「データを準備」を押してください。");
+}
+boot().catch(error=>appendLog("BOOT ERROR: "+(error.message||error)));
+</script>
+</body>
+</html>
