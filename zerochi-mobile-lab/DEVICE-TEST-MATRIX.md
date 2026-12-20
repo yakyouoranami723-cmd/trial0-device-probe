@@ -275,3 +275,19 @@ CI run #174 / 50626397617 passed the JavaScript/module checks, CPU cache-vs-full
 Decision: full two-block forward + token-by-token GPU inference with persistent K/V cache are now device-verified in the Safari preview context. Next architecture gate is a versioned Python-checkpoint-to-browser tensor bridge and imported-weight CPU/GPU parity. Require checksum-verified tensor names/shapes/layout/dtype, config/tokenizer identity, and tied embedding validation. A synthetic or random checkpoint may validate plumbing but must not be represented as a trained Japanese model.
 
 Not yet verified: imported/trained checkpoint inference, Japanese response quality, full Transformer backward/Adam on iPhone, long-context throughput, sustained heat/battery, background suspension, memory headroom, and installed production-PWA origin compatibility.
+
+
+## 15. Python checkpoint import bridge — CI/CPU verification passed (2026-12-20)
+
+A versioned \`.zcwb\` package connects the Python reference model with the browser's direct WebGPU runtime. The exporter stores little-endian FP32 weights plus a schema/config/tokenizer manifest and per-tensor/payload SHA-256 hashes. PyTorch Linear matrices are transposed once to the browser kernel's row-major \`[input, output]\` layout. The output head remains tied to the token embedding.
+
+GitHub Actions run #176 / 50627411893 passed:
+- Python generated a deterministic, random-initialized (untrained) two-layer checkpoint package.
+- JavaScript parsed and validated the manifest, tensor names/shapes/offsets, tokenizer identity, tied embedding metadata and SHA-256 checks.
+- Browser CPU reference logits matched Python logits for the same input token IDs, max absolute error < 0.0002.
+- Corrupted package bytes and invalid package magic were rejected.
+- All existing decoder, KV-cache, tokenizer, and Python tests passed; Python suite: 29/29.
+
+The iPhone-facing page is \`checkpoint-import-test.html\`. The user must select the generated \`.zcwb\` package locally. Its test page does not upload the file, call an API, or access production PWA storage.
+
+Next target-device gate: run the imported random-checkpoint forward on the iPhone GPU and compare every intermediate/logit stage to the browser CPU reference. This verifies the actual Python-to-GPU tensor bridge; it does not verify language quality because the fixture has never been trained. Trained model inference and Japanese dialogue evaluation remain later milestones.
