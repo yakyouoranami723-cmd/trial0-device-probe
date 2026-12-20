@@ -20,7 +20,7 @@ terms, derived-data rights and attribution requirements before each use.
 ## Recommended sequence
 
 1. Begin with original project-authored Japanese examples to exercise the pipeline.
-2. Add one small, well-understood conversational corpus. The multi-party chat corpus is a better style match for casual exchange; OpenAssistant Japanese is broader for instruction-following but machine-translated.
+2. Start with OpenAssistant Japanese as an Apache-2.0-declared SFT candidate after rights and quality review. The multi-party chat corpus may better match casual exchange, but it remains on HOLD because of the conflicting license declarations.
 3. Keep general-language pretraining text separate from chat SFT. Wikipedia and Aozora are not conversation corpora.
 4. Add larger corpora only after measuring data quality, model capacity, training time and mobile inference cost.
 5. Keep a held-out test set that is never used for tokenizer fitting, pretraining, SFT, prompt construction or manual answer tuning.
