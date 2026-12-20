@@ -145,3 +145,27 @@ These are deliberately kept as separate later gates because a short safe diagnos
 - Gzip tests now use repeated text, synthetic FP32-like weight bytes and synthetic INT8-like weight bytes. The earlier highly compressible repeated-string ratio must not be used as an estimate for model weight compression.
 - INT8 includes an additional dot4I8Packed path when the WGSL language extension is available. The earlier user report showed the extension advertised, but this new kernel still requires a fresh device run.
 - One full single-block forward parity test is added for sequence 64 and the current reference shape. It is a single TransformerBlock in evaluation mode, not multi-layer full-model inference or backpropagation.
+
+
+## 9. Actual consolidated iPhone survey result (2026-12-20)
+
+User-run report timestamp: 2026-12-20T12:18:44.330Z. This is a Safari 26.6 tab on iPhone / iOS 18_7, not the installed Trial Zero PWA (standalone=false, navigatorStandalone=false, no service-worker controller). Secure context=true; hardwareConcurrency=4; deviceMemory is not exposed; crossOriginIsolated=false and SharedArrayBuffer unavailable. Do not generalize this third-party preview-origin result to the production PWA origin.
+
+Confirmed on the actual iPhone:
+- Main-thread WebGPU completed on an Apple non-fallback adapter. The device was created with shader-f16 and timestamp-query enabled. Use the returned deviceLimits for this requested device: maxBufferSize 256 MiB; maxStorageBufferBindingSize 128 MiB; maxComputeWorkgroupStorageSize 16 KiB; maxComputeInvocationsPerWorkgroup 256; compute workgroup X/Y maxima 256. Adapter-advertised maximums are higher and must not be substituted for device limits.
+- All 15 model-shaped matrix/workgroup cases passed CPU parity; tiled 16x16 matrix case passed. The 256x256 scale case reported 22 ms/32 dispatches for 8x8, 18 ms/32 for 16x16, and 14 ms/32 for tiled; these are queue-completion wall measurements, not pure kernel timings and only a short run.
+- GELU, stable softmax, LayerNorm, RMSNorm, embedding gather, small causal attention, and standalone SGD update passed. The tiny GPU linear-layer MSE training step also passed forward, weight/bias gradients and updated parameters against CPU reference (GPU dispatch wall 2 ms; pipeline setup 207 ms). This does not establish Transformer backpropagation or Adam.
+- FP16 storage input + FP32 accumulation passed CPU parity. Packed INT8 and the optional dot4I8Packed WGSL kernel both passed CPU parity; packed inputs were 4x smaller. Quantization error remains distinct from kernel parity.
+- DedicatedWorker WebGPU passed a 2x3 by 3x2 multiply with exact readback [58, 64, 139, 154].
+- WebAssembly scalar and SIMD execution passed; WebAssembly threads remain unavailable because SharedArrayBuffer/cross-origin isolation are unavailable.
+- Browser byte-BPE trained on a tiny synthetic fixture in 24 ms; all six round trips and manifest restore passed; measured encode throughput was about 8,333 short texts/s. Token counts were not consistently lower than Unicode code-point counts (six pairs: 16/18, 23/26, 28/31, 28/26, 26/22, 26/26), so this does not establish a Japanese token-efficiency win.
+- Compression round trips passed. The synthetic FP32-like byte payload compressed to 92.65% of original; the synthetic INT8-like payload expanded slightly to 100.28%. Gzip should not be assumed useful for entropy-like quantized weights.
+- Temporary IndexedDB 512 KiB write/read/SHA-256 verification and deletion passed; temporary Cache Storage round trip and deletion passed. Storage quota reported ~41.2 GB and usage 22 bytes for this origin; this is browser storage quota, not RAM. persist() was not called.
+
+One remaining failure: transformerBlockForward returned WGSL compilation error "unresolved identifier 'p'". Source inspection found the GELU WGSL block used p.dims.x but omitted the uniform declaration at binding 2, even though the dispatch already bound pGelu at binding 2. This declaration was added on branch commit 36416f3b884b0c9c3e7827c71c00ed6b617aa780. All inline scripts, tokenizer.js and webgpu-probe-worker.js passed JavaScript syntax parsing after the edit. This is not yet device shader validation; rerun the consolidated survey once to confirm the full single-block forward test.
+
+Architectural interpretation:
+- Direct WGSL on the iPhone is a confirmed viable compute path for primitives and a tiny linear training step. Worker WebGPU is confirmed for a small compute probe.
+- WebAssembly SIMD is available, but WASM threads are not; use a single-worker/direct-WGSL design unless later origin/isolation constraints are deliberately solved.
+- The current evidence supports continuing toward an integrated single-block forward pass. It does not yet prove full decoder inference, Transformer backward/Adam, sustained thermal behavior, memory headroom, or conversational quality.
+- Installed PWA and production-origin compatibility remain a separate gate.
