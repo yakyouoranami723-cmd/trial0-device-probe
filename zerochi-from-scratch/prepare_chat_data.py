@@ -136,13 +136,34 @@ def prepare(
     seen: set[str] = set()
     unique_records = []
     duplicates = 0
-    for record in records:
-        digest = conversation_fingerprint(record["messages"])
+    for index, record in enumerate(records):
+        messages = record.get("messages")
+        if not isinstance(messages, list):
+            raise ValueError(f"Record {index} has no messages array")
+        digest = conversation_fingerprint(messages)
         if digest in seen:
             duplicates += 1
             continue
         seen.add(digest)
-        unique_records.append({**record, "content_sha256": digest})
+        record_id = str(
+            record.get("id")
+            or record.get("conversation_id")
+            or record.get("message_tree_id")
+            or f"record-{index}"
+        )
+        group_id = str(
+            record.get("group_id")
+            or record.get("conversation_id")
+            or record.get("message_tree_id")
+            or record_id
+        )
+        unique_records.append({
+            **record,
+            "id": record_id,
+            "group_id": group_id,
+            "messages": messages,
+            "content_sha256": digest,
+        })
 
     split_map = assign_group_splits([item["group_id"] for item in unique_records], seed)
     outputs: dict[str, list[dict[str, Any]]] = {
