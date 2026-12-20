@@ -75,22 +75,22 @@ A falling training loss does not prove natural Japanese or good conversation. Th
 - Safari / PWA behavior must be validated on the actual device. A navigator.gpu object does not prove a given framework or model is compatible with its WebGPU implementation.
 
 
-## Deterministic conversation shell
+## Legacy deterministic dialogue fixture (deprecated)
 
-A separate page, conversation.html, loads dialogue-engine.js. It provides a small Japanese dialogue manager for greetings, acknowledgements, topic tracking, follow-up references, clarification, and temporary session notes. It uses authored response templates and explicit state; it does not load or train an LLM, answer open-domain facts, or persist personal information. It is a way to test the conversation-control layer independently while the from-scratch language model is still a tiny character predictor.
+The old conversation.html loaded dialogue-engine.js, which returns Japanese strings authored directly in source code. It is a canned-response test fixture, not a conversational AI. It has been retired from conversation-quality testing. Do not present its outputs as Zerochi's own generated answers. dialogue-engine.js remains only as a legacy rules fixture for regression testing.
 
-Open the mobile conversation page through the same HTTPS preview origin:
-https://raw.githack.com/yakyouoranami723-cmd/trial0-device-probe/zerochi-from-scratch-foundation-v0.1/zerochi-mobile-lab/conversation.html
+## Model-driven conversation orchestration v0.1
 
-Try a short sequence such as:
-1. おはよう
-2. 今日はライブで音響を担当した
-3. 転換が大変だった
-4. それって何？
-5. 覚えて：次の練習は金曜日
-6. 何を覚えてる？
+- conversation-orchestrator.js composes policy, recent role-based dialogue history, runtime capability facts, and a small focus hint into a structured model request.
+- It contains no authored assistant reply strings. It asks the language model to formulate natural, context-sensitive responses, address relationship claims, engage with opinions, and revise its interpretation after corrections.
+- If no model adapter is connected, it returns model_not_connected with no assistant text. It does not substitute a canned response.
+- conversation-orchestrator-test.html is a phone-sized diagnostic page that displays the request package. It is not a user-facing chat while the model is disconnected.
+- conversation-orchestrator.test.cjs tests missing-model honesty, assistant-directed state questions, creator claims, opinion requests, history forwarding, and model failures.
 
-The session notes exist only in the page's JavaScript memory and disappear on reload/close. This is not connected to Trial Zero's encrypted memory.
+Open the model-input diagnostic through HTTPS:
+https://raw.githack.com/yakyouoranami723-cmd/trial0-device-probe/zerochi-from-scratch-foundation-v0.1/zerochi-mobile-lab/conversation-orchestrator-test.html
+
+This still does not produce a natural conversation. The from-scratch language model must be trained to a useful level and connected through the generate(request) adapter. The current 19,756-parameter character MLP is only a pipeline smoke test and is not suitable as the response generator.
 
 
 ## Conversation control and specification core v0.2
@@ -117,3 +117,8 @@ Open the mobile conversation preview and try this sequence:
 Expected behavior: turns 2–5 stay focused on the assistant's operational state. The assistant explains that it can respond in the current session but does not have human-like physical condition or feelings. It must not relabel the phrase 調子 as a new topic, ask for unrelated decision criteria, or fall into a generic fallback.
 
 The automated Node tests also cover topic corrections, ordinary opinion requests, evidence classification, search necessity, memory-write boundaries, protected system controls and proposal-only Overdrive planning.
+
+
+## No-template response-generation rule
+
+The intended Zerochi conversation path must not be implemented as a growing bank of authored Japanese answer templates. Program code may handle permissions, routing hints, memory boundaries and structured state, but the language model must generate the actual answer from the user's full message and relevant dialogue history. A missing or failed model must be surfaced as a real failure, not hidden behind a canned fallback. This was added after the previous conversation.html incorrectly presented a rules/template fixture as the chat test.
