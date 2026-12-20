@@ -91,3 +91,29 @@ Try a short sequence such as:
 6. 何を覚えてる？
 
 The session notes exist only in the page's JavaScript memory and disappear on reload/close. This is not connected to Trial Zero's encrypted memory.
+
+
+## Conversation control and specification core v0.2
+
+The mobile conversation page now loads two independent modules:
+
+- \`spec-core.js\`: a model-independent specification contract for identity, behavioral principles, evidence provenance, memory scopes, search policy, bounded experiments and the 12 previously selected Overdrive module identifiers.
+- \`dialogue-engine.js\`: a deterministic dialogue-state manager. It keeps a bounded recent-turn window in page memory, tracks the current focus, identifies questions about the assistant's own operational state, and reinterprets explicit user corrections before generic fallback handling.
+
+The specification core is a policy description and local permission evaluator, not a grant of real capabilities. It does not perform web searches, write to shared Raimei data, change permissions, activate Overdrive or edit the Trial Zero vault. OD planning is proposal-only. Sensitive and third-party information is not automatically promoted to shared knowledge. Shared knowledge is append-only and requires explicit approval and a source.
+
+The conversation engine is still a small rules-based controller, not a trained language model. It cannot understand arbitrary Japanese reliably or answer open-domain factual questions. Session notes and recent turns remain volatile and disappear when the page is closed or reloaded. No long-term memory, encrypted vault, model training or external connection is used.
+
+### v0.2 regression scenario
+
+Open the mobile conversation preview and try this sequence:
+
+1. \`こんにちは\`
+2. \`調子どう？\`
+3. \`君の調子について教えて欲しいな\`
+4. \`どう思う？\`
+5. \`いやそうじゃなくて、君の調子はどうかな？って。君のことを聞いているんだよ。\`
+
+Expected behavior: turns 2–5 stay focused on the assistant's operational state. The assistant explains that it can respond in the current session but does not have human-like physical condition or feelings. It must not relabel the phrase 調子 as a new topic, ask for unrelated decision criteria, or fall into a generic fallback.
+
+The automated Node tests also cover topic corrections, ordinary opinion requests, evidence classification, search necessity, memory-write boundaries, protected system controls and proposal-only Overdrive planning.
