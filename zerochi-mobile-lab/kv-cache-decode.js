@@ -151,7 +151,13 @@
         rowStages["block" + layer + ".finalResidual"] = hidden;
       }
       const finalNorm = layerNorm(hidden, fixture.finalGamma, fixture.finalBeta);
-      const logits = linear(finalNorm, fixture.tokenEmbedding, null, c.width, c.vocab);
+      // The output head is tied to tokenEmbedding, stored as [vocab, width], not [width, vocab].
+      const logits = new Float32Array(c.vocab);
+      for (let token = 0; token < c.vocab; token++) {
+        let sum = 0;
+        for (let d = 0; d < c.width; d++) sum += finalNorm[d] * fixture.tokenEmbedding[token * c.width + d];
+        logits[token] = sum;
+      }
       let best = 0;
       for (let token = 1; token < c.vocab; token++) if (logits[token] > logits[best]) best = token;
       logitsByPosition.push(logits);
