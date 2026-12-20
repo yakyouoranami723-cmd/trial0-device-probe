@@ -1,60 +1,77 @@
 # Zerochi From-Scratch Lab — Current Status
 
-Updated: 2026-12-20  
-Branch: `zerochi-from-scratch-foundation-v0.1`  
-Base: `main`  
-Status: **mobile-first lab code committed; awaiting iPhone-side preview and smoke test**
+Updated: 2026-12-20
+Branch: zerochi-from-scratch-foundation-v0.1
+Base: main
+Status: iPhone-first source code committed; awaiting a safe mobile preview and an actual iPhone run.
 
-## Implemented in this branch
+## Work completed
 
-- Project-owned UTF-8 byte-level BPE tokenizer; vocabulary merges are learned from the supplied corpus.
-- Project-owned decoder-only causal Transformer; parameters are initialized randomly.
-- Next-token pretraining loop with train/validation loss, gradient clipping, deterministic seed and periodic checkpoints.
-- Assistant-only supervised fine-tuning script for reviewed JSONL chat examples.
-- Command-line raw generation and chat entry points.
-- Unit tests for Japanese encode/decode, model forward/backpropagation, generation shape and SFT window alignment.
-- Original small Japanese smoke corpus and provenance manifest.
-- Google Colab notebook to run tests, train a tiny model, inspect raw generation and download a ZIP of the output artifacts.
-- Architecture, data-rights, privacy, compute and evaluation notes.
+### Primary mobile implementation
+- zerochi-mobile-lab/index.html: phone-sized test interface and diagnostics.
+- zerochi-mobile-lab/worker.js: pure JavaScript character-level MLP language model.
+- Random initialization; no pretrained model weights.
+- Training and validation examples built from a small synthetic dialogue corpus.
+- Forward pass, softmax cross-entropy, manual backpropagation and SGD updates.
+- Worker-based training in short event-loop chunks.
+- Periodic checkpoint messages and restore/resume.
+- Background visibility handler requests a pause.
+- Separate IndexedDB database: zerochi-mobile-lab-v001.
+- Storage estimate/persistence status and WebGPU adapter feature probe.
+- Corpus size, line-count and vocabulary caps to protect the phone during the smoke test.
 
-## Explicitly not completed
+### From-scratch research foundation
+- Project-owned byte-BPE tokenizer.
+- Project-owned random-initialized causal Transformer.
+- Next-token pretraining loop and checkpointing.
+- Assistant-only supervised conversation fine-tuning.
+- Chat/generation scripts, test cases, data manifest and research design.
+- Optional Colab notebook retained as a reference, not the primary project path.
 
-- The notebook and Python tests have **not yet been executed in the user's runtime**.
-- No useful Japanese conversation ability has been demonstrated.
-- No production model checkpoint has been trained or downloaded.
-- No ONNX export or iPhone inference test has been completed.
-- No code has been merged into `main`.
-- The existing Trial Zero identity, v0.9.6 core, IndexedDB vault, AES-GCM key, service worker and model caches have not been modified by this branch.
+## Current mobile prototype scope
 
-## First user-side action
+The mobile model is deliberately a small character-level MLP, not a Transformer or useful open-domain chatbot. It only verifies that a tiny neural language model can be initialized, trained, checkpointed, restored and sampled in the phone browser without downloading another model.
 
-Open the notebook:
+A falling training loss is not evidence of natural conversation. After the mobile runtime passes, the next work is a minimal causal Transformer and a carefully reviewed Japanese corpus.
 
-https://colab.research.google.com/github/yakyouoranami723-cmd/trial0-device-probe/blob/zerochi-from-scratch-foundation-v0.1/zerochi-from-scratch/colab/zerochi_from_scratch_smoke_test.ipynb
+## What has not yet been verified
 
-Then use **Runtime → Run all**. The notebook:
-1. clones this public branch's source code;
-2. runs the test suite;
-3. learns a tokenizer from the repository's original sample text;
-4. trains a very small Transformer from random weights;
-5. runs a raw generation check;
-6. downloads `zerochi-smoke-run.zip` containing checkpoint, tokenizer, loss history and config.
+- The mobile page has not yet run on the user's iPhone.
+- No real device timing, memory, heat, battery or background-suspension measurements exist yet.
+- Worker/IndexedDB behavior, checkpoint restoration and WebGPU detection need actual iPhone results.
+- The initial mobile prototype uses CPU JavaScript; WebGPU is detected but not used.
+- No trained checkpoint has been produced on the user's device.
+- No ONNX export or production integration has been completed.
+- No code has been merged into main, and no production Pages setting has been changed.
 
-It does not download any pretrained model and does not access Trial Zero's PWA, encrypted memory or personal chat history. The first run is strictly a software pipeline test; nonsensical generated text is expected.
+## Safe deployment constraint
 
-Colab may provide CPU only. The notebook selects an available CUDA GPU automatically, otherwise it falls back to CPU. Google's free Colab resources and GPU availability are variable and are not guaranteed.
+The current Trial Zero app is published from its existing site/origin. Do not switch that site's publishing branch or replace its entry point just to expose this experiment. The mobile lab must be previewed in a way that does not change the existing PWA identity or installed app. The existing lab source and Worker are in the same folder and must be served together over HTTPS.
 
-## What to return
+## First iPhone test
 
-Share the ZIP or paste the full notebook output, especially:
-- the Python / PyTorch / GPU status;
-- unit-test results;
-- train and validation loss at each evaluation step;
-- generation output;
-- any traceback if a cell fails.
+Open the mobile lab preview on the iPhone, not the Colab notebook. Keep the page in the foreground, prepare the sample dialogue corpus, run the 400-step training, generate a continuation, then reload and restore the saved checkpoint.
 
-After that, the next task is to review the measured iPhone pipeline result, then expand from the micro-MLP to a minimal causal Transformer that is still practical on the target device. Curate an appropriately licensed Japanese corpus only after the runtime and memory gate passes. Do not add private memories or personal chat logs to the training corpus.
+Return:
+- the copied diagnostic log;
+- actual generated text;
+- train and validation loss values;
+- elapsed time and step count;
+- whether backgrounding paused training;
+- whether reload/restore worked.
 
-## Current decision
+Do not add private chat logs, personal details, or encrypted memory to the corpus.
 
-The project will not start from pretrained model weights. PyTorch is used only as the numerical/autograd engine for the first implementation; the tokenizer, model architecture, model weights, training objective, training loop and conversation format are project-owned. A future handwritten matrix/autograd engine is optional research, not a prerequisite for an independently trained model.
+## Existing production protection
+
+This branch is separate from main. It has not changed:
+- production PWA origin, identity marker, or Home Screen installation;
+- v0.9.6 core;
+- production IndexedDB database or AES-GCM key;
+- production encrypted memories or conversation history;
+- existing model caches;
+- production Service Worker.
+
+## Project decision
+
+The smartphone is the target and primary test environment. Other devices may assist with code editing or research but do not define the runtime architecture and are not a substitute for iPhone validation. Python/Colab is an optional reference route only.
