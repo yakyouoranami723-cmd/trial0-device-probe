@@ -782,6 +782,94 @@ function halfToFloat(h){
   if(exp===31)return mant?NaN:sign*Infinity;
   return sign*Math.pow(2,exp-15)*(1+mant/1024);
 }
+function quantizeInt8(values){
+  let maximum=0;
+  for(const value of values)maximum=Math.max(maximum,Math.abs(value));
+  const scale=maximum>0?maximum/127:1;
+  const quantized=new Int8Array(values.length);
+  const dequantized=new Float32Array(values.length);
+  for(let i=0;i<values.length;i++){
+    const q=Math.max(-127,Math.min(127,Math.round(values[i]/scale)));
+    quantized[i]=q;
+    dequantized[i]=q*scale;
+  }
+  return {quantized,scale,dequantized};
+}
+function packSignedBytes(values){
+  const packed=new Uint32Array(Math.ceil(values.length/4));
+  for(let i=0;i<values.length;i++){
+    const lane=i%4;
+    packed[Math.floor(i/4)]|=(values[i]&255)<<(lane*8);
+  }
+  return packed;
+}
+async function runInt8PackedMatmul(device){
+  const m=32,n=32,k=32;
+  const a=makeData(m*k,4321),b=makeData(k*n,8765);
+  const qa=quantizeInt8(a),qb=quantizeInt8(b);
+  const packedA=packSignedBytes(qa.quantized),packedB=packSignedBytes(qb.quantized);
+  const original=cpuMatmul(a,b,m,n,k).out;
+  const expected=new Float32Array(m*n);
+  const quantStart=now();
+  for(let row=0;row<m;row++)for(let col=0;col<n;col++){
+    let sum=0;
+    for(let inner=0;inner<k;inner++)sum+=qa.quantized[row*k+inner]*qb.quantized[inner*n+col];
+    expected[row*n+col]=sum*qa.scale*qb.scale;
+  }
+  const quantCpuMs=round(now()-quantStart);
+  let maxQuantAbs=0,squaredError=0;
+  for(let i=0;i<expected.length;i++){
+    const error=expected[i]-original[i];
+    maxQuantAbs=Math.max(maxQuantAbs,Math.abs(error));
+    squaredError+=error*error;
+  }
+  const code=[
+    "struct P{dims:vec4<u32>,scales:vec4<f32>,};",
+    "@group(0) @binding(0) var<storage,read> packedA:array<u32>;",
+    "@group(0) @binding(1) var<storage,read> packedB:array<u32>;",
+    "@group(0) @binding(2) var<storage,read_write> out:array<f32>;",
+    "@group(0) @binding(3) var<uniform> p:P;",
+    "@compute @workgroup_size(8,8,1) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let row=gid.y;let col=gid.x;let m=p.dims.x;let n=p.dims.y;let k=p.dims.z;",
+    "if(row>=m||col>=n){return;}var accum=0i;",
+    "for(var inner=0u;inner<k;inner=inner+1u){",
+    "let ai=row*k+inner;let bi=inner*n+col;",
+    "let aByte=(packedA[ai/4u]>>((ai%4u)*8u))&255u;",
+    "let bByte=(packedB[bi/4u]>>((bi%4u)*8u))&255u;",
+    "let av=bitcast<i32>(aByte<<24u)>>24;let bv=bitcast<i32>(bByte<<24u)>>24;",
+    "accum=accum+av*bv;}",
+    "out[row*n+col]=f32(accum)*p.scales.x*p.scales.y;}"
+  ].join("\n");
+  const ab=inputBuffer(device,packedA),bb=inputBuffer(device,packedB);
+  const output=device.createBuffer({size:expected.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+  const paramsData=new ArrayBuffer(32),view=new DataView(paramsData);
+  view.setUint32(0,m,true);view.setUint32(4,n,true);view.setUint32(8,k,true);
+  view.setFloat32(16,qa.scale,true);view.setFloat32(20,qb.scale,true);
+  const params=device.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  device.queue.writeBuffer(params,0,paramsData);
+  try{
+    const pipeline=await createPipeline(device,code,"int8-packed-matmul");
+    const entries=[
+      {binding:0,resource:{buffer:ab}},{binding:1,resource:{buffer:bb}},
+      {binding:2,resource:{buffer:output}},{binding:3,resource:{buffer:params}}
+    ];
+    await dispatch(device,pipeline,entries,4,4,1);
+    const result=await readBuffer(device,output,expected.byteLength);
+    const actual=new Float32Array(result);
+    const kernelCheck=compareArrays(actual,expected,0.0002,0.0002);
+    return {
+      status:kernelCheck.passed?"passed":"failed",
+      shape:[m,n,k],storage:"four signed INT8 values packed into one u32",
+      originalInputBytes:a.byteLength+b.byteLength,
+      packedInputBytes:packedA.byteLength+packedB.byteLength,
+      theoreticalInputSizeReduction:round((a.byteLength+b.byteLength)/(packedA.byteLength+packedB.byteLength)),
+      scaleA:qa.scale,scaleB:qb.scale,quantizationCpuReferenceMs:quantCpuMs,
+      maxAbsoluteQuantizationError:round(maxQuantAbs),
+      rmseQuantizationError:round(Math.sqrt(squaredError/expected.length)),
+      kernelCheck
+    };
+  }finally{destroyAll([ab,bb,output,params]);}
+}
 async function runF16(device,adapterFeatures){
   if(!adapterFeatures.includes("shader-f16")||!device.features.has("shader-f16"))return {status:"unsupported",reason:"shader-f16 not advertised or not enabled"};
   const m=16,n=16,k=16,a=makeData(m*k,789),b=makeData(k*n,987);
@@ -914,6 +1002,8 @@ async function runWebGpu(){
     }
     try{output.fp16=await runF16(device,adapterFeatures);}
     catch(error){output.fp16={status:"failed",error:String(error&&error.message?error.message:error)};}
+    try{output.quantizedInt8=await runInt8PackedMatmul(device);}
+    catch(error){output.quantizedInt8={status:"failed",error:String(error&&error.message?error.message:error)};}
     output.timestampQuery=await runTimestampQuery(device,adapterFeatures);
     output.status="completed";
   }finally{
