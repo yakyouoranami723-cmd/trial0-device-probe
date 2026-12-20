@@ -128,7 +128,7 @@
       source: source || null,
       confidence,
       validity,
-      shareable: Boolean(source) && item.private !== true &&
+      shareable: Boolean(source) && item.explicitApproval === true && item.private !== true &&
         kind !== "hypothesis" && kind !== "third_party_report"
     };
   }
