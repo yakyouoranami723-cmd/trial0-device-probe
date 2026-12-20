@@ -53,13 +53,13 @@ Use `zerochi-mobile-lab/device-capability-survey.html`. It is now implemented as
 
 ### D. Transformer primitives
 - Embedding lookup/gather.
-- Elementwise add/multiply, GELU, and residual addition.
+- GELU activation.
 - Stable row-wise softmax.
 - LayerNorm (the current Python reference uses it) and RMSNorm (a candidate alternative).
-- Causal self-attention forward on a small deterministic fixture.
-- FP16 input/compute support and accuracy versus FP32, if shader-f16 is available.
+- Causal self-attention forward on a small deterministic single-head fixture.
+- FP16 storage/input matmul with FP32 accumulation and numerical comparison, only when shader-f16 is available and enabled. This does not benchmark general FP16 ALU throughput.
 - A one-step tiny linear-layer training path computes forward output, MSE gradient, weight/bias gradients and SGD update on GPU, and compares each against CPU reference.
-- A packed signed-INT8 matrix kernel reports quantization error and theoretical input-weight size reduction; the FP16 probe is enabled only when shader-f16 is advertised and enabled.
+- A packed signed-INT8 matrix kernel reports kernel parity, quantization error versus FP32 and theoretical input-weight size reduction.
 - These are primitive/feasibility tests, not proof that a complete decoder or Transformer backward pass has been ported. There is no complete multi-head, multi-layer Transformer forward/backward test in this survey.
 
 ### E. Training feasibility
