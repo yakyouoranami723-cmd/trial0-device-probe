@@ -82,17 +82,8 @@ runButton.addEventListener("click",async()=>{
  try{
   const file=fileInput.files[0];
   const raw=await file.arrayBuffer();
-  bar.style.width="24%";
   const loaded=await window.ZerochiCheckpointFormat.parseCheckpoint(raw);
-  const tokenizer=new window.ZerochiByteBPETokenizer.ByteBPETokenizer.constructor;
- }catch(error){
-  // The main execution path below uses the public tokenizer constructor.
- }
- try{
-  const file=fileInput.files[0];
-  const raw=await file.arrayBuffer();
-  const loaded=await window.ZerochiCheckpointFormat.parseCheckpoint(raw);
-  const Tokenizer=window.ZerochiByteBPETokenizer.ByteBPETokenizer;
+  const Tokenizer=window.ZerochiByteBPETokenizer;
   const tokenizer=Tokenizer.fromJSON(loaded.manifest.tokenizer);
   const prompt=promptInput.value.trim()||"こんにちは";
   const ids=tokenPrompt(tokenizer,prompt,loaded.manifest.model_config.block_size);
@@ -114,7 +105,7 @@ runButton.addEventListener("click",async()=>{
   }
   report.generatedAt=new Date().toISOString();
   report.environment={
-   userAgent:navigator.userAgent,secureContext:isSecureContext,
+   userAgent:navigator.userAgent,secureContext:window.isSecureContext===true,
    standalone:matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,
    visibilityState:document.visibilityState,hardwareConcurrency:navigator.hardwareConcurrency||null
   };
