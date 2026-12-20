@@ -62,8 +62,13 @@ const runButton = document.getElementById("run");
 const statusNode = document.getElementById("status");
 const resultNode = document.getElementById("result");
 let worker = null;
+let timeoutId = null;
 
 function stopWorker() {
+  if (timeoutId !== null) {
+    clearTimeout(timeoutId);
+    timeoutId = null;
+  }
   if (worker) {
     worker.terminate();
     worker = null;
@@ -124,6 +129,14 @@ runButton.addEventListener("click", () => {
     runButton.disabled = false;
     stopWorker();
   };
+
+  timeoutId = setTimeout(() => {
+    statusNode.textContent = "タイムアウト：15秒以内にWorkerから応答がありませんでした";
+    statusNode.className = "status fail";
+    resultNode.textContent = "SafariのWebGPU Worker実行が停止した可能性があります。画面を再読み込みして再試行してください。";
+    runButton.disabled = false;
+    stopWorker();
+  }, 15000);
 
   worker.postMessage({ type: "run" });
 });
