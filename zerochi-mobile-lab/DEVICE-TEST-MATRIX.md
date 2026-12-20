@@ -218,3 +218,8 @@ The diagnostic mirrors the project-owned Python decoder's forward structure:
 Default diagnostic dimensions: sequence 16, width 96, heads 4, FFN hidden 384, vocabulary 384, two layers. The test uses deterministic synthetic weights and token IDs. Every intermediate output is copied from GPU to a staging buffer and compared with a separate CPU implementation. The browser test batches all compute dispatches and stage readbacks into one command encoder to reduce repeated submission overhead.
 
 This is still an evaluation-mode forward-only test, not trained model inference, model checkpoint import, training/backpropagation, Adam, KV-cache decoding, or dialogue-quality testing. The small CPU regression suite verifies fixture determinism, stage count and finite logits, causal prefix invariance under a changed future token, output shape handling, and invalid dimension rejection. CI success is source/CPU validation only; WGSL must be confirmed on the actual iPhone.
+
+
+### Source/CPU CI check for the new full-decoder diagnostic
+
+GitHub Actions run #152 / 50625022152 passed on commit 5ff5f71fdfbe50bca515650c0b29d5e43fe7e5ee. This includes module and HTML script syntax, deterministic fixture/stage/logit tests, causal-prefix invariance, existing Node/Python regression checks and tokenizer smoke. It is not Safari/WebGPU shader validation; the new page still requires one target-iPhone run.
