@@ -306,3 +306,24 @@ The user's first consolidated iPhone report showed:
 - A complete one-TransformerBlock forward test is now added at sequence 64 / width 96 / 4 heads / head dimension 24 / FFN width 384. It checks each stage against a CPU reference with deterministic synthetic weights. This is not a full multi-layer decoder and does not test Transformer backpropagation.
 
 GitHub Actions run #137 passed on 2026-12-20 for commit 18e24c44914f9a5ebe4d0e36a1086f8dbe75a842. Browser script syntax checks, Node tests (including browser/Python tokenizer parity), Python compilation, the Python regression suite, and tokenizer smoke test all succeeded. This is source/CI verification only; it does not execute Safari WGSL shaders. A fresh iPhone run is still required for the corrected GPU training shader, IndexedDB cleanup, packed dot4 kernel, and full-block forward parity.
+
+
+## Consolidated iPhone survey — actual result and follow-up (2026-12-20)
+
+The user successfully completed the consolidated device-capability-survey.html run on the target iPhone. The actual JSON report timestamp is 2026-12-20T12:18:44.330Z. It was run in a Safari 26.6 tab on iPhone / iOS 18_7, not the installed PWA or production Trial Zero origin (standalone=false; no service-worker controller; preview origin only).
+
+Confirmed:
+- Main-thread WebGPU worked on an Apple non-fallback adapter; 15/15 model-shaped matmul/workgroup parity checks passed; tiled 16x16 matmul passed.
+- GPU primitive kernels passed for GELU, softmax, LayerNorm, RMSNorm, embedding gather, small causal attention, and SGD update.
+- Tiny GPU linear-layer training step passed forward, MSE gradient, weight/bias gradients and updated parameter comparisons against CPU.
+- FP16 storage-input kernel passed; packed INT8 and dot4I8Packed kernels passed. Quantization error is separate from kernel parity.
+- DedicatedWorker WebGPU passed an exact small matrix multiply.
+- WASM scalar and SIMD arithmetic passed; SharedArrayBuffer and WASM threads were unavailable in this context.
+- Browser byte-BPE round trips/manifest succeeded on the tiny synthetic fixture; measured encode throughput was ~8,333 short texts/s, but tokens were not consistently fewer than code points.
+- IndexedDB 512 KiB write/read/checksum/delete and Cache Storage temporary write/read/delete passed.
+- Gzip round-trip passed, but synthetic FP32-like weights compressed only to 92.65%; synthetic INT8-like bytes expanded slightly to 100.28%. Do not assume gzip materially shrinks model weights.
+- Storage quota estimate was ~41.2 GB with 22 bytes usage for the preview origin. This is not a RAM measurement; deviceMemory was unavailable.
+
+The only failing primitive was transformerBlockForward, with WGSL error unresolved identifier p. Inspection found the GELU shader used p.dims.x without declaring the uniform at binding 2, while dispatch already supplied pGelu there. Fixed by adding the uniform declaration on commit 36416f3b884b0c9c3e7827c71c00ed6b617aa780. All four JavaScript source files passed syntax parsing afterward, but the corrected WGSL shader still requires a fresh iPhone run.
+
+Next target-device gate: rerun the same consolidated survey once from the updated immutable preview URL, specifically confirm summary.transformerBlockForwardPassed === true and primitives.transformerBlockForward.status === "passed". Do not repeat prior individual primitive tests unless a regression occurs. After that, the next major device gate is multi-block decoder forward parity; later work is Transformer backward/Adam, end-to-end inference and sustained runtime behavior. Production PWA compatibility remains untested.
