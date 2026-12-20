@@ -73,3 +73,21 @@ A falling training loss does not prove natural Japanese or good conversation. Th
 - If iOS suspends the page, no background training is promised. The app asks the worker to pause and saves checkpoints at regular intervals.
 - A force-quit may interrupt the current short chunk; the last completed checkpoint should be restored on next open.
 - Safari / PWA behavior must be validated on the actual device. A navigator.gpu object does not prove a given framework or model is compatible with its WebGPU implementation.
+
+
+## Deterministic conversation shell
+
+A separate page, conversation.html, loads dialogue-engine.js. It provides a small Japanese dialogue manager for greetings, acknowledgements, topic tracking, follow-up references, clarification, and temporary session notes. It uses authored response templates and explicit state; it does not load or train an LLM, answer open-domain facts, or persist personal information. It is a way to test the conversation-control layer independently while the from-scratch language model is still a tiny character predictor.
+
+Open the mobile conversation page through the same HTTPS preview origin:
+https://raw.githack.com/yakyouoranami723-cmd/trial0-device-probe/zerochi-from-scratch-foundation-v0.1/zerochi-mobile-lab/conversation.html
+
+Try a short sequence such as:
+1. おはよう
+2. 今日はライブで音響を担当した
+3. 転換が大変だった
+4. それって何？
+5. 覚えて：次の練習は金曜日
+6. 何を覚えてる？
+
+The session notes exist only in the page's JavaScript memory and disappear on reload/close. This is not connected to Trial Zero's encrypted memory.
