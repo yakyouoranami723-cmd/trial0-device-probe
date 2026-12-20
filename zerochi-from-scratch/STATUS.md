@@ -158,3 +158,22 @@ Current limitation:
 - The current Python Transformer remains a small development/reference architecture; no pretrained weights are used.
 - No new corpus is included and no private Trial Zero history is used.
 - The GPU probe's result is unknown until the iPhone runs it.
+
+
+## Japanese conversation dataset adapter and source audit (2026-12-20)
+
+Added prepare_oasst1_ja.py:
+- Reads a local JSON array or JSONL export; it does not download the 139 MB dataset itself.
+- Reconstructs root-to-leaf conversation paths from message_id/parent_id/message_tree_id.
+- Maps OASST prompter to user and assistant to assistant.
+- Uses text_ja only; it never falls back to the source-language text field.
+- Prunes failed-translation nodes and their descendants, skips orphaned/unsupported/empty rows, and only writes paths ending in an assistant turn.
+- Caps message depth and paths per message tree, preserves message_tree_id as group_id so branches cannot leak across train/validation/test splits.
+- Writes source file SHA-256 in its conversion report.
+- Regression tests cover branching paths, failed-translation pruning, Japanese-only text and incomplete user-ending paths.
+
+External source review:
+- OpenAssistant/oasst1 and kunishou/oasst1-89k-ja dataset cards both currently declare Apache-2.0; the Japanese translation card shows 88,838 rows and a 139 MB JSON file and explicitly documents ng_translation. This is the first candidate for conversation SFT after sample inspection and exact revision pinning.
+- The Multi-Relational Multi-Party Chat Corpus is now marked HOLD: its Hugging Face card says CC-BY-SA-4.0 but its dataset loading script declares CC BY-ND 4.0. No training use until clarified. The source also prohibits speaker identification and impersonation; personality/persona/demographic data is excluded from the project plan.
+
+The data adapters and split guards are source-code tested only; no external corpus has been inserted into model weights. The OpenAssistant file has not yet been downloaded or ingested.
