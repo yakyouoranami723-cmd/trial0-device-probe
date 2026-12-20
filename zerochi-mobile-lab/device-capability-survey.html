@@ -1298,6 +1298,268 @@ async function runBufferLadder(device,adapterLimits){
   }
   return out;
 }
+function scaleArray(values,scale){
+  const out=new Float32Array(values.length);
+  for(let i=0;i<values.length;i++)out[i]=values[i]*scale;
+  return out;
+}
+function cpuLinearLayer(x,w,b,rows,inputWidth,outputWidth){
+  const out=new Float32Array(rows*outputWidth);
+  for(let row=0;row<rows;row++)for(let col=0;col<outputWidth;col++){
+    let sum=b[col];
+    for(let inner=0;inner<inputWidth;inner++)sum+=x[row*inputWidth+inner]*w[inner*outputWidth+col];
+    out[row*outputWidth+col]=sum;
+  }
+  return out;
+}
+function cpuLayerNorm(x,gamma,beta,rows,width){
+  const out=new Float32Array(x.length),epsilon=1e-5;
+  for(let row=0;row<rows;row++){
+    let mean=0;
+    for(let col=0;col<width;col++)mean+=x[row*width+col];
+    mean/=width;
+    let variance=0;
+    for(let col=0;col<width;col++){const delta=x[row*width+col]-mean;variance+=delta*delta;}
+    variance/=width;
+    const inv=1/Math.sqrt(variance+epsilon);
+    for(let col=0;col<width;col++)out[row*width+col]=(x[row*width+col]-mean)*inv*gamma[col]+beta[col];
+  }
+  return out;
+}
+function erfApproxCpu(value){
+  const sign=value>=0?1:-1,a=Math.abs(value),t=1/(1+0.3275911*a);
+  const polynomial=((((1.061405429*t-1.453152027)*t+1.421413741)*t-0.284496736)*t+0.254829592);
+  return sign*(1-polynomial*t*Math.exp(-a*a));
+}
+function cpuGeluExactApprox(x){
+  const out=new Float32Array(x.length);
+  for(let i=0;i<x.length;i++)out[i]=0.5*x[i]*(1+erfApproxCpu(x[i]*0.7071067811865476));
+  return out;
+}
+function cpuResidual(a,b){
+  const out=new Float32Array(a.length);
+  for(let i=0;i<a.length;i++)out[i]=a[i]+b[i];
+  return out;
+}
+function cpuCausalMultiHeadAttention(qkv,sequence,width,heads){
+  const headDim=width/heads,out=new Float32Array(sequence*width),scale=1/Math.sqrt(headDim);
+  for(let row=0;row<sequence;row++)for(let head=0;head<heads;head++){
+    const scores=new Float32Array(row+1);
+    let max=-Infinity;
+    for(let key=0;key<=row;key++){
+      let dot=0;
+      for(let d=0;d<headDim;d++){
+        const qi=row*3*width+head*headDim+d;
+        const ki=key*3*width+width+head*headDim+d;
+        dot+=qkv[qi]*qkv[ki];
+      }
+      scores[key]=dot*scale;max=Math.max(max,scores[key]);
+    }
+    let denom=0;
+    for(let key=0;key<=row;key++){scores[key]=Math.exp(scores[key]-max);denom+=scores[key];}
+    for(let d=0;d<headDim;d++){
+      let total=0;
+      for(let key=0;key<=row;key++){
+        const vi=key*3*width+2*width+head*headDim+d;
+        total+=(scores[key]/denom)*qkv[vi];
+      }
+      out[row*width+head*headDim+d]=total;
+    }
+  }
+  return out;
+}
+async function runTransformerBlockForward(device){
+  const sequence=8,width=96,heads=4,headDim=width/heads,hidden=width*4;
+  const x=scaleArray(makeData(sequence*width,3101),0.5);
+  const qkvW=scaleArray(makeData(width*3*width,3102),0.035),qkvB=scaleArray(makeData(3*width,3103),0.01);
+  const attnW=scaleArray(makeData(width*width,3104),0.035),attnB=scaleArray(makeData(width,3105),0.01);
+  const ln1G=new Float32Array(width),ln1B=scaleArray(makeData(width,3106),0.01);
+  const ln2G=new Float32Array(width),ln2B=scaleArray(makeData(width,3107),0.01);
+  for(let i=0;i<width;i++){ln1G[i]=1+makeData(width,3108)[i]*0.01;ln2G[i]=1+makeData(width,3109)[i]*0.01;}
+  const ffnUpW=scaleArray(makeData(width*hidden,3110),0.025),ffnUpB=scaleArray(makeData(hidden,3111),0.01);
+  const ffnDownW=scaleArray(makeData(hidden*width,3112),0.025),ffnDownB=scaleArray(makeData(width,3113),0.01);
+
+  const cpuNorm1=cpuLayerNorm(x,ln1G,ln1B,sequence,width);
+  const cpuQkv=cpuLinearLayer(cpuNorm1,qkvW,qkvB,sequence,width,3*width);
+  const cpuAttention=cpuCausalMultiHeadAttention(cpuQkv,sequence,width,heads);
+  const cpuProjection=cpuLinearLayer(cpuAttention,attnW,attnB,sequence,width,width);
+  const cpuResidual1=cpuResidual(x,cpuProjection);
+  const cpuNorm2=cpuLayerNorm(cpuResidual1,ln2G,ln2B,sequence,width);
+  const cpuUp=cpuLinearLayer(cpuNorm2,ffnUpW,ffnUpB,sequence,width,hidden);
+  const cpuGelu=cpuGeluExactApprox(cpuUp);
+  const cpuDown=cpuLinearLayer(cpuGelu,ffnDownW,ffnDownB,sequence,hidden,width);
+  const cpuFinal=cpuResidual(cpuResidual1,cpuDown);
+
+  const buffers=[];
+  const track=buffer=>{buffers.push(buffer);return buffer;};
+  const xB=track(inputBuffer(device,x));
+  const qkvWB=track(inputBuffer(device,qkvW)),qkvBB=track(inputBuffer(device,qkvB));
+  const attnWB=track(inputBuffer(device,attnW)),attnBB=track(inputBuffer(device,attnB));
+  const ln1GB=track(inputBuffer(device,ln1G)),ln1BB=track(inputBuffer(device,ln1B));
+  const ln2GB=track(inputBuffer(device,ln2G)),ln2BB=track(inputBuffer(device,ln2B));
+  const upWB=track(inputBuffer(device,ffnUpW)),upBB=track(inputBuffer(device,ffnUpB));
+  const downWB=track(inputBuffer(device,ffnDownW)),downBB=track(inputBuffer(device,ffnDownB));
+
+  const newOutput=(length)=>track(device.createBuffer({size:length*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}));
+  const norm1B=newOutput(sequence*width),qkvB=newOutput(sequence*3*width),attentionB=newOutput(sequence*width);
+  const projectionB=newOutput(sequence*width),residual1B=newOutput(sequence*width);
+  const norm2B=newOutput(sequence*width),upB=newOutput(sequence*hidden),geluB=newOutput(sequence*hidden);
+  const downB=newOutput(sequence*width),finalB=newOutput(sequence*width);
+  const pLinear1=track(uniformBuffer(device,[sequence,3*width,width,0]));
+  const pLinear2=track(uniformBuffer(device,[sequence,width,width,0]));
+  const pLinearUp=track(uniformBuffer(device,[sequence,hidden,width,0]));
+  const pLinearDown=track(uniformBuffer(device,[sequence,width,hidden,0]));
+  const pNorm=track(uniformBuffer(device,[sequence,width,0,0]));
+  const pAttn=track(uniformBuffer(device,[sequence,width,heads,headDim]));
+  const pResidual=track(uniformBuffer(device,[sequence*width,0,0,0]));
+  const pGelu=track(uniformBuffer(device,[sequence*hidden,0,0,0]));
+
+  const normCode=[
+    "struct P{dims:vec4<u32>,};",
+    "@group(0) @binding(0) var<storage,read> x:array<f32>;",
+    "@group(0) @binding(1) var<storage,read> gamma:array<f32>;",
+    "@group(0) @binding(2) var<storage,read> beta:array<f32>;",
+    "@group(0) @binding(3) var<storage,read_write> y:array<f32>;",
+    "@group(0) @binding(4) var<uniform> p:P;",
+    "@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let row=gid.x;if(row>=p.dims.x){return;}let width=p.dims.y;var mean=0.0;",
+    "for(var c=0u;c<width;c=c+1u){mean=mean+x[row*width+c];}mean=mean/f32(width);",
+    "var variance=0.0;for(var c=0u;c<width;c=c+1u){let z=x[row*width+c]-mean;variance=variance+z*z;}",
+    "variance=variance/f32(width);let inv=inverseSqrt(variance+0.00001);",
+    "for(var c=0u;c<width;c=c+1u){y[row*width+c]=(x[row*width+c]-mean)*inv*gamma[c]+beta[c];}}"
+  ].join("\n");
+  const linearCode=[
+    "struct P{dims:vec4<u32>,};",
+    "@group(0) @binding(0) var<storage,read> x:array<f32>;",
+    "@group(0) @binding(1) var<storage,read> w:array<f32>;",
+    "@group(0) @binding(2) var<storage,read> b:array<f32>;",
+    "@group(0) @binding(3) var<storage,read_write> y:array<f32>;",
+    "@group(0) @binding(4) var<uniform> p:P;",
+    "@compute @workgroup_size(8,8,1) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let row=gid.y;let col=gid.x;let rows=p.dims.x;let outWidth=p.dims.y;let inWidth=p.dims.z;",
+    "if(row>=rows||col>=outWidth){return;}var sum=b[col];",
+    "for(var k=0u;k<inWidth;k=k+1u){sum=sum+x[row*inWidth+k]*w[k*outWidth+col];}",
+    "y[row*outWidth+col]=sum;}"
+  ].join("\n");
+  const attentionCode=[
+    "struct P{dims:vec4<u32>,};",
+    "@group(0) @binding(0) var<storage,read> qkv:array<f32>;",
+    "@group(0) @binding(1) var<storage,read_write> out:array<f32>;",
+    "@group(0) @binding(2) var<uniform> p:P;",
+    "@compute @workgroup_size(8,8,1) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let row=gid.y;let col=gid.x;let seq=p.dims.x;let width=p.dims.y;let heads=p.dims.z;let hd=p.dims.w;",
+    "if(row>=seq||col>=width){return;}let head=col/hd;let d=col%hd;let scale=inverseSqrt(f32(hd));",
+    "var maxScore=-3.402823e38;",
+    "for(var key=0u;key<=row;key=key+1u){var dotValue=0.0;",
+    "for(var t=0u;t<hd;t=t+1u){dotValue=dotValue+qkv[row*3u*width+head*hd+t]*qkv[key*3u*width+width+head*hd+t];}",
+    "maxScore=max(maxScore,dotValue*scale);}",
+    "var denom=0.0;var weightedValue=0.0;",
+    "for(var key=0u;key<=row;key=key+1u){var dotValue=0.0;",
+    "for(var t=0u;t<hd;t=t+1u){dotValue=dotValue+qkv[row*3u*width+head*hd+t]*qkv[key*3u*width+width+head*hd+t];}",
+    "let weight=exp(dotValue*scale-maxScore);denom=denom+weight;",
+    "weightedValue=weightedValue+weight*qkv[key*3u*width+2u*width+head*hd+d];}",
+    "out[row*width+col]=weightedValue/denom;}"
+  ].join("\n");
+  const residualCode=[
+    "struct P{dims:vec4<u32>,};",
+    "@group(0) @binding(0) var<storage,read> a:array<f32>;",
+    "@group(0) @binding(1) var<storage,read> b:array<f32>;",
+    "@group(0) @binding(2) var<storage,read_write> out:array<f32>;",
+    "@group(0) @binding(3) var<uniform> p:P;",
+    "@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3<u32>){let i=gid.x;if(i<p.dims.x){out[i]=a[i]+b[i];}}"
+  ].join("\n");
+  const geluCode=[
+    "struct P{dims:vec4<u32>,};",
+    "@group(0) @binding(0) var<storage,read> x:array<f32>;",
+    "@group(0) @binding(1) var<storage,read_write> y:array<f32>;",
+    "fn erfApprox(value:f32)->f32{let sign=select(-1.0,1.0,value>=0.0);let a=abs(value);let t=1.0/(1.0+0.3275911*a);",
+    "let poly=(((1.061405429*t-1.453152027)*t+1.421413741)*t-0.284496736)*t+0.254829592;",
+    "return sign*(1.0-poly*t*exp(-a*a));}",
+    "@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3<u32>){let i=gid.x;if(i<p.dims.x){let v=x[i];y[i]=0.5*v*(1.0+erfApprox(v*0.70710678118));}}"
+  ].join("\n");
+
+  try{
+    const normPipeline=await createPipeline(device,normCode,"transformer-block-layernorm");
+    const linearPipeline=await createPipeline(device,linearCode,"transformer-block-linear");
+    const attentionPipeline=await createPipeline(device,attentionCode,"transformer-block-causal-attention");
+    const residualPipeline=await createPipeline(device,residualCode,"transformer-block-residual");
+    const geluPipeline=await createPipeline(device,geluCode,"transformer-block-gelu");
+
+    await dispatch(device,normPipeline,[
+      {binding:0,resource:{buffer:xB}},{binding:1,resource:{buffer:ln1GB}},
+      {binding:2,resource:{buffer:ln1BB}},{binding:3,resource:{buffer:norm1B}},
+      {binding:4,resource:{buffer:pNorm}}
+    ],sequence);
+    await dispatch(device,linearPipeline,[
+      {binding:0,resource:{buffer:norm1B}},{binding:1,resource:{buffer:qkvWB}},
+      {binding:2,resource:{buffer:qkvBB}},{binding:3,resource:{buffer:qkvB}},
+      {binding:4,resource:{buffer:pLinear1}}
+    ],Math.ceil(3*width/8),Math.ceil(sequence/8));
+    await dispatch(device,attentionPipeline,[
+      {binding:0,resource:{buffer:qkvB}},{binding:1,resource:{buffer:attentionB}},
+      {binding:2,resource:{buffer:pAttn}}
+    ],Math.ceil(width/8),Math.ceil(sequence/8));
+    await dispatch(device,linearPipeline,[
+      {binding:0,resource:{buffer:attentionB}},{binding:1,resource:{buffer:attnWB}},
+      {binding:2,resource:{buffer:attnBB}},{binding:3,resource:{buffer:projectionB}},
+      {binding:4,resource:{buffer:pLinear2}}
+    ],Math.ceil(width/8),Math.ceil(sequence/8));
+    await dispatch(device,residualPipeline,[
+      {binding:0,resource:{buffer:xB}},{binding:1,resource:{buffer:projectionB}},
+      {binding:2,resource:{buffer:residual1B}},{binding:3,resource:{buffer:pResidual}}
+    ],Math.ceil(sequence*width/64));
+    await dispatch(device,normPipeline,[
+      {binding:0,resource:{buffer:residual1B}},{binding:1,resource:{buffer:ln2GB}},
+      {binding:2,resource:{buffer:ln2BB}},{binding:3,resource:{buffer:norm2B}},
+      {binding:4,resource:{buffer:pNorm}}
+    ],sequence);
+    await dispatch(device,linearPipeline,[
+      {binding:0,resource:{buffer:norm2B}},{binding:1,resource:{buffer:upWB}},
+      {binding:2,resource:{buffer:upBB}},{binding:3,resource:{buffer:upB}},
+      {binding:4,resource:{buffer:pLinearUp}}
+    ],Math.ceil(hidden/8),Math.ceil(sequence/8));
+    await dispatch(device,geluPipeline,[
+      {binding:0,resource:{buffer:upB}},{binding:1,resource:{buffer:geluB}},
+      {binding:2,resource:{buffer:pGelu}}
+    ],Math.ceil(sequence*hidden/64));
+    await dispatch(device,linearPipeline,[
+      {binding:0,resource:{buffer:geluB}},{binding:1,resource:{buffer:downWB}},
+      {binding:2,resource:{buffer:downBB}},{binding:3,resource:{buffer:downB}},
+      {binding:4,resource:{buffer:pLinearDown}}
+    ],Math.ceil(width/8),Math.ceil(sequence/8));
+    await dispatch(device,residualPipeline,[
+      {binding:0,resource:{buffer:residual1B}},{binding:1,resource:{buffer:downB}},
+      {binding:2,resource:{buffer:finalB}},{binding:3,resource:{buffer:pResidual}}
+    ],Math.ceil(sequence*width/64));
+
+    const stageResults={};
+    const checks=[
+      ["layerNorm1",norm1B,cpuNorm1],
+      ["qkvProjection",qkvB,cpuQkv],
+      ["causalMultiHeadAttention",attentionB,cpuAttention],
+      ["attentionProjection",projectionB,cpuProjection],
+      ["residual1",residual1B,cpuResidual1],
+      ["layerNorm2",norm2B,cpuNorm2],
+      ["ffnUp",upB,cpuUp],
+      ["gelu",geluB,cpuGelu],
+      ["ffnDown",downB,cpuDown],
+      ["finalResidual",finalB,cpuFinal]
+    ];
+    for(const [name,buffer,expected] of checks){
+      const data=await readBuffer(device,buffer,expected.byteLength);
+      stageResults[name]=compareArrays(new Float32Array(data),expected,0.002,0.002);
+    }
+    const allPassed=Object.values(stageResults).every(item=>item.passed===true);
+    return {
+      status:allPassed?"passed":"failed",passed:allPassed,
+      architecture:"one decoder TransformerBlock in evaluation mode; batch=1; no dropout",
+      shape:{sequence,width,heads,headDim,ffnHidden:hidden},
+      pipelineStages:Object.keys(stageResults),
+      stageResults,
+      note:"The block uses deterministic synthetic weights and inputs. GELU uses a high-accuracy erf approximation. This is one-block forward parity, not a complete multi-layer decoder, backward pass, or trained model."
+    };
+  }finally{destroyAll(buffers);}
+}
 async function runWebGpu(){
   if(!navigator.gpu)return {status:"unsupported",reason:"navigator.gpu is absent"};
   const t=now();
@@ -1364,7 +1626,8 @@ async function runWebGpu(){
       ["embeddingGather",()=>runEmbedding(device)],
       ["causalAttention",()=>runCausalAttention(device)],
       ["sgdUpdate",()=>runSgdUpdate(device)],
-      ["tinyTrainingStep",()=>runTinyTrainingStep(device)]
+      ["tinyTrainingStep",()=>runTinyTrainingStep(device)],
+      ["transformerBlockForward",()=>runTransformerBlockForward(device)]
     ];
     for(const [key,fn] of primitiveTests){
       try{output.primitives[key]=await fn();}
@@ -1425,6 +1688,7 @@ async function runAll(){
     gpuMatmulCases:gpu.matmul?gpu.matmul.length:0,
     gpuMatmulAllPassed:Boolean(gpu.matmul&&gpu.matmul.length&&gpu.matmul.every(x=>x.passed===true)),
     primitiveResultsPassed:Boolean(gpu.primitives&&Object.keys(gpu.primitives).length&&Object.values(gpu.primitives).every(x=>x.passed===true||x.status==="passed")),
+    transformerBlockForwardPassed:Boolean(gpu.primitives&&gpu.primitives.transformerBlockForward&&gpu.primitives.transformerBlockForward.passed===true),
     gpuF16Status:gpu.fp16&&gpu.fp16.status,
     gpuF16KernelPassed:Boolean(gpu.fp16&&gpu.fp16.passed===true),
     gpuInt8PackedKernelPassed:Boolean(gpu.quantizedInt8&&gpu.quantizedInt8.status==="passed"),
