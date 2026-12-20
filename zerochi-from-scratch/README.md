@@ -51,7 +51,8 @@ These are debugging settings, **not** a final architecture recommendation.
 - prepare_chat_data.py: checks conversation records, deduplicates exact repeats, records source/license/revision/attribution/input checksum, and splits by conversation group.
 - data/CORPUS-RESEARCH.md: Japanese language/dialogue corpus candidates and rights/quality caveats.
 - New tests cover corpus and split integrity.
-- `chat.py`: chat prompt/inference entry point for an SFT checkpoint.
+- `chat.py`: interactive single-turn inference entry point for an SFT checkpoint.
+- `eval_chat.py`: held-out test-set loss and generated/reference comparison; never trains on test data.
 - `generate.py`: raw next-token inference smoke test.
 - `tests/test_smoke.py`: tokenizer, gradient, generation and SFT-window tests.
 - `data/smoke_test.txt`: original, synthetic Japanese text used only to verify the pipeline.
