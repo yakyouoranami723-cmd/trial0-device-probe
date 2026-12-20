@@ -340,7 +340,13 @@ self.onmessage = async event => {
       const splitAt = Math.max(2, Math.min(shuffled.length - 1, Math.floor(shuffled.length * 0.85)));
       const trainLines = shuffled.slice(0, splitAt);
       const validationLines = shuffled.slice(splitAt);
-      model = createModel(lines, Number(message.seed) || 20261220);
+      if (message.resumeCheckpoint) {
+        const restored = toModelObject(message.resumeCheckpoint);
+        validateModel(restored);
+        model = restored;
+      } else {
+        model = createModel(lines, Number(message.seed) || 20261220);
+      }
       const map = new Map(model.vocab.map((token, id) => [token, id]));
       const examples = makeExamples(trainLines, map);
       const validation = makeExamples(validationLines, map);
