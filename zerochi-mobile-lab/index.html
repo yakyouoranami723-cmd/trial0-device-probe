@@ -333,7 +333,7 @@ function createWorker() {
         case "checkpoint":
           latestCheckpoint = message.checkpoint;
           queueCheckpoint(latestCheckpoint);
-          $("generate").disabled = false;
+          $("generate").disabled = running || !latestCheckpoint;
           break;
         case "complete":
         case "paused":
@@ -399,15 +399,20 @@ $("prepare").addEventListener("click",()=>{
     if (latestCheckpoint) {
       const known = new Set(latestCheckpoint.vocab.slice(3));
       const newChars = new Set(Array.from(text).filter(ch=>!known.has(ch)));
-      if (newChars.size) {
-        const resume = confirm("保存済みモデルにない文字が " + newChars.size +
-          " 種類あります。未知文字はUNKとして扱って学習を再開しますか？\nキャンセルすると新しい初期モデルを作ります。");
-        if (resume) {
-          worker.postMessage({type:"prepare",text,resumeCheckpoint:latestCheckpoint});
-          setStatus("trainStatus","保存済みモデルを引き継いで学習データを準備中…");
-          return;
-        }
-      }
+      const resume = confirm(
+        "保存済みモデル（累計 " + latestCheckpoint.trainedSteps + " step）から学習を再開しますか？\\n" +
+        (newChars.size ? "このデータには未登録文字が " + newChars.size + " 種類あり、UNKとして扱います。\\n" : "") +
+        "キャンセルすると新しいランダム初期モデルを作ります。"
+      );
+      worker.postMessage({type:"prepare",text,resumeCheckpoint:resume ? latestCheckpoint : null});
+      prepared = false;
+      $("train").disabled = true;
+      $("generate").disabled = true;
+      $("progressBar").style.width = "0%";
+      $("progressText").textContent = resume ? "保存モデルを準備中" : "新規モデル初期化中";
+      setStatus("trainStatus",resume ? "保存済み重みを引き継いで学習データを準備中…" : "新規モデルをランダム初期化しています…");
+      appendLog("PREPARE requested lines=" + lines.length + " resume=" + Boolean(resume));
+      return;
     }
     worker.postMessage({type:"prepare",text});
     prepared = false;
@@ -499,8 +504,8 @@ async function boot() {
     if (existing) {
       latestCheckpoint=existing;
       $("checkpointStatus").textContent="保存済みあり · step "+existing.trainedSteps;
-      $("generate").disabled=false;
-      $("save").disabled=false;
+      ensureWorker();
+      worker.postMessage({type:"load",checkpoint:existing});
     } else {
       $("checkpointStatus").textContent="保存なし";
     }
