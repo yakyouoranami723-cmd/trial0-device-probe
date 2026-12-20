@@ -24,7 +24,7 @@ p{margin:7px 0}.small{font-size:12px;color:var(--muted)}.muted{color:var(--muted
 .metric{background:#0d1a21;border:1px solid #2a434e;border-radius:11px;padding:9px;min-width:0}
 .metric .label{font-size:11px;color:var(--muted)}.metric .value{font-size:15px;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #29424d}.row:last-child{border:0}
-button{appearance:none;border:1px solid #66bca5;background:#176a59;color:#fff;border-radius:12px;padding:12px 13px;min-height:48px;width:100%;font:700 14px/1.3 inherit;cursor:pointer;margin:5px 0;touch-action:manipulation}
+button{appearance:none;border:1px solid #66bca5;background:#176a59;color:#fff;border-radius:12px;padding:12px 13px;min-height:48px;width:100%;font:700 14px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:pointer;margin:5px 0;touch-action:manipulation}
 button.secondary{background:#284653;border-color:#547683}button.pause{background:#5b4927;border-color:#a38752}button.danger{background:#56333a;border-color:#93616a}
 button:disabled{opacity:.4;cursor:default}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
@@ -404,7 +404,9 @@ $("prepare").addEventListener("click",()=>{
         (newChars.size ? "このデータには未登録文字が " + newChars.size + " 種類あり、UNKとして扱います。\\n" : "") +
         "キャンセルすると新しいランダム初期モデルを作ります。"
       );
-      worker.postMessage({type:"prepare",text,resumeCheckpoint:resume ? latestCheckpoint : null});
+      const resumeCheckpoint = resume ? latestCheckpoint : null;
+      latestCheckpoint = resumeCheckpoint;
+      worker.postMessage({type:"prepare",text,resumeCheckpoint});
       prepared = false;
       $("train").disabled = true;
       $("generate").disabled = true;
