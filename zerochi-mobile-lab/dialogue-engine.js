@@ -183,7 +183,7 @@
       state.previousUserMessage = userMessage;
       state.previousAssistantMessage = message;
       state.lastIntent = intent;
-      if (nextQuestion) state.pendingQuestion = nextQuestion;
+      state.pendingQuestion = nextQuestion || null;
       return result(intent, message);
     }
 
@@ -211,4 +211,4 @@
   }
 
   root.ZerochiDialogue = Object.freeze({ createDialogueManager, normalize });
-})(typeof self !== "undefined" ? self : window);
+})(typeof self !== "undefined" ? self : (typeof window !== "undefined" ? window : globalThis));
