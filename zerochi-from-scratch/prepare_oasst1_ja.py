@@ -84,9 +84,9 @@ def convert_rows(
         role_raw = str(row.get("role") or "").strip().lower()
         role_map = {"prompter": "user", "user": "user", "assistant": "assistant"}
         role = role_map.get(role_raw)
+        # Never fall back to the source-language text field: it may be English
+        # or another language. This converter is specifically for Japanese text.
         content = row.get("text_ja")
-        if not isinstance(content, str) or not content.strip():
-            content = row.get("text")
         if is_failed_translation(row.get("ng_translation")):
             stats["rows_failed_translation"] += 1
             continue
@@ -151,8 +151,10 @@ def convert_rows(
                 child_ids = []
 
             if not child_ids:
-                if any(item["role"] == "user" for item in next_path) and any(
-                    item["role"] == "assistant" for item in next_path
+                if (
+                    next_path[-1]["role"] == "assistant"
+                    and any(item["role"] == "user" for item in next_path)
+                    and any(item["role"] == "assistant" for item in next_path)
                 ):
                     output.append({
                         "id": f"{tree_id}:{message_id}",
@@ -182,7 +184,8 @@ def main() -> None:
     parser.add_argument("--max-paths-per-tree", type=int, default=48)
     args = parser.parse_args()
 
-    rows = read_rows(Path(args.input))
+    input_path = Path(args.input)
+    rows = read_rows(input_path)
     conversations, stats = convert_rows(
         rows,
         max_messages_per_path=args.max_messages_per_path,
@@ -197,6 +200,8 @@ def main() -> None:
         encoding="utf-8",
     )
     stats["conversations_written"] = len(conversations)
+    stats["input_file_sha256"] = __import__("hashlib").sha256(input_path.read_bytes()).hexdigest()
+    stats["input_file"] = str(input_path)
     stats["output_file"] = str(destination)
     print(json.dumps(stats, ensure_ascii=False, indent=2))
 
