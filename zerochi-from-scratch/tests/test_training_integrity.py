@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from train import split_documents
+from train import fingerprint_documents, split_documents
 
 
 class TrainingSplitTests(unittest.TestCase):
@@ -19,6 +19,10 @@ class TrainingSplitTests(unittest.TestCase):
         train, validation = split_documents(["a", "b"], seed=1)
         self.assertEqual(len(train), 1)
         self.assertEqual(len(validation), 1)
+
+    def test_fingerprint_changes_when_training_text_changes(self):
+        self.assertEqual(fingerprint_documents(["a", "b"]), fingerprint_documents(["a", "b"]))
+        self.assertNotEqual(fingerprint_documents(["a", "b"]), fingerprint_documents(["a", "c"]))
 
     def test_single_document_is_rejected(self):
         with self.assertRaises(ValueError):
