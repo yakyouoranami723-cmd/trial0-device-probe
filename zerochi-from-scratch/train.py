@@ -25,6 +25,23 @@ def read_documents(path: Path) -> list[str]:
     return documents
 
 
+def split_documents(
+    documents: list[str],
+    seed: int,
+    validation_ratio: float = 0.1,
+) -> tuple[list[str], list[str]]:
+    """Split at document boundaries before fitting the tokenizer."""
+    if len(documents) < 2:
+        raise ValueError("At least two independent documents are required for a held-out validation split")
+    if not 0.0 < validation_ratio < 0.5:
+        raise ValueError("validation_ratio must be greater than 0 and below 0.5")
+    shuffled = list(documents)
+    random.Random(seed).shuffle(shuffled)
+    validation_count = max(1, int(round(len(shuffled) * validation_ratio)))
+    validation_count = min(validation_count, len(shuffled) - 1)
+    return shuffled[validation_count:], shuffled[:validation_count]
+
+
 def encode_documents(tokenizer: ByteBPETokenizer, documents: list[str]) -> list[list[int]]:
     bos_id = tokenizer.special_id("bos")
     eos_id = tokenizer.special_id("eos")
@@ -88,6 +105,7 @@ def main() -> None:
     parser.add_argument("--weight-decay", type=float, default=0.01)
     parser.add_argument("--eval-interval", type=int, default=20)
     parser.add_argument("--seed", type=int, default=20261220)
+    parser.add_argument("--validation-ratio", type=float, default=0.1)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--reuse-tokenizer", action="store_true", help="Explicitly reuse the tokenizer already saved in --out")
     args = parser.parse_args()
@@ -113,6 +131,9 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     documents = read_documents(data_path)
+    train_documents, validation_documents = split_documents(
+        documents, args.seed, args.validation_ratio
+    )
     tokenizer_path = out_dir / "tokenizer.json"
     if tokenizer_path.exists():
         if not args.reuse_tokenizer:
@@ -123,24 +144,24 @@ def main() -> None:
         print(f"Explicitly reusing this run's tokenizer: {tokenizer_path}")
         tokenizer = ByteBPETokenizer.load(tokenizer_path)
     else:
-        print(f"Training byte-BPE tokenizer from {len(documents)} text lines...")
-        tokenizer = ByteBPETokenizer.train(documents, vocab_size=args.vocab_size)
+        print(
+            f"Training byte-BPE tokenizer on training documents only "
+            f"({len(train_documents)} documents; validation is held out)..."
+        )
+        tokenizer = ByteBPETokenizer.train(train_documents, vocab_size=args.vocab_size)
         tokenizer.save(tokenizer_path)
     print(f"Tokenizer vocabulary: {tokenizer.vocab_size}")
 
-    encoded_docs = encode_documents(tokenizer, documents)
-    if len(encoded_docs) >= 4:
-        split_at = max(1, min(len(encoded_docs) - 1, int(len(encoded_docs) * 0.9)))
-        train_docs, val_docs = encoded_docs[:split_at], encoded_docs[split_at:]
-        train_data, val_data = make_stream(train_docs), make_stream(val_docs)
-    else:
-        all_data = make_stream(encoded_docs)
-        split_at = int(all_data.numel() * 0.9)
-        train_data, val_data = all_data[:split_at], all_data[split_at:]
-        if val_data.numel() <= args.block_size + 1:
-            val_data = train_data
+    train_docs = encode_documents(tokenizer, train_documents)
+    val_docs = encode_documents(tokenizer, validation_documents)
+    train_data, val_data = make_stream(train_docs), make_stream(val_docs)
     if train_data.numel() <= args.block_size + 1:
         raise ValueError("Training corpus is too short for this block size")
+    if val_data.numel() <= args.block_size + 1:
+        raise ValueError(
+            "Held-out validation corpus is too short for this block size. "
+            "Add independent validation documents or reduce --block-size; training data is never reused as validation."
+        )
 
     config = ModelConfig(
         vocab_size=tokenizer.vocab_size,
@@ -199,6 +220,10 @@ def main() -> None:
                     "seed": args.seed,
                     "data_file": str(data_path),
                     "data_documents": len(documents),
+                    "train_documents": len(train_documents),
+                    "validation_documents": len(validation_documents),
+                    "validation_ratio": args.validation_ratio,
+                    "tokenizer_fit_scope": "train_documents_only",
                     "pretrained_weights": False,
                     "optimizer": "AdamW",
                 },
