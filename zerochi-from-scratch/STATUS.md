@@ -135,3 +135,26 @@ Important limitation: the self-built model has not yet been connected to this or
 
 
 GitHub Actions run 46 passed on commit 41a16d18a66d3e0e72210e12fc1134673ad5a4a0 (2026-12-20). It validates the model-input orchestrator syntax, no-template behavior when the model is missing, assistant-directed self-state focus, creator-relationship claims, opinion-context forwarding, role-based conversation history, explicit model-error handling, plus the existing mobile worker, legacy-fixture tests, Python compilation and tokenizer smoke test. This confirms code/contract behavior only. No natural-language generator is connected and no iPhone orchestration test has been run yet.
+
+
+## Dataset and GPU research phase (2026-12-20)
+
+Added:
+- zerochi-from-scratch/prepare_chat_data.py: rights/provenance metadata gate, message validation, failed-translation filtering, exact conversation deduplication, and deterministic train/validation/test split by conversation-group ID.
+- zerochi-from-scratch/data/CORPUS-RESEARCH.md: researched Japanese dialogue and language-corpus options, with licensing, translation, source-quality and scale caveats. No third-party dataset has been downloaded or added to weights.
+- zerochi-from-scratch/train.py: document-level deterministic validation split now occurs before tokenizer fitting; the tokenizer sees training documents only. The script refuses to reuse training tokens as validation data.
+- zerochi-from-scratch/finetune.py: SFT now requires distinct prepared train and validation files, provenance approvals, expected split metadata, and no identical conversation overlap. An empty validation set is an error, not silently replaced by training examples.
+- New Python regression tests cover provenance, duplicate removal, deterministic group splits, train/validation separation and SFT input gates.
+- zerochi-mobile-lab/webgpu-probe-worker.js and webgpu-compute-test.html: actual WGSL 2x3 × 3x2 GPU matrix multiply in a DedicatedWorker, readback and CPU result comparison. This is a compute capability probe, not model training or LLM inference.
+
+Research result:
+- WebKit documents WebGPU shipping in Safari 26 for iOS/iPadOS 26.
+- WebGPU is specified for Worker contexts; MDN documents WorkerNavigator.gpu.
+- Current ONNX Runtime Web compatibility table still lists WebGPU as unavailable in Safari on iOS. Therefore the new diagnostic uses direct WebGPU/WGSL rather than presuming ONNX Runtime Web can execute GPU kernels in this environment.
+- The user's previously supplied device log showed an adapter was returned, but no actual compute shader had been submitted. This probe is the first code intended to test real GPU computation. It still requires an actual iPhone run.
+
+Current limitation:
+- A usable Japanese conversation model has not been trained.
+- The current Python Transformer remains a small development/reference architecture; no pretrained weights are used.
+- No new corpus is included and no private Trial Zero history is used.
+- The GPU probe's result is unknown until the iPhone runs it.
