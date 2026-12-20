@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>ゼロち・KV Cache逐次生成検証</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101827;color:#edf3fb}
+*{box-sizing:border-box}
+body{margin:0;padding:22px 16px 40px;max-width:760px;margin-inline:auto;line-height:1.55}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 10px}
+h2{font-size:1rem;margin:24px 0 8px}
+p{color:#c7d2e2}
+.panel{background:#1b293a;border:1px solid #34465d;border-radius:14px;padding:15px;margin:14px 0}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.meta div{background:#132033;border-radius:9px;padding:10px;font-size:.88rem}
+.meta strong{display:block;color:#fff}
+button{width:100%;border:0;border-radius:12px;padding:15px 14px;font-weight:700;font-size:1rem;background:#78b8ff;color:#102033}
+button:disabled{opacity:.5}
+button.secondary{margin-top:8px;background:#31465f;color:#edf3fb}
+#status{font-weight:650;margin:12px 0 6px}
+#status.pass{color:#8ce1ac}
+#status.fail{color:#ff9d9d}
+#progress{height:8px;border-radius:10px;background:#34465d;overflow:hidden}
+#bar{height:100%;width:0;background:#78b8ff;transition:width .15s}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1220;border:1px solid #34465d;padding:12px;border-radius:10px;font-size:12px;max-height:55vh;overflow:auto}
+.small{font-size:.84rem;color:#aebed2}
+</style>
+</head>
+<body>
+<h1>ゼロち・KV Cache逐次生成検証</h1>
+<p>iPhone Safari上で、プロンプトから1トークンずつ推論し、各Transformer層のKey/Value Cacheを再利用する。GPUが選んだ次トークンを次の入力に加え、毎ステップCPUの全prefix再計算と照合する。</p>
+<div class="panel">
+  <div class="meta">
+    <div><strong>全系列長</strong>12 tokens</div>
+    <div><strong>初期プロンプト</strong>6 tokens</div>
+    <div><strong>生成継続</strong>6 tokens</div>
+    <div><strong>Transformer層</strong>2 blocks</div>
+    <div><strong>埋め込み幅</strong>96</div>
+    <div><strong>語彙数</strong>384</div>
+  </div>
+</div>
+<div class="panel">
+  <strong>検証の仕組み</strong>
+  <p class="small">各層で新しいトークンのKey/Valueをキャッシュへ追加し、過去のキャッシュを使ってAttentionを計算。GPUのLogitsとGreedy次トークンIDを、同じprefixを最初から計算したCPU参照と比較する。</p>
+  <p class="small">合成データ・ランダム初期化重みのみ。学習済みモデル、外部API、ユーザー会話、Trial Zero本体の保存領域にはアクセスしない。モデル品質テストではない。</p>
+</div>
+<button id="run" type="button">KV Cache逐次生成を実行</button>
+<button id="copy" class="secondary" type="button" disabled>結果JSONをコピー</button>
+<div id="status" aria-live="polite">JavaScriptを初期化中…</div>
+<div id="progress"><div id="bar"></div></div>
+<p class="small" id="detail">12トークンを1つずつ実行します。ページを前面にしたまま実行してください。</p>
+<h2>検証結果</h2>
+<pre id="result">まだ実行されていません。</pre>
+<script src="./decoder-forward.js"></script>
+<script src="./kv-cache-decode.js"></script>
+<script>
+"use strict";
+const runButton=document.getElementById("run");
+const copyButton=document.getElementById("copy");
+const statusNode=document.getElementById("status");
+const detailNode=document.getElementById("detail");
+const resultNode=document.getElementById("result");
+const bar=document.getElementById("bar");
+const api=window.ZerochiKVCacheDecode;
+if(api&&typeof api.runKVCacheGeneration==="function"){
+  statusNode.textContent="JavaScript起動OK：実行できます";
+}else{
+  statusNode.textContent="検証コードを読み込めませんでした";
+  statusNode.className="fail";
+  runButton.disabled=true;
+}
+runButton.addEventListener("click",async()=>{
+  runButton.disabled=true;copyButton.disabled=true;statusNode.className="";
+  statusNode.textContent="GPU Pipelineを準備中…";detailNode.textContent="初期化しています。";
+  bar.style.width="0%";resultNode.textContent="検証中…";
+  try{
+    const report=await api.runKVCacheGeneration(undefined,(current,total)=>{
+      const pct=Math.round(current/total*100);
+      bar.style.width=pct+"%";
+      statusNode.textContent="逐次生成・KV Cache照合中："+current+"/"+total;
+      detailNode.textContent="各位置のLogitsと次トークンIDをCPU全prefix参照と比較しています。";
+    });
+    report.generatedAt=new Date().toISOString();
+    report.environment={
+      userAgent:navigator.userAgent,
+      secureContext:window.isSecureContext===true,
+      standalone:window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,
+      visibilityState:document.visibilityState,
+      hardwareConcurrency:navigator.hardwareConcurrency||null
+    };
+    resultNode.textContent=JSON.stringify(report,null,2);
+    copyButton.disabled=false;bar.style.width="100%";
+    if(report.passed===true){
+      statusNode.textContent="成功：全逐次Logitsと生成トークンがCPU参照と一致";
+      statusNode.className="pass";
+      detailNode.textContent="KV Cache："+report.cache.totalBytes+" bytes / 生成トークン："+report.generatedTokenIds.length;
+    }else{
+      statusNode.textContent=report.status==="unsupported"?"この環境ではWebGPUを利用できません":"不一致あり：位置ごとの結果を確認してください";
+      statusNode.className="fail";
+    }
+  }catch(error){
+    statusNode.textContent="未処理エラーが発生しました";
+    statusNode.className="fail";
+    resultNode.textContent=JSON.stringify({status:"fatal_error",message:String(error&&error.message?error.message:error),stack:error&&error.stack?String(error.stack):null},null,2);
+    detailNode.textContent="実行途中のエラー内容は結果欄に残しています。";
+    copyButton.disabled=false;
+  }finally{runButton.disabled=false;}
+});
+copyButton.addEventListener("click",async()=>{
+  if(!resultNode.textContent||resultNode.textContent==="まだ実行されていません。")return;
+  try{
+    await navigator.clipboard.writeText(resultNode.textContent);
+    statusNode.textContent="結果JSONをコピーしました";
+  }catch(error){
+    statusNode.textContent="自動コピー不可：結果欄を長押ししてコピーしてください";
+  }
+});
+</script>
+</body>
+</html>
