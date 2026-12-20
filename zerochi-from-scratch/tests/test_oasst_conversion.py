@@ -50,14 +50,14 @@ class OASSTConversionTests(unittest.TestCase):
         self.assertEqual(stats["rows_failed_translation"], 1)
         self.assertEqual(stats["orphan_rows"], 1)
 
-    def test_maps_prompter_to_user_and_falls_back_to_text(self):
+    def test_maps_prompter_to_user_and_never_falls_back_to_source_language(self):
         item = row("root", None, "prompter", "仮")
         item["text_ja"] = ""
-        item["text"] = "日本語の質問"
+        item["text"] = "English source text"
         rows = [item, row("reply", "root", "assistant", "返答")]
-        conversations, _ = convert_rows(rows)
-        self.assertEqual(conversations[0]["messages"][0]["role"], "user")
-        self.assertEqual(conversations[0]["messages"][0]["content"], "日本語の質問")
+        conversations, stats = convert_rows(rows)
+        self.assertEqual(conversations, [])
+        self.assertEqual(stats["rows_invalid_or_empty"], 1)
 
     def test_json_array_and_jsonl_loading(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -71,6 +71,15 @@ class OASSTConversionTests(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(len(read_rows(path)), 1)
+
+    def test_does_not_emit_paths_ending_on_unanswered_user_turn(self):
+        rows = [
+            row("root", None, "prompter", "質問"),
+            row("answer", "root", "assistant", "返答"),
+            row("new-question", "answer", "prompter", "続きの質問"),
+        ]
+        conversations, _ = convert_rows(rows)
+        self.assertEqual(conversations, [])
 
     def test_does_not_emit_only_user_or_only_assistant_paths(self):
         rows = [
