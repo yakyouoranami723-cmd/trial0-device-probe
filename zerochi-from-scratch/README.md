@@ -102,6 +102,16 @@ These are debugging settings, **not** a final architecture recommendation.
 
 Example preparation, after manually reviewing the exact source revision and license:
 
+For OpenAssistant Japanese, first reconstruct message-tree branches into complete conversations. The source file must be downloaded separately and is not committed to this repository:
+
+~~~bash
+python prepare_oasst1_ja.py \
+  --input data/incoming/oasst1_89k_ja_20231027.json \
+  --output data/incoming/oasst1_ja_conversations.jsonl
+~~~
+
+Then add source provenance and create the leakage-resistant splits:
+
 ~~~bash
 python prepare_chat_data.py \
   --input data/incoming/source.jsonl \
