@@ -6,6 +6,7 @@ data, decide licensing, or write any corpus to model weights.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -200,7 +201,7 @@ def main() -> None:
         encoding="utf-8",
     )
     stats["conversations_written"] = len(conversations)
-    stats["input_file_sha256"] = __import__("hashlib").sha256(input_path.read_bytes()).hexdigest()
+    stats["input_file_sha256"] = hashlib.sha256(input_path.read_bytes()).hexdigest()
     stats["input_file"] = str(input_path)
     stats["output_file"] = str(destination)
     print(json.dumps(stats, ensure_ascii=False, indent=2))
