@@ -1369,16 +1369,18 @@ function cpuCausalMultiHeadAttention(qkv,sequence,width,heads){
   return out;
 }
 async function runTransformerBlockForward(device){
-  const sequence=8,width=96,heads=4,headDim=width/heads,hidden=width*4;
+  const sequence=64,width=96,heads=4,headDim=width/heads,hidden=width*4;
   const x=scaleArray(makeData(sequence*width,3101),0.5);
   const qkvW=scaleArray(makeData(width*3*width,3102),0.035),qkvB=scaleArray(makeData(3*width,3103),0.01);
   const attnW=scaleArray(makeData(width*width,3104),0.035),attnB=scaleArray(makeData(width,3105),0.01);
   const ln1G=new Float32Array(width),ln1B=scaleArray(makeData(width,3106),0.01);
   const ln2G=new Float32Array(width),ln2B=scaleArray(makeData(width,3107),0.01);
-  for(let i=0;i<width;i++){ln1G[i]=1+makeData(width,3108)[i]*0.01;ln2G[i]=1+makeData(width,3109)[i]*0.01;}
+  const ln1GammaNoise=makeData(width,3108),ln2GammaNoise=makeData(width,3109);
+  for(let i=0;i<width;i++){ln1G[i]=1+ln1GammaNoise[i]*0.01;ln2G[i]=1+ln2GammaNoise[i]*0.01;}
   const ffnUpW=scaleArray(makeData(width*hidden,3110),0.025),ffnUpB=scaleArray(makeData(hidden,3111),0.01);
   const ffnDownW=scaleArray(makeData(hidden*width,3112),0.025),ffnDownB=scaleArray(makeData(width,3113),0.01);
 
+  const cpuReferenceStart=now();
   const cpuNorm1=cpuLayerNorm(x,ln1G,ln1B,sequence,width);
   const cpuQkv=cpuLinearLayer(cpuNorm1,qkvW,qkvB,sequence,width,3*width);
   const cpuAttention=cpuCausalMultiHeadAttention(cpuQkv,sequence,width,heads);
@@ -1389,6 +1391,7 @@ async function runTransformerBlockForward(device){
   const cpuGelu=cpuGeluExactApprox(cpuUp);
   const cpuDown=cpuLinearLayer(cpuGelu,ffnDownW,ffnDownB,sequence,hidden,width);
   const cpuFinal=cpuResidual(cpuResidual1,cpuDown);
+  const cpuReferenceMs=round(now()-cpuReferenceStart);
 
   const buffers=[];
   const track=buffer=>{buffers.push(buffer);return buffer;};
@@ -1472,18 +1475,21 @@ async function runTransformerBlockForward(device){
     "struct P{dims:vec4<u32>,};",
     "@group(0) @binding(0) var<storage,read> x:array<f32>;",
     "@group(0) @binding(1) var<storage,read_write> y:array<f32>;",
-    "fn erfApprox(value:f32)->f32{let sign=select(-1.0,1.0,value>=0.0);let a=abs(value);let t=1.0/(1.0+0.3275911*a);",
+    "fn erfApprox(value:f32)->f32{let signValue=select(-1.0,1.0,value>=0.0);let a=abs(value);let t=1.0/(1.0+0.3275911*a);",
     "let poly=(((1.061405429*t-1.453152027)*t+1.421413741)*t-0.284496736)*t+0.254829592;",
-    "return sign*(1.0-poly*t*exp(-a*a));}",
+    "return signValue*(1.0-poly*t*exp(-a*a));}",
     "@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3<u32>){let i=gid.x;if(i<p.dims.x){let v=x[i];y[i]=0.5*v*(1.0+erfApprox(v*0.70710678118));}}"
   ].join("\n");
 
   try{
+    const pipelineSetupStart=now();
     const normPipeline=await createPipeline(device,normCode,"transformer-block-layernorm");
     const linearPipeline=await createPipeline(device,linearCode,"transformer-block-linear");
     const attentionPipeline=await createPipeline(device,attentionCode,"transformer-block-causal-attention");
     const residualPipeline=await createPipeline(device,residualCode,"transformer-block-residual");
     const geluPipeline=await createPipeline(device,geluCode,"transformer-block-gelu");
+    const pipelineSetupMs=round(now()-pipelineSetupStart);
+    const gpuDispatchStart=now();
 
     await dispatch(device,normPipeline,[
       {binding:0,resource:{buffer:xB}},{binding:1,resource:{buffer:ln1GB}},
@@ -1531,7 +1537,9 @@ async function runTransformerBlockForward(device){
       {binding:0,resource:{buffer:residual1B}},{binding:1,resource:{buffer:downB}},
       {binding:2,resource:{buffer:finalB}},{binding:3,resource:{buffer:pResidual}}
     ],Math.ceil(sequence*width/64));
+    const gpuDispatchWallMs=round(now()-gpuDispatchStart);
 
+    const readbackStart=now();
     const stageResults={};
     const checks=[
       ["layerNorm1",norm1B,cpuNorm1],
@@ -1549,9 +1557,11 @@ async function runTransformerBlockForward(device){
       const data=await readBuffer(device,buffer,expected.byteLength);
       stageResults[name]=compareArrays(new Float32Array(data),expected,0.002,0.002);
     }
+    const readbackMs=round(now()-readbackStart);
     const allPassed=Object.values(stageResults).every(item=>item.passed===true);
     return {
       status:allPassed?"passed":"failed",passed:allPassed,
+      cpuReferenceMs,pipelineSetupMs,gpuDispatchWallMs,readbackMs,
       architecture:"one decoder TransformerBlock in evaluation mode; batch=1; no dropout",
       shape:{sequence,width,heads,headDim,ffnHidden:hidden},
       pipelineStages:Object.keys(stageResults),
