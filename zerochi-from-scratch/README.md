@@ -145,3 +145,21 @@ Do not pass the test split to the training script. The current corpus register i
 The standalone page zerochi-mobile-lab/webgpu-compute-test.html is a single-file Safari diagnostic. It renders its status and UI independently of GPU availability and runs a small WGSL matrix multiply directly on the main thread. This intentionally avoids requiring a separate Worker file for the first GPU compute check. The separate webgpu-probe-worker.js is retained for a later dedicated-worker comparison.
 
 For browser preview, use an HTML-capable static host that sends a text/html MIME type. GitHub's raw file endpoint may serve HTML as text/plain, which displays source instead of rendering the page. The repo's HTML source itself should not be opened as a raw text URL when testing Safari.
+
+
+## Export a Python checkpoint for the browser WebGPU runtime
+
+After a project-owned training run has produced a matching checkpoint and tokenizer manifest, export them together:
+
+~~~bash
+python export_webgpu.py \
+  --checkpoint runs/pretrain/best.pt \
+  --tokenizer runs/pretrain/tokenizer.json \
+  --out runs/pretrain/zerochi.zcwb
+~~~
+
+The exporter uses a versioned \`.zcwb\` format with little-endian FP32 tensors, config/tokenizer metadata, exact tensor shapes, per-tensor and payload SHA-256 hashes, and the tied token/output embedding contract. PyTorch Linear matrices are transposed once for the browser's \`[input, output]\` kernel layout. Only project-owned checkpoints should be passed to the exporter.
+
+The browser runtime importer is \`zerochi-mobile-lab/checkpoint-format.js\`; \`checkpoint-import-test.html\` loads a user-selected local package and runs the imported tensors through the same decoder WebGPU forward path. It does not upload the checkpoint or touch production Trial Zero storage.
+
+CI currently validates the bridge with a deterministic random-initialized two-layer checkpoint. It checks Python export → browser tensor parse → tokenizer restore → browser CPU logits parity against Python, plus SHA-256 corruption rejection. That fixture is untrained and is only a serialization/layout test. The iPhone GPU import test and actual trained-model quality evaluation are separate gates.
