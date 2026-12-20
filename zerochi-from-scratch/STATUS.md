@@ -446,3 +446,23 @@ The iPhone Safari preview context has now passed (1) full two-block decoder forw
 The next useful implementation milestone is an explicit, versioned checkpoint bridge from the existing Python ZerochiGPT training pipeline to browser-side typed-array weights, followed by a real parameter import test. The bridge must preserve tensor names, shapes, row-major layout, tokenizer manifest identity, model configuration, tied token/output embedding semantics, dtype, and checksums. First validate Python export/import round trips and CPU logits parity; then exercise those imported weights in the iPhone WebGPU forward/KV path. A randomly initialized or synthetic training checkpoint can test serialization and tensor-layout plumbing only; it must not be described as useful Japanese training. No real language corpus has yet been incorporated into model weights.
 
 Still separate/unverified: trained-model Japanese quality, full Transformer backward/Adam on iPhone, long-context and sustained performance, memory headroom, thermal/battery behavior, OS background suspension, and installed production-PWA origin compatibility.
+
+
+## Python checkpoint → browser/WebGPU bridge: source and CPU parity passed (2026-12-20)
+
+Added a versioned FP32 little-endian \`.zcwb\` checkpoint format and import path:
+- \`zerochi-from-scratch/export_webgpu.py\`: exports a project-owned ZerochiGPT PyTorch checkpoint plus its matching byte-BPE manifest.
+- \`zerochi-mobile-lab/checkpoint-format.js\`: validates the package signature/schema, model configuration, tokenizer identity, tied embedding contract, exact tensor-name/shape set, contiguous offsets, and SHA-256 hashes before creating Float32Array views.
+- PyTorch Linear matrices are transposed once from \`[out,in]\` to the browser decoder's \`[in,out]\` layout. Token/position embeddings and LayerNorm vectors keep their native row-major layout. The tied output head reuses the imported token embedding rather than duplicating a second output matrix.
+- \`zerochi-mobile-lab/decoder-forward.js\` now accepts a validated caller-supplied fixture as well as its existing synthetic fixture.
+- \`checkpoint-import-test.html\` provides a local-file picker and sends the imported tensors through the same iPhone WebGPU decoder forward pipeline. The selected file remains in page memory; the page does not upload it or read Trial Zero production storage.
+
+Automated bridge verification passed in GitHub Actions run #176 / 50627411893 (2026-12-20):
+- A deterministic random-initialized, untrained two-layer Python ZerochiGPT checkpoint was exported to \`.zcwb\`.
+- The browser parser restored the tokenizer and every model tensor, verified per-tensor and payload SHA-256 values, and checked the tied-weight alias and parameter count.
+- Browser CPU logits from the imported tensors matched Python logits on the exact same token IDs with maximum absolute error below 0.0002.
+- Mutated payload bytes and invalid package signatures were correctly rejected.
+- The existing mobile/decoder/KV tests and all 29 Python regression tests passed in the same workflow.
+- A small checkpoint artifact (\`zerochi-webgpu-checkpoint-smoke\`, 49 KB package inside the Actions ZIP) was generated for the target-device test.
+
+Important scope boundary: this CI fixture uses random initialization and zero training steps. It validates serialization, tensor orientation, tokenizer identity, CPU import and parity only. It is not evidence of trained Japanese language knowledge or conversational quality. The imported-weight **GPU run on the user's iPhone remains the next device gate**. Once that passes, the identical exporter can package a real training checkpoint without changing the browser loader.
