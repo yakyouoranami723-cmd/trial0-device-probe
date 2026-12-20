@@ -453,16 +453,36 @@ async function runTokenizerBenchmark(){
 }
 async function runCompressionRoundTrip(){
   if(typeof CompressionStream==="undefined"||typeof DecompressionStream==="undefined")return {status:"unsupported"};
-  const input=new TextEncoder().encode("zerochi-local-weight-chunk|".repeat(256));
-  const started=now();
-  const compressedStream=new Blob([input]).stream().pipeThrough(new CompressionStream("gzip"));
-  const compressed=await new Response(compressedStream).arrayBuffer();
-  const decompressedStream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
-  const restored=await new Response(decompressedStream).arrayBuffer();
-  const bytesEqual=input.byteLength===restored.byteLength&&bytesToHex(input)===bytesToHex(restored);
-  if(!bytesEqual)throw new Error("gzip decompression round trip mismatch");
-  return {status:"passed",algorithm:"gzip",inputBytes:input.byteLength,compressedBytes:compressed.byteLength,
-    compressionRatio:round(compressed.byteLength/input.byteLength),roundTripPassed:true,elapsedMs:round(now()-started)};
+  const textPayload=new TextEncoder().encode("zerochi-local-weight-chunk|".repeat(256));
+  const floatPayload=new Float32Array(4096);
+  let state=0x4c41494d;
+  for(let i=0;i<floatPayload.length;i++){
+    state^=state<<13;state^=state>>>17;state^=state<<5;
+    floatPayload[i]=((state>>>0)/4294967296-0.5)*0.08;
+  }
+  const quantPayload=new Int8Array(8192);
+  for(let i=0;i<quantPayload.length;i++){
+    state^=state<<13;state^=state>>>17;state^=state<<5;
+    quantPayload[i]=((state>>>0)%255)-127;
+  }
+  async function measure(name,input){
+    const started=now();
+    const compressedStream=new Blob([input]).stream().pipeThrough(new CompressionStream("gzip"));
+    const compressed=await new Response(compressedStream).arrayBuffer();
+    const decompressedStream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const restored=await new Response(decompressedStream).arrayBuffer();
+    const bytesEqual=input.byteLength===restored.byteLength&&bytesToHex(input)===bytesToHex(restored);
+    if(!bytesEqual)throw new Error("gzip round trip mismatch for "+name);
+    return {name,inputBytes:input.byteLength,compressedBytes:compressed.byteLength,
+      compressionRatio:round(compressed.byteLength/input.byteLength),roundTripPassed:true,elapsedMs:round(now()-started)};
+  }
+  const results=await Promise.all([
+    measure("repeated-text-control",textPayload),
+    measure("synthetic-fp32-weight-bytes",new Uint8Array(floatPayload.buffer)),
+    measure("synthetic-int8-weight-bytes",new Uint8Array(quantPayload.buffer))
+  ]);
+  return {status:"passed",algorithm:"gzip",cases:results,
+    note:"Deterministic synthetic byte payloads; real trained weights may compress differently."};
 }
 async function runTransferableBufferProbe(){
   if(typeof structuredClone!=="function")return {status:"unsupported"};
