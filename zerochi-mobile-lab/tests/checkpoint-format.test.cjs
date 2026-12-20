@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { parseCheckpoint, createDecoderFixture } = require("../checkpoint-format.js");
 const { runCpuReference } = require("../decoder-forward.js");
+const ByteBPETokenizer = require("../tokenizer.js").ByteBPETokenizer;
 
 const packagePath = process.env.ZEROCHI_BRIDGE_PACKAGE || "/tmp/zerochi-bridge-smoke.zcwb";
 const expectedPath = process.env.ZEROCHI_BRIDGE_EXPECTED || "/tmp/zerochi-bridge-smoke.json";
@@ -15,6 +16,9 @@ test("Python ZerochiGPT checkpoint imports and matches browser CPU logits", asyn
   const expected = JSON.parse(fs.readFileSync(expectedPath, "utf8"));
   const loaded = await parseCheckpoint(fs.readFileSync(packagePath));
   const fixture = createDecoderFixture(loaded, expected.token_ids);
+  const tokenizer = ByteBPETokenizer.fromJSON(loaded.manifest.tokenizer);
+  assert.deepEqual(tokenizer.encode("hi"), [104, 105]);
+  assert.equal(tokenizer.decode([104, 105]), "hi");
   const result = runCpuReference(fixture);
   assert.equal(loaded.manifest.checkpoint.pretrained_weights, false);
   assert.equal(loaded.manifest.tied_weights["output_head.weight"], "token_embedding.weight");
