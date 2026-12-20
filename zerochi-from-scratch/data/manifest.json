@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "dataset_id": "zerochi-original-smoke-ja-001",
+  "purpose": "Pipeline smoke test only; not a general Japanese language corpus",
+  "files": [
+    {
+      "path": "smoke_test.txt",
+      "origin": "Original Japanese sample text authored for this repository",
+      "license": "Project-authored original text; no third-party source text intentionally included",
+      "personal_data": false,
+      "retrieved_at": null,
+      "preprocessing": [
+        "UTF-8 encoding",
+        "No external text collection",
+        "No user chat history or encrypted memory"
+      ]
+    }
+  ],
+  "limitations": [
+    "The corpus is too small and narrow for useful general conversation training",
+    "Low training loss may indicate memorization rather than generalization",
+    "Do not treat smoke-test generations as model-quality evidence"
+  ]
+}
