@@ -89,6 +89,7 @@ def main() -> None:
     parser.add_argument("--eval-interval", type=int, default=20)
     parser.add_argument("--seed", type=int, default=20261220)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    parser.add_argument("--reuse-tokenizer", action="store_true", help="Explicitly reuse the tokenizer already saved in --out")
     args = parser.parse_args()
 
     if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1:
@@ -114,7 +115,12 @@ def main() -> None:
     documents = read_documents(data_path)
     tokenizer_path = out_dir / "tokenizer.json"
     if tokenizer_path.exists():
-        print(f"Loading this run's tokenizer: {tokenizer_path}")
+        if not args.reuse_tokenizer:
+            raise FileExistsError(
+                f"Tokenizer already exists at {tokenizer_path}. "
+                "Use a new --out directory for a fresh corpus, or pass --reuse-tokenizer explicitly."
+            )
+        print(f"Explicitly reusing this run's tokenizer: {tokenizer_path}")
         tokenizer = ByteBPETokenizer.load(tokenizer_path)
     else:
         print(f"Training byte-BPE tokenizer from {len(documents)} text lines...")
