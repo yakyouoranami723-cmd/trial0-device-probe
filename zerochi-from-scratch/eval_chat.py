@@ -80,7 +80,14 @@ def masked_test_loss(
     batch_size: int,
     device: torch.device,
 ) -> dict[str, float | int]:
-    windows = make_windows(conversations, tokenizer, model.config.block_size)
+    # Use non-overlapping prediction targets so each assistant token contributes
+    # exactly once to held-out NLL/perplexity.
+    windows = make_windows(
+        conversations,
+        tokenizer,
+        model.config.block_size,
+        stride=model.config.block_size,
+    )
     if not windows:
         raise ValueError("No assistant-target windows could be created from the test split")
 
