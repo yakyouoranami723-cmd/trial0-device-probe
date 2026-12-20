@@ -204,10 +204,14 @@ async function shaderModule(device,code){
 }
 async function createPipeline(device,code,label){
   device.pushErrorScope("validation");
-  const module=await shaderModule(device,code);
-  const pipeline=device.createComputePipeline({layout:"auto",compute:{module,entryPoint:"main"},label:label||""});
-  const error=await device.popErrorScope();
-  if(error)throw new Error(error.message);
+  let pipeline=null,thrown=null;
+  try{
+    const module=await shaderModule(device,code);
+    pipeline=device.createComputePipeline({layout:"auto",compute:{module,entryPoint:"main"},label:label||""});
+  }catch(error){thrown=error;}
+  const validationError=await device.popErrorScope();
+  if(thrown)throw thrown;
+  if(validationError)throw new Error(validationError.message);
   return pipeline;
 }
 function inputBuffer(device,data){
@@ -250,7 +254,12 @@ async function testWasm(){
     0,97,115,109,1,0,0,0,
     1,5,1,96,0,1,123,
     3,2,1,0,
-    10,10,1,8,0,65,0,253,15,253,98,11
+    1,5,1,96,0,1,127,
+    3,2,1,0,
+    7,7,1,3,114,117,110,0,0,
+    10,25,1,23,0,253,12,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    26,65,42,11
   ]);
   const simd=WebAssembly.validate(simdProbe);
   const scalarModule=new Uint8Array([
@@ -258,14 +267,20 @@ async function testWasm(){
     1,7,1,96,2,127,127,1,127,
     3,2,1,0,
     7,7,1,3,97,100,100,0,0,
-    10,8,1,6,0,32,0,32,1,106,11
+    10,9,1,7,0,32,0,32,1,106,11
   ]);
   const valid=WebAssembly.validate(scalarModule);
   if(!valid)throw new Error("minimal scalar WebAssembly module did not validate");
   const instance=await WebAssembly.instantiate(scalarModule);
   const result=instance.instance.exports.add(19,23);
   if(result!==42)throw new Error("WebAssembly scalar result mismatch: "+result);
-  return {available:true,simd,scalarModuleValidated:valid,scalarExecution:{operation:"19 + 23",actual:result,expected:42,passed:true},threadsPossible:typeof SharedArrayBuffer!=="undefined"&&Boolean(window.crossOriginIsolated)};
+  let simdExecuted=false,simdReturn=null;
+  if(simd){
+    const simdInstance=await WebAssembly.instantiate(simdProbe);
+    simdReturn=simdInstance.instance.exports.run();
+    simdExecuted=simdReturn===42;
+  }
+  return {available:true,simd,simdExecuted,simdReturn,scalarModuleValidated:valid,scalarExecution:{operation:"19 + 23",actual:result,expected:42,passed:true},threadsPossible:typeof SharedArrayBuffer!=="undefined"&&Boolean(window.crossOriginIsolated)};
 }
 async function idbProbe(){
   if(!("indexedDB" in window))return {available:false};
@@ -553,7 +568,7 @@ async function runNormalization(device,kind){
     "var mean=0.0;for(var c=0u;c<cols;c=c+1u){mean=mean+x[r*cols+c];}mean=mean/f32(cols);",
     "var variance=0.0;for(var c=0u;c<cols;c=c+1u){var z=x[r*cols+c];if(mode==0u){z=z-mean;}variance=variance+z*z;}",
     "variance=variance/f32(cols);let inv=inverseSqrt(variance+0.00001);",
-    "for(var c=0u;c<cols;c=c+1u){var z=x[r*cols+c];if(mode==0u){z=z-mean;}y[r*cols+c]=z*inv*gamma[c]+beta[c];}}"
+    "for(var c=0u;c<cols;c=c+1u){var z=x[r*cols+c];if(mode==0u){z=z-mean;}var b=beta[c];if(mode==1u){b=0.0;}y[r*cols+c]=z*inv*gamma[c]+b;}}"
   ].join("\n");
   const xb=inputBuffer(device,x),gb=inputBuffer(device,gamma),bb=inputBuffer(device,beta),
     yb=device.createBuffer({size:x.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}),
@@ -758,7 +773,8 @@ async function runWebGpu(){
   catch(e){featureRequestError=String(e);adapter=await navigator.gpu.requestAdapter();if(!adapter)throw e;device=await adapter.requestDevice();deviceFeaturesRequested=[];}
   const adapterLimits=limitsSnapshot(adapter.limits);
   const deviceLimits=limitsSnapshot(device.limits);
-  const lostPromise=device.lost.then(info=>({reason:info.reason,message:info.message}));
+  let lostState=null;
+  device.lost.then(info=>{lostState={reason:info.reason,message:info.message};});
   const output={
     status:"started",adapterPreference:preference,adapterInfo,adapterFeatures,
     wgslLanguageFeatures:navigator.gpu.wgslLanguageFeatures?Array.from(navigator.gpu.wgslLanguageFeatures):[],
@@ -773,27 +789,33 @@ async function runWebGpu(){
     const wgs=[4,8,16].filter(size=>size*size<=(wg.maxComputeInvocationsPerWorkgroup||256)&&size<=(wg.maxComputeWorkgroupSizeX||1024)&&size<=(wg.maxComputeWorkgroupSizeY||1024));
     for(const testCase of MATMUL_CASES){
       for(const size of wgs){
-        const value=await runMatmulCase(device,adapter.limits,testCase,size);
-        output.matmul.push(value);
-        setProgress(0,1,"GPU行列積："+testCase.name+" / workgroup "+size);
+        try{output.matmul.push(await runMatmulCase(device,adapter.limits,testCase,size));}
+        catch(error){output.matmul.push({name:testCase.name,workgroup:size,status:"failed",error:String(error&&error.message?error.message:error)});}
       }
     }
     if((wg.maxComputeInvocationsPerWorkgroup||0)>=256&&(wg.maxComputeWorkgroupStorageSize||0)>=2048){
       output.tiledMatmul=await runTiledMatmul(device,MATMUL_CASES[4]);
     }else{output.tiledMatmul={status:"skipped",reason:"workgroup invocation/storage limit too low"};}
     output.primitives={};
-    output.primitives.gelu=await runUnaryGelu(device);
-    output.primitives.softmax=await runSoftmax(device);
-    output.primitives.layernorm=await runNormalization(device,"layernorm");
-    output.primitives.rmsnorm=await runNormalization(device,"rmsnorm");
-    output.primitives.embeddingGather=await runEmbedding(device);
-    output.primitives.causalAttention=await runCausalAttention(device);
-    output.primitives.sgdUpdate=await runSgdUpdate(device);
-    output.fp16=await runF16(device,adapterFeatures);
+    const primitiveTests=[
+      ["gelu",()=>runUnaryGelu(device)],
+      ["softmax",()=>runSoftmax(device)],
+      ["layernorm",()=>runNormalization(device,"layernorm")],
+      ["rmsnorm",()=>runNormalization(device,"rmsnorm")],
+      ["embeddingGather",()=>runEmbedding(device)],
+      ["causalAttention",()=>runCausalAttention(device)],
+      ["sgdUpdate",()=>runSgdUpdate(device)]
+    ];
+    for(const [key,fn] of primitiveTests){
+      try{output.primitives[key]=await fn();}
+      catch(error){output.primitives[key]={status:"failed",error:String(error&&error.message?error.message:error)};}
+    }
+    try{output.fp16=await runF16(device,adapterFeatures);}
+    catch(error){output.fp16={status:"failed",error:String(error&&error.message?error.message:error)};}
     output.timestampQuery=await runTimestampQuery(device,adapterFeatures);
     output.status="completed";
   }finally{
-    output.deviceLostAtEnd=await Promise.race([lostPromise,new Promise(resolve=>setTimeout(()=>resolve(null),0))]);
+    output.deviceLostAtEnd=lostState;
     try{device.destroy();}catch(_){}
   }
   return output;
@@ -806,20 +828,25 @@ async function runAll(){
   let step=0;
   const total=8;
   const stages=[
-    ["WASM/SIMD",async()=>{report.wasm=await testWasm();return report.wasm;}],
-    ["Storage estimate",async()=>{report.storage.environment=await storageSnapshot();return report.storage.environment;}],
-    ["IndexedDB temporary write/read/delete",async()=>{report.storage.indexedDB=await idbProbe();return report.storage.indexedDB;}],
-    ["Cache Storage temporary write/read/delete",async()=>{report.storage.cache=await cacheProbe();return report.storage.cache;}],
-    ["GPU main thread / tensor primitives / benchmark",async()=>{report.webgpu=await runWebGpu();return {status:report.webgpu.status,matmul:report.webgpu.matmul&&report.webgpu.matmul.length};}],
-    ["DedicatedWorker GPU",async()=>{report.workerWebGPU=await runWorkerGpu();return report.workerWebGPU.status;}],
-    ["Model memory estimates",async()=>{report.modelMemoryEstimates=estimateModelMemory();return report.modelMemoryEstimates;}],
-    ["Final platform snapshot",async()=>{report.environmentAfter=envSnapshot();return report.environmentAfter;}]
+    ["WASM/SIMD","wasm",async()=>{report.wasm=await testWasm();return report.wasm;}],
+    ["Storage estimate","storageEnvironment",async()=>{report.storage.environment=await storageSnapshot();return report.storage.environment;}],
+    ["IndexedDB temporary write/read/delete","indexedDB",async()=>{report.storage.indexedDB=await idbProbe();return report.storage.indexedDB;}],
+    ["Cache Storage temporary write/read/delete","cache",async()=>{report.storage.cache=await cacheProbe();return report.storage.cache;}],
+    ["GPU main thread / tensor primitives / benchmark","webgpu",async()=>{report.webgpu=await runWebGpu();return report.webgpu;}],
+    ["DedicatedWorker GPU","workerWebGPU",async()=>{report.workerWebGPU=await runWorkerGpu();return report.workerWebGPU;}],
+    ["Model memory estimates","modelMemoryEstimates",async()=>{report.modelMemoryEstimates=estimateModelMemory();return report.modelMemoryEstimates;}],
+    ["Final platform snapshot","environmentAfter",async()=>{report.environmentAfter=envSnapshot();return report.environmentAfter;}]
   ];
-  for(const [name,fn] of stages){
+  for(const [name,key,fn] of stages){
     step++;
     setProgress(step-1,total,name+" を検証中…");
     const result=await stage(name,fn);
-    if(result.status==="failed")report[name.replace(/[^a-zA-Z0-9]+/g,"_")]=result;
+    if(result.status==="failed"){
+      if(key==="indexedDB")report.storage.indexedDB=result;
+      else if(key==="cache")report.storage.cache=result;
+      else if(key==="storageEnvironment")report.storage.environment=result;
+      else report[key]=result;
+    }
     await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
   }
   setProgress(total,total,"総合検証完了。JSONを確認してコピーしてください。");
@@ -828,7 +855,9 @@ async function runAll(){
   report.summary={
     mainThreadWebGPU:gpu.status==="completed"?"completed":gpu.status,
     gpuMatmulCases:gpu.matmul?gpu.matmul.length:0,
-    gpuMatmulAllPassed:Boolean(gpu.matmul&&gpu.matmul.length&&gpu.matmul.every(x=>x.passed)),
+    gpuMatmulAllPassed:Boolean(gpu.matmul&&gpu.matmul.length&&gpu.matmul.every(x=>x.passed===true)),
+    primitiveResultsPassed:Boolean(gpu.primitives&&Object.keys(gpu.primitives).length&&Object.values(gpu.primitives).every(x=>x.passed===true)),
+    gpuF16Status:gpu.fp16&&gpu.fp16.status,
     allPrimitiveKeys:gpu.primitives?Object.keys(gpu.primitives):[],
     workerWebGPU:report.workerWebGPU&&report.workerWebGPU.status,
     indexedDB:report.storage.indexedDB&&report.storage.indexedDB.sha256Match?"passed":"not_passed",
