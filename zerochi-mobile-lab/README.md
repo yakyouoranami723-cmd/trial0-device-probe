@@ -176,3 +176,10 @@ Open `decoder-forward-test.html` over HTTPS on the target iPhone. Keep it in the
 The test is a forward-only architecture and execution check. It does not load a trained checkpoint, download weights or datasets, train parameters, use the production PWA origin, access private history, or save results. It does not establish KV-cache/incremental decoding, backpropagation, Adam, sustained thermal/battery behavior, or Japanese response quality.
 
 Node regression tests cover deterministic fixtures, full CPU stage shapes and finite logits, causal invariance to a future-token change, numeric comparison guards, and safe dimension caps. GitHub Actions validates syntax and these CPU-side tests; it cannot execute Safari WGSL. The next step after a successful iPhone run is to validate incremental token decoding and KV-cache behavior before implementing Transformer backward/Adam.
+
+
+## iPhone result: two-block decoder forward passed
+
+On 2026-12-20 at 12:33:36Z, the user completed the dedicated decoder-forward iPhone Safari test. All 23 stage comparisons passed; final vocabulary logits differed from the CPU reference by at most 2.08616e-7, and greedy next-token IDs matched at all 16 positions. Reported dispatch wall was 6 ms, with 164 ms pipeline/setup and 3 ms readback. The test used deterministic synthetic weights/inputs on a separate Safari preview origin, not the installed PWA or trained weights.
+
+The next gate is incremental decoding with per-layer Key/Value cache and a short generated greedy continuation, compared step-by-step with a fresh CPU full-prefix reference.
