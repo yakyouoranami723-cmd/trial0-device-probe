@@ -169,3 +169,36 @@ Architectural interpretation:
 - WebAssembly SIMD is available, but WASM threads are not; use a single-worker/direct-WGSL design unless later origin/isolation constraints are deliberately solved.
 - The current evidence supports continuing toward an integrated single-block forward pass. It does not yet prove full decoder inference, Transformer backward/Adam, sustained thermal behavior, memory headroom, or conversational quality.
 - Installed PWA and production-origin compatibility remain a separate gate.
+
+
+## 10. Corrected consolidated iPhone survey — full single-block forward passed (2026-12-20)
+
+User-run report timestamp: 2026-12-20T12:21:32.602Z (iPhone local time 21:21 JST). Same Safari 26.6 tab on iPhone / iOS 18_7; this is still the rawcdn.githack preview origin, not the installed Trial Zero PWA (standalone=false, no service-worker controller). No production model, private memory, or PWA storage was accessed.
+
+The previous WGSL error `unresolved identifier 'p'` is resolved. `summary.primitiveResultsPassed` and `summary.transformerBlockForwardPassed` are both true. All ten stages of the one-block forward pipeline passed CPU-reference comparison with zero mismatches:
+- LayerNorm 1
+- QKV projection
+- Causal multi-head attention
+- Attention output projection
+- First residual
+- LayerNorm 2
+- FFN up projection
+- GELU
+- FFN down projection
+- Final residual
+
+The test shape is sequence=64, width=96, four heads, head dimension=24, FFN hidden=384, batch=1, evaluation mode, dropout disabled. Deterministic synthetic inputs and weights are used. Reported timings: CPU reference 14 ms; pipeline setup 17 ms; GPU dispatch wall 3 ms; readback 4 ms. These timings are a small one-run diagnostic, include browser/queue overhead where applicable, and do not establish sustained performance or model-level latency.
+
+Other results reconfirmed:
+- 15/15 main-thread matmul/workgroup cases passed; tiled 16x16 passed. For the 256x256 case, 8x8 completed 32 dispatches in 23 ms, 16x16 in 19 ms, and tiled in 15 ms in this run. Treat as preliminary queue-completion measurements, not a definitive kernel ranking.
+- The tiny GPU linear-layer MSE training step passed forward, weight/bias gradients, and SGD-updated parameter parity. This is still a one-layer synthetic training step, not Transformer backpropagation or Adam.
+- FP16 storage with FP32 accumulation passed; packed INT8 and dot4I8Packed passed; the latter's 0 ms reported batch is timer-resolution-limited and not a useful speed claim.
+- DedicatedWorker WebGPU passed the exact 2x3 by 3x2 compute check. This remains only a small Worker compute probe, not a multi-block Worker runtime.
+- WASM scalar/SIMD passed; WASM threads remain unavailable in this context.
+- IndexedDB 512 KiB write/read/SHA-256 and cleanup passed; temporary Cache Storage round trip and cleanup passed. The storage estimate showed usage 524,381 bytes while the temporary 512 KiB test payload was present; the reported deletion completed afterward. This usage is not retained model storage or RAM.
+- Browser byte-BPE round trips and manifest restore passed on the deterministic synthetic fixture; encode throughput was ~7,500 short texts/s. This does not establish token efficiency or Japanese language quality.
+- Synthetic gzip tests again showed FP32-like bytes at 92.65% and INT8-like bytes at 100.28% of original size.
+
+The complete single-block forward pass is now validated on the iPhone Safari preview context. It is not a trained checkpoint, multi-layer decoder, full next-token generator, backward pass, Adam optimizer, or conversational model.
+
+Next device gate: assemble a complete small decoder forward path by composing token/position embeddings, multiple blocks, final normalization and vocabulary logits, then compare every intermediate and final logits against an independent CPU reference. After that, test incremental token decoding/KV-cache correctness and only then begin full Transformer backward/optimizer work. Production PWA origin compatibility, background suspension, sustained thermals/battery and actual Japanese conversation quality remain separate gates.
