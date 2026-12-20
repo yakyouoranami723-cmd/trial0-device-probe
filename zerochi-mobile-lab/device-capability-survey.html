@@ -525,6 +525,48 @@ const TILED_SHADER=[
   "workgroupBarrier();base=base+16u;}",
   "if(row<m&&col<n){c[row*n+col]=sum;}}"
 ].join("\n");
+async function runBufferTransferProbe(device,adapterLimits){
+  const sizes=[1,4,8].map(mib=>mib*1024*1024);
+  const results=[];
+  for(const size of sizes){
+    if(adapterLimits.maxBufferSize&&size>adapterLimits.maxBufferSize){
+      results.push({bytes:size,status:"skipped_over_adapter_limit"});continue;
+    }
+    const source=new Uint8Array(size);
+    for(let i=0;i<size;i++)source[i]=(i*31+17)&255;
+    const expectedHash=await crypto.subtle.digest("SHA-256",source);
+    let gpuBuffer=null,readback=null;
+    try{
+      gpuBuffer=device.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});
+      readback=device.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      let t=now();
+      device.queue.writeBuffer(gpuBuffer,0,source);
+      await device.queue.onSubmittedWorkDone();
+      const uploadMs=round(now()-t);
+      const encoder=device.createCommandEncoder();
+      encoder.copyBufferToBuffer(gpuBuffer,0,readback,0,size);
+      t=now();
+      device.queue.submit([encoder.finish()]);
+      await readback.mapAsync(GPUMapMode.READ);
+      const bytes=readback.getMappedRange().slice(0);
+      readback.unmap();
+      const readbackMs=round(now()-t);
+      const actualHash=await crypto.subtle.digest("SHA-256",bytes);
+      const passed=bytes.byteLength===size&&bytesToHex(expectedHash)===bytesToHex(actualHash);
+      results.push({
+        bytes,sizeMiB:size/(1024*1024),status:passed?"passed":"failed",
+        uploadQueueCompletionMs:uploadMs,
+        uploadMiBPerSecond:uploadMs>0?round(size/1048576/(uploadMs/1000)):null,
+        readbackMapMs:readbackMs,
+        readbackMiBPerSecond:readbackMs>0?round(size/1048576/(readbackMs/1000)):null,
+        sha256Match:passed
+      });
+    }catch(error){
+      results.push({bytes:size,status:"failed",error:String(error&&error.message?error.message:error)});
+    }finally{destroyAll([gpuBuffer,readback]);}
+  }
+  return results;
+}
 async function runMatmulCase(device,adapterLimits,testCase,wg){
   const {m,n,k}=testCase;
   const a=makeData(m*k,0x145623+wg+k);
@@ -1139,6 +1181,8 @@ async function runWebGpu(){
   const wg=limitsSnapshot(device.limits);
   try{
     output.bufferAllocation=await runBufferLadder(device,adapter.limits);
+    try{output.bufferTransfers=await runBufferTransferProbe(device,adapter.limits);}
+    catch(error){output.bufferTransfers={status:"failed",error:String(error&&error.message?error.message:error)};}
     output.matmul=[];
     const wgs=[4,8,16].filter(size=>size*size<=(wg.maxComputeInvocationsPerWorkgroup||256)&&size<=(wg.maxComputeWorkgroupSizeX||1024)&&size<=(wg.maxComputeWorkgroupSizeY||1024));
     for(const testCase of MATMUL_CASES){
@@ -1222,6 +1266,7 @@ async function runAll(){
     gpuF16Status:gpu.fp16&&gpu.fp16.status,
     gpuInt8PackedKernelPassed:Boolean(gpu.quantizedInt8&&gpu.quantizedInt8.status==="passed"),
     tiledMatmulStatus:gpu.tiledMatmul&&gpu.tiledMatmul.status,
+    bufferTransfersAllPassed:Boolean(gpu.bufferTransfers&&Array.isArray(gpu.bufferTransfers)&&gpu.bufferTransfers.length&&gpu.bufferTransfers.every(x=>x.status==="passed")),
     timestampQueryStatus:gpu.timestampQuery&&gpu.timestampQuery.status,
     allPrimitiveKeys:gpu.primitives?Object.keys(gpu.primitives):[],
     workerWebGPU:report.workerWebGPU&&report.workerWebGPU.status,
