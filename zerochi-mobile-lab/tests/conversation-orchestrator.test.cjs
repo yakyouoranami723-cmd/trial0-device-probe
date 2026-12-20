@@ -27,7 +27,7 @@ async function run() {
   const opinion = "相談かな、地方のものづくりは人が減っていくからもっとお金をかけて活性化すべきだと思わない？";
   const opinionRequest = disconnected.buildRequest(opinion);
   assert.equal(opinionRequest.context.focus.opinion, true);
-  assert.ok(opinionRequest.messages.some(item => item.content.includes(opinion)));
+  assert.ok(opinionRequest.messages.some(item => item.content.includes(opinion.normalize("NFKC"))));
   const system = opinionRequest.messages[0].content;
   assert.match(system, /Do not select or reproduce canned reply templates/);
   assert.match(system, /engage with the claim/);
