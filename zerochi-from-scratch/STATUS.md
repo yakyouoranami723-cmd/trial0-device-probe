@@ -117,3 +117,18 @@ Added and integrated:
 Scope limits remain explicit: this is still deterministic JavaScript, not open-domain language understanding or a trained chat model. The policy evaluator does not activate network, storage, external-write or Overdrive capabilities. Recent turns and session notes remain in-memory only. No production PWA, main branch, Trial Zero encrypted vault or Home Screen identity was changed.
 
 GitHub Actions run 36 passed on commit 7b79140c9bcae9de823e6b7da58e089b75e54235 (2026-12-20): mobile Worker syntax, embedded browser script syntax, specification/dialogue engine syntax, the exact self-state/correction regression sequence, false-positive guards, evidence-approval and action-boundary tests, Python reference compilation and byte-BPE tokenizer smoke test all succeeded. A new iPhone browser test is still required; CI is not device validation.
+
+
+## Correction: canned conversation demo retired (2026-12-20)
+
+The user tested the v0.2 conversation.html page and correctly observed that responses were generic and repetitive. Code inspection confirmed that dialogue-engine.js contained authored Japanese assistant reply strings and did not call any language model. The page showed "生成モデル: 未使用", but it was still presented as a chat test. This contradicted the project's no-template / natural-conversation goal. The page is now a deprecation notice; dialogue-engine.js is retained only as a deterministic regression fixture.
+
+## Model-driven conversation path started (2026-12-20)
+
+Added:
+- zerochi-mobile-lab/conversation-orchestrator.js: builds role-based model requests from system policy, recent conversation history, runtime capability facts and limited focus hints. It contains no authored Japanese answer replies. It returns model_not_connected and no assistant text when no model adapter is available.
+- zerochi-mobile-lab/conversation-orchestrator-test.html: iPhone-sized diagnostic UI showing what would be sent to the model; it does not pretend to be a functional chat.
+- zerochi-mobile-lab/tests/conversation-orchestrator.test.cjs: tests the missing-model behavior, assistant self-state focus, user creator claims, opinion inputs, dialogue history and explicit model errors.
+- The old conversation.html path now explains that it was a canned-response fixture and links to the new diagnostic.
+
+Important limitation: the self-built model has not yet been connected to this orchestrator. The current 19,756-parameter character MLP remains a language-learning pipeline smoke test only; its output is not suitable for natural conversation. A capable from-scratch Japanese language model, trained and validated on a suitable corpus, is still the critical missing component. Do not describe the orchestrator as a working chatbot until a real generator is connected and tested on the iPhone.
