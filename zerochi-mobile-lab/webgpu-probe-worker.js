@@ -72,7 +72,10 @@ async function runComputeProbe() {
   }
 
   const device = await adapter.requestDevice();
-  const deviceLost = device.lost.then(info => {
+  device.lost.then(info => {
+    // device.destroy() at the end intentionally resolves this promise too.
+    // Report only unexpected loss, not our own normal cleanup.
+    if (info && info.reason === "destroyed") return;
     self.postMessage({
       type: "device-lost",
       reason: info && info.reason ? info.reason : "unknown",
