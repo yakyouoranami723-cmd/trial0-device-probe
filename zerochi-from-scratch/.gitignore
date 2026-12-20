@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+runs/
+*.pt
+*.onnx
+*.safetensors
+*.bin
+*.zip
+.DS_Store
