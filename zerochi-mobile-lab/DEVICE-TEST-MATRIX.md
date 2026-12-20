@@ -223,3 +223,19 @@ This is still an evaluation-mode forward-only test, not trained model inference,
 ### Source/CPU CI check for the new full-decoder diagnostic
 
 GitHub Actions run #152 / 50625022152 passed on commit 5ff5f71fdfbe50bca515650c0b29d5e43fe7e5ee. This includes module and HTML script syntax, deterministic fixture/stage/logit tests, causal-prefix invariance, existing Node/Python regression checks and tokenizer smoke. It is not Safari/WebGPU shader validation; the new page still requires one target-iPhone run.
+
+
+## 12. Actual iPhone full two-block decoder result (2026-12-20)
+
+User report timestamp 2026-12-20T12:33:36.170Z from iPhone / iOS 18_7 / Safari 26.6. The context is a secure Safari tab on the separate third-party preview origin (standalone=false), not the installed Trial Zero PWA. Apple WebGPU adapter, created device limits maxBufferSize 256 MiB, maxStorageBufferBindingSize 128 MiB, maxComputeInvocationsPerWorkgroup 256.
+
+The full synthetic decoder passed:
+- sequence=16, width=96, heads=4, hidden=384, vocab=384, layers=2, maxSequence=64.
+- All 23/23 checkpoints passed CPU parity: embedding, ten stages per block ×2, final normalization, tied output logits.
+- Every comparison had zero mismatches. Final logits max absolute error was 2.08616e-7.
+- CPU and GPU greedy next-token IDs matched at every position (tokenIdMismatches=0).
+- Reported timings: CPU reference 14 ms, pipeline setup 164 ms, GPU dispatch wall 6 ms, readback 3 ms.
+
+This confirms full multi-block forward and vocabulary projection on the iPhone Safari preview context with synthetic weights and inputs. It does not prove a trained model, model checkpoint import, autoregressive KV-cache correctness, backward/Adam, long-running behavior, PWA origin compatibility, or natural Japanese conversation.
+
+Next: one token at a time with per-layer K/V cache, append generated greedy IDs, and compare every step's logits against a CPU full-prefix recomputation. No corpus/model download or user data needed.
