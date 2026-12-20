@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import time
@@ -46,6 +47,14 @@ def encode_documents(tokenizer: ByteBPETokenizer, documents: list[str]) -> list[
     bos_id = tokenizer.special_id("bos")
     eos_id = tokenizer.special_id("eos")
     return [[bos_id, *tokenizer.encode(document), eos_id] for document in documents]
+
+
+def fingerprint_documents(documents: list[str]) -> str:
+    digest = hashlib.sha256()
+    for document in documents:
+        digest.update(document.encode("utf-8"))
+        digest.update(b"\n")
+    return digest.hexdigest()
 
 
 def make_stream(documents: list[list[int]]) -> torch.Tensor:
@@ -135,13 +144,29 @@ def main() -> None:
         documents, args.seed, args.validation_ratio
     )
     tokenizer_path = out_dir / "tokenizer.json"
+    tokenizer_manifest_path = out_dir / "tokenizer_manifest.json"
+    train_corpus_sha256 = fingerprint_documents(train_documents)
     if tokenizer_path.exists():
         if not args.reuse_tokenizer:
             raise FileExistsError(
                 f"Tokenizer already exists at {tokenizer_path}. "
                 "Use a new --out directory for a fresh corpus, or pass --reuse-tokenizer explicitly."
             )
-        print(f"Explicitly reusing this run's tokenizer: {tokenizer_path}")
+        if not tokenizer_manifest_path.is_file():
+            raise ValueError(
+                "Cannot safely reuse this tokenizer: tokenizer_manifest.json is missing. "
+                "Use a new --out directory or restore its matching manifest."
+            )
+        tokenizer_manifest = json.loads(tokenizer_manifest_path.read_text(encoding="utf-8"))
+        if tokenizer_manifest.get("train_corpus_sha256") != train_corpus_sha256:
+            raise ValueError(
+                "Tokenizer was fitted on a different training corpus. "
+                "Use a fresh output directory instead of reusing it."
+            )
+        tokenizer_file_sha256 = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+        if tokenizer_manifest.get("tokenizer_file_sha256") != tokenizer_file_sha256:
+            raise ValueError("Tokenizer file does not match its manifest; refusing to reuse it.")
+        print(f"Explicitly reusing verified tokenizer: {tokenizer_path}")
         tokenizer = ByteBPETokenizer.load(tokenizer_path)
     else:
         print(
@@ -150,6 +175,21 @@ def main() -> None:
         )
         tokenizer = ByteBPETokenizer.train(train_documents, vocab_size=args.vocab_size)
         tokenizer.save(tokenizer_path)
+        tokenizer_manifest = {
+            "schema_version": 1,
+            "tokenizer_type": "zerochi-byte-bpe",
+            "vocab_size": tokenizer.vocab_size,
+            "train_corpus_sha256": train_corpus_sha256,
+            "train_document_count": len(train_documents),
+            "validation_documents_excluded": True,
+            "pretrained_vocabulary": False,
+            "seed": args.seed,
+            "tokenizer_file_sha256": hashlib.sha256(tokenizer_path.read_bytes()).hexdigest(),
+        }
+        tokenizer_manifest_path.write_text(
+            json.dumps(tokenizer_manifest, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
     print(f"Tokenizer vocabulary: {tokenizer.vocab_size}")
 
     train_docs = encode_documents(tokenizer, train_documents)
@@ -224,6 +264,8 @@ def main() -> None:
                     "validation_documents": len(validation_documents),
                     "validation_ratio": args.validation_ratio,
                     "tokenizer_fit_scope": "train_documents_only",
+                    "train_corpus_sha256": train_corpus_sha256,
+                    "tokenizer_manifest": str(tokenizer_manifest_path),
                     "pretrained_weights": False,
                     "optimizer": "AdamW",
                 },
