@@ -358,9 +358,52 @@
     };
   }
 
+  function validateFixture(fixture) {
+    if (!fixture || !fixture.config || !fixture.tokenIds) throw new TypeError("A complete decoder fixture is required");
+    const tokenIds = fixture.tokenIds instanceof Uint32Array ? fixture.tokenIds : Uint32Array.from(fixture.tokenIds);
+    const c = assertConfig({ ...fixture.config, sequence: tokenIds.length });
+    if (fixture.config.sequence !== undefined && fixture.config.sequence !== tokenIds.length) {
+      throw new RangeError("fixture.config.sequence must match tokenIds.length");
+    }
+    if (!Array.isArray(fixture.blocks) || fixture.blocks.length !== c.layers) {
+      throw new RangeError("fixture block count does not match config.layers");
+    }
+    const check = (name, value, length) => {
+      if (!(value instanceof Float32Array) || value.length !== length) {
+        throw new RangeError(name + " must be Float32Array(" + length + ")");
+      }
+      for (let i = 0; i < value.length; i++) {
+        if (!Number.isFinite(value[i])) throw new RangeError(name + " contains a non-finite value");
+      }
+    };
+    for (let i = 0; i < tokenIds.length; i++) {
+      if (tokenIds[i] >= c.vocab) throw new RangeError("token ID is outside the configured vocabulary");
+    }
+    check("tokenEmbedding", fixture.tokenEmbedding, c.vocab * c.width);
+    check("positionEmbedding", fixture.positionEmbedding, c.maxSequence * c.width);
+    check("finalGamma", fixture.finalGamma, c.width);
+    check("finalBeta", fixture.finalBeta, c.width);
+    fixture.blocks.forEach((block, layer) => {
+      const p = "blocks[" + layer + "].";
+      check(p + "ln1Gamma", block.ln1Gamma, c.width);
+      check(p + "ln1Beta", block.ln1Beta, c.width);
+      check(p + "qkvWeight", block.qkvWeight, c.width * 3 * c.width);
+      check(p + "qkvBias", block.qkvBias, 3 * c.width);
+      check(p + "attentionWeight", block.attentionWeight, c.width * c.width);
+      check(p + "attentionBias", block.attentionBias, c.width);
+      check(p + "ln2Gamma", block.ln2Gamma, c.width);
+      check(p + "ln2Beta", block.ln2Beta, c.width);
+      check(p + "ffnUpWeight", block.ffnUpWeight, c.width * c.hidden);
+      check(p + "ffnUpBias", block.ffnUpBias, c.hidden);
+      check(p + "ffnDownWeight", block.ffnDownWeight, c.hidden * c.width);
+      check(p + "ffnDownBias", block.ffnDownBias, c.width);
+    });
+    return { ...fixture, config: c, tokenIds };
+  }
+
   async function runFullDecoderForward(options) {
     if(typeof navigator==="undefined"||!navigator.gpu) return {status:"unsupported",passed:false,error:"navigator.gpu is unavailable"};
-    const fixture=createSyntheticFixture(options&&options.config),cpuStart=performance.now(),cpu=runCpuReference(fixture);
+    const fixture=options&&options.fixture?validateFixture(options.fixture):createSyntheticFixture(options&&options.config),cpuStart=performance.now(),cpu=runCpuReference(fixture);
     const cpuReferenceMs=Math.round(performance.now()-cpuStart);
     let adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     if(!adapter) adapter=await navigator.gpu.requestAdapter();
@@ -373,10 +416,10 @@
         ...result,cpuReferenceMs,
         adapterInfo:{vendor:info.vendor||null,architecture:info.architecture||null,device:info.device||null},
         deviceLimits:{maxBufferSize:device.limits.maxBufferSize,maxStorageBufferBindingSize:device.limits.maxStorageBufferBindingSize,maxComputeInvocationsPerWorkgroup:device.limits.maxComputeInvocationsPerWorkgroup},
-        note:"Deterministic synthetic weights only. This validates multi-block forward parity, not trained-model inference, backward/Adam, KV-cache decoding, or Japanese conversation quality."
+        note:options&&options.fixture?"Caller-supplied model tensors. This validates checkpoint-fed multi-block forward parity only; it does not establish trained-model quality or Japanese conversation.":"Deterministic synthetic weights only. This validates multi-block forward parity, not trained-model inference, backward/Adam, KV-cache decoding, or Japanese conversation quality."
       };
     } finally { device.destroy(); }
   }
 
-  return {DEFAULT_CONFIG,assertConfig,createSyntheticFixture,runCpuReference,compareArrays,runFullDecoderForward};
+  return {DEFAULT_CONFIG,assertConfig,createSyntheticFixture,validateFixture,runCpuReference,compareArrays,runFullDecoderForward};
 });
