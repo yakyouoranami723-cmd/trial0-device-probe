@@ -150,3 +150,12 @@ It does not run the complete decoder-only Transformer, multi-head multi-layer ba
 ### Runtime decision note
 
 A real WGSL compute shader has already passed on the user's iPhone Safari main thread with exact readback for the 2×3 by 3×2 matrix probe. This establishes basic WebGPU compute availability in that context, not ONNX Runtime Web's WebGPU execution provider. The current ONNX Runtime Web compatibility table lists WebAssembly CPU for iOS Safari but marks WebGPU as unsupported there; therefore direct WGSL and WASM/CPU are being tested as separate paths rather than treating them as interchangeable.
+
+
+## Expanded full-block and quantized-kernel diagnostics
+
+The consolidated survey now includes one complete single-block Transformer forward parity test using the current reference shape (sequence 64, embedding 96, four attention heads, FFN width 384). It checks every intermediate against a CPU reference: both LayerNorms, QKV projection, causal multi-head attention, attention output projection, residual path, FFN up projection, GELU, FFN down projection, and final residual. The test uses synthetic weights/inputs and evaluation-mode behavior (dropout disabled); it does not load the Python checkpoint or a trained model.
+
+The quantization tests also include a packed signed-INT8 path and, where the WGSL language feature is available, a separate dot4I8Packed kernel. FP16 output reports its parity against CPU with FP16-rounded inputs separately from quantization error against original FP32 inputs. Matrix benchmarks use three batches of 32 dispatches to improve timing resolution; queue wall times still include browser/queue overhead.
+
+The latest fix renames a WGSL variable that used the reserved word target, which caused the first survey's tiny GPU training-step shader compile error. The IndexedDB probe now waits for its read transaction to complete before closing and deleting, and reports read/write verification separately from cleanup status. These corrections require a fresh iPhone survey run; CI cannot execute the Safari GPU shaders.
