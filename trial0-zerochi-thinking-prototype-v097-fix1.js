@@ -83,13 +83,13 @@ $('compareBtn').addEventListener('click',async()=>{
   baseline=await adapter.generate(baselineMessages);
   $('baselineOutput').textContent=baseline.answer||'\uff08\u7a7a\u306e\u56de\u7b54\uff09';
   const baselineQuality=inspectAnswer(baseline.answer);
-  setText('baselineQuality',baselineQuality.warnings.length?`\u8981\u78ba\u8a8d\uff1a${baselineQuality.warnings.join(' / ')}`:`\u6587\u5b57\u6570 ${baselineQuality.answerLength} \u00b7 \u81ea\u52d5\u691c\u67fb\u3067\u8b66\u544a\u306a\u3057`);
+  setText('baselineQuality',baselineQuality.warnings.length?`\u8981\u78ba\u8a8d\uff1a${baselineQuality.warnings.join(' / ')}`:`\u6587\u5b57\u6570 ${baselineQuality.answerLength} \u00b7 \u57fa\u672c\u691c\u67fb\u3067\u8b66\u544a\u306a\u3057\uff08\u65e5\u672c\u8a9e\u306e\u81ea\u7136\u3055\u306f\u672a\u5224\u5b9a\uff09`);
   if(!baseline.answer)throw new Error('\u5f93\u6765\u65b9\u5f0f\u306e\u56de\u7b54\u304c\u7a7a\u3067\u3057\u305f\u3002\u8ca0\u8377\u3092\u907f\u3051\u308b\u305f\u30812\u56de\u76ee\u306f\u5b9f\u884c\u3057\u307e\u305b\u3093\u3002');
   setText('progress','\u5f93\u6765\u65b9\u5f0f\u304c\u5b8c\u4e86\u3002\u601d\u8003\u30a8\u30f3\u30b8\u30f3\u65b9\u5f0f\u3092\u751f\u6210\u4e2d\u2026');$('thinkingOutput').textContent='\u751f\u6210\u4e2d\u2026';
   thinking=await adapter.generate(thinkingMessages);
   $('thinkingOutput').textContent=thinking.answer||'\uff08\u7a7a\u306e\u56de\u7b54\uff09';
   const thinkingQuality=inspectAnswer(thinking.answer);
-  setText('thinkingQuality',thinkingQuality.warnings.length?`\u8981\u78ba\u8a8d\uff1a${thinkingQuality.warnings.join(' / ')}`:`\u6587\u5b57\u6570 ${thinkingQuality.answerLength} \u00b7 \u81ea\u52d5\u691c\u67fb\u3067\u8b66\u544a\u306a\u3057`);
+  setText('thinkingQuality',thinkingQuality.warnings.length?`\u8981\u78ba\u8a8d\uff1a${thinkingQuality.warnings.join(' / ')}`:`\u6587\u5b57\u6570 ${thinkingQuality.answerLength} \u00b7 \u57fa\u672c\u691c\u67fb\u3067\u8b66\u544a\u306a\u3057\uff08\u65e5\u672c\u8a9e\u306e\u81ea\u7136\u3055\u306f\u672a\u5224\u5b9a\uff09`);
   setText('intentStatus',plan.intent.label);
   setText('methodStatus',plan.method);
   setText('selectedMemoryStatus',`${plan.memoryCount}\u4ef6`);
@@ -102,8 +102,8 @@ $('compareBtn').addEventListener('click',async()=>{
    modelDownloadAttempted:adapter.status.modelDownloadAttempted,cache:adapter.status.cache,
    totalElapsedMs:Math.round(performance.now()-started),
    intent:plan.intent.id,selectedMemoryCount:plan.memoryCount,historyPairsIncluded:Math.min(1,vault.turns.length),
-   baseline:{elapsedMs:baseline.elapsedMs,answerLength:baselineQuality.answerLength,warningCount:baselineQuality.warnings.length},
-   thinking:{elapsedMs:thinking.elapsedMs,answerLength:thinkingQuality.answerLength,warningCount:thinkingQuality.warnings.length},
+   baseline:{elapsedMs:baseline.elapsedMs,answerLength:baselineQuality.answerLength,japaneseCharacterCount:baselineQuality.japaneseCharacterCount,japaneseCharacterRatio:baselineQuality.japaneseCharacterRatio,warningCount:baselineQuality.warnings.length},
+   thinking:{elapsedMs:thinking.elapsedMs,answerLength:thinkingQuality.answerLength,japaneseCharacterCount:thinkingQuality.japaneseCharacterCount,japaneseCharacterRatio:thinkingQuality.japaneseCharacterRatio,warningCount:thinkingQuality.warnings.length},
    generationCalls:adapter.status.generations,maxGenerations:adapter.profile.maxGenerationsPerLoad,
    privacy:{questionStored:false,answerStored:false,memoryWritten:false,existingVaultModified:false}
   };
