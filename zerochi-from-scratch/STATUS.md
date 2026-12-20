@@ -3,7 +3,7 @@
 Updated: 2026-12-20  
 Branch: `zerochi-from-scratch-foundation-v0.1`  
 Base: `main`  
-Status: **initial code foundation committed; awaiting first user-run smoke test**
+Status: **mobile-first lab code committed; awaiting iPhone-side preview and smoke test**
 
 ## Implemented in this branch
 
@@ -53,7 +53,7 @@ Share the ZIP or paste the full notebook output, especially:
 - generation output;
 - any traceback if a cell fails.
 
-After that, the next task is to review the measured pipeline result, then curate an appropriately licensed Japanese corpus and run the first meaningful language-training experiment. Do not add private memories or personal chat logs to the training corpus.
+After that, the next task is to review the measured iPhone pipeline result, then expand from the micro-MLP to a minimal causal Transformer that is still practical on the target device. Curate an appropriately licensed Japanese corpus only after the runtime and memory gate passes. Do not add private memories or personal chat logs to the training corpus.
 
 ## Current decision
 
