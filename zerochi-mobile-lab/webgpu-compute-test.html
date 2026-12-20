@@ -10,8 +10,8 @@
 <style>
 :root{color-scheme:dark;--bg:#0b1218;--panel:#14232c;--line:#35525e;--text:#edf6f6;--muted:#a9c0c5;--accent:#8cddc5;--good:#9ae0bd;--warn:#f2ce8b;--bad:#ffb2bb}
 *{box-sizing:border-box}
-html{background:var(--bg)}
-body{margin:0;background:radial-gradient(ellipse at top,#183541 0,#0b1218 58%);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px)}
+html{min-height:100%;background:var(--bg)}
+body{min-height:100vh;margin:0;background:radial-gradient(ellipse at top,#183541 0,#0b1218 58%);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px)}
 main{max-width:720px;margin:0 auto}
 header{padding:8px 0 14px}
 .eyebrow{color:var(--accent);font-size:10px;letter-spacing:.15em;font-weight:800}
@@ -42,13 +42,14 @@ footer{color:#8ba6ae;font-size:11px;padding:12px 2px}
 </section>
 <section class="panel">
 <h2>テスト</h2>
-<p class="muted">ボタンを押すとDedicated Web Worker内でWebGPU adapterを取得し、WGSLコンパイル・計算実行・結果の読み戻しまで行う。</p>
+<p class="muted">この版は外部Workerファイルを使わず、SafariのメインスレッドからWebGPUを直接実行する。画面はGPUが使えない場合も表示される。</p>
 <button id="run" type="button">GPU実計算を実行</button>
-<div id="status" class="status" aria-live="polite">未実行</div>
+<div id="status" class="status" aria-live="polite">画面表示OK：まだ実行していません</div>
 </section>
 <section class="panel">
 <h2>結果</h2>
-<pre id="result">ここに診断結果が表示される。</pre>
+<pre id="result">画面表示テスト：OK
+この文章が見えていれば、HTMLページ自体は表示できています。</pre>
 </section>
 <section class="panel">
 <h2>成功条件</h2>
@@ -61,96 +62,194 @@ footer{color:#8ba6ae;font-size:11px;padding:12px 2px}
 const runButton = document.getElementById("run");
 const statusNode = document.getElementById("status");
 const resultNode = document.getElementById("result");
-let worker = null;
-let timeoutId = null;
 
-function stopWorker() {
-  if (timeoutId !== null) {
-    clearTimeout(timeoutId);
-    timeoutId = null;
+const SHADER = [
+  "struct Params {",
+  "  dims: vec4<u32>,",
+  "};",
+  "@group(0) @binding(0) var<storage, read> matrixA: array<f32>;",
+  "@group(0) @binding(1) var<storage, read> matrixB: array<f32>;",
+  "@group(0) @binding(2) var<storage, read_write> matrixC: array<f32>;",
+  "@group(0) @binding(3) var<uniform> params: Params;",
+  "@compute @workgroup_size(8, 8, 1)",
+  "fn main(@builtin(global_invocation_id) gid: vec3<u32>) {",
+  "  let row = gid.y;",
+  "  let col = gid.x;",
+  "  let m = params.dims.x;",
+  "  let n = params.dims.y;",
+  "  let k = params.dims.z;",
+  "  if (row >= m || col >= n) { return; }",
+  "  var total = 0.0;",
+  "  for (var inner = 0u; inner < k; inner = inner + 1u) {",
+  "    total = total + matrixA[row * k + inner] * matrixB[inner * n + col];",
+  "  }",
+  "  matrixC[row * n + col] = total;",
+  "}"
+].join("\n");
+
+function cpuMatmul(a, b, m, n, k) {
+  const out = new Float32Array(m * n);
+  for (let row = 0; row < m; row++) {
+    for (let col = 0; col < n; col++) {
+      let sum = 0;
+      for (let inner = 0; inner < k; inner++) {
+        sum += a[row * k + inner] * b[inner * n + col];
+      }
+      out[row * n + col] = sum;
+    }
   }
-  if (worker) {
-    worker.terminate();
-    worker = null;
-  }
+  return out;
 }
 
-runButton.addEventListener("click", () => {
-  stopWorker();
-  runButton.disabled = true;
-  statusNode.textContent = "WorkerとGPUを初期化中…";
-  statusNode.className = "status";
-  resultNode.textContent = "計算中…";
-
-  try {
-    worker = new Worker("./webgpu-probe-worker.js");
-  } catch (error) {
-    runButton.disabled = false;
-    statusNode.textContent = "Workerを開始できませんでした";
-    statusNode.className = "status fail";
-    resultNode.textContent = String(error && error.message ? error.message : error);
-    return;
+function maxDifference(actual, expected) {
+  let max = 0;
+  for (let i = 0; i < actual.length; i++) {
+    max = Math.max(max, Math.abs(actual[i] - expected[i]));
   }
+  return max;
+}
 
-  worker.onmessage = event => {
-    const message = event.data || {};
-    if (message.type === "device-lost") {
-      statusNode.textContent = "GPU device lost: " + message.reason;
-      statusNode.className = "status fail";
-      resultNode.textContent = message.message || "GPUデバイスが予期せず失われました。";
-      runButton.disabled = false;
-      stopWorker();
-      return;
-    }
-    if (message.type === "result") {
-      const result = message.result;
-      statusNode.textContent = result.passed
-        ? "成功：GPU計算結果がCPUの期待値と一致"
-        : "失敗：GPUとCPUの結果が一致しない";
-      statusNode.className = result.passed ? "status pass" : "status fail";
-      resultNode.textContent = JSON.stringify(result, null, 2);
-      runButton.disabled = false;
-      stopWorker();
-      return;
-    }
-    if (message.type === "error") {
-      statusNode.textContent = "GPUテスト失敗";
-      statusNode.className = "status fail";
-      resultNode.textContent = JSON.stringify({
-        message: message.message,
-        environment: message.environment,
-        workerWebGPUAvailable: message.workerWebGPUAvailable,
-        stack: message.stack
-      }, null, 2);
-      runButton.disabled = false;
-      stopWorker();
-    }
-  };
-
-  worker.onerror = event => {
-    statusNode.textContent = "Worker実行エラー";
-    statusNode.className = "status fail";
-    resultNode.textContent = event.message || "不明なWorkerエラー";
-    runButton.disabled = false;
-    stopWorker();
-  };
-
-  timeoutId = setTimeout(() => {
-    statusNode.textContent = "タイムアウト：15秒以内にWorkerから応答がありませんでした";
-    statusNode.className = "status fail";
-    resultNode.textContent = "SafariのWebGPU Worker実行が停止した可能性があります。画面を再読み込みして再試行してください。";
-    runButton.disabled = false;
-    stopWorker();
-  }, 15000);
-
-  const environment = {
+function browserEnvironment() {
+  return {
     userAgent: navigator.userAgent,
     secureContext: window.isSecureContext,
     mainThreadWebGPUAvailable: Boolean(navigator.gpu),
     crossOriginIsolated: Boolean(window.crossOriginIsolated),
     hardwareConcurrency: navigator.hardwareConcurrency || null
   };
-  worker.postMessage({ type: "run", environment });
+}
+
+async function runComputeProbe() {
+  const environment = browserEnvironment();
+  if (!window.isSecureContext) {
+    throw new Error("HTTPSの安全なコンテキストではありません。HTTPSのURLで開いてください。");
+  }
+  if (!navigator.gpu) {
+    throw new Error("このSafariのページではnavigator.gpuが利用できません。Safari/iOSのバージョンと開き方を確認します。");
+  }
+
+  const started = performance.now();
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error("WebGPU adapterを取得できませんでした。");
+
+  let adapterInfo = {};
+  try {
+    const info = adapter.info || (adapter.requestAdapterInfo ? await adapter.requestAdapterInfo() : null);
+    if (info) {
+      for (const key of ["vendor", "architecture", "device", "description"]) {
+        if (info[key]) adapterInfo[key] = info[key];
+      }
+    }
+  } catch (_) {}
+
+  const device = await adapter.requestDevice();
+  const buffers = [];
+  try {
+    const m = 2, n = 2, k = 3;
+    const a = new Float32Array([1, 2, 3, 4, 5, 6]);
+    const b = new Float32Array([7, 8, 9, 10, 11, 12]);
+    const expected = cpuMatmul(a, b, m, n, k);
+
+    device.pushErrorScope("validation");
+    const shaderModule = device.createShaderModule({ code: SHADER });
+    if (shaderModule.getCompilationInfo) {
+      const compilation = await shaderModule.getCompilationInfo();
+      const errors = compilation.messages.filter(item => item.type === "error");
+      if (errors.length) {
+        throw new Error("WGSL compile failed: " + errors.map(item => item.message).join(" | "));
+      }
+    }
+
+    const pipeline = device.createComputePipeline({
+      layout: "auto",
+      compute: { module: shaderModule, entryPoint: "main" }
+    });
+    const validationError = await device.popErrorScope();
+    if (validationError) throw new Error("GPU pipeline validation: " + validationError.message);
+
+    const inputA = device.createBuffer({size:a.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+    const inputB = device.createBuffer({size:b.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+    const output = device.createBuffer({size:expected.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+    const readback = device.createBuffer({size:expected.byteLength,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+    const params = device.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+    buffers.push(inputA,inputB,output,readback,params);
+
+    device.queue.writeBuffer(inputA,0,a);
+    device.queue.writeBuffer(inputB,0,b);
+    device.queue.writeBuffer(params,0,new Uint32Array([m,n,k,0]));
+
+    const bindGroup = device.createBindGroup({
+      layout:pipeline.getBindGroupLayout(0),
+      entries:[
+        {binding:0,resource:{buffer:inputA}},
+        {binding:1,resource:{buffer:inputB}},
+        {binding:2,resource:{buffer:output}},
+        {binding:3,resource:{buffer:params}}
+      ]
+    });
+
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0,bindGroup);
+    pass.dispatchWorkgroups(Math.ceil(n/8),Math.ceil(m/8),1);
+    pass.end();
+    encoder.copyBufferToBuffer(output,0,readback,0,expected.byteLength);
+    device.queue.submit([encoder.finish()]);
+    await device.queue.onSubmittedWorkDone();
+
+    await readback.mapAsync(GPUMapMode.READ);
+    const actual = new Float32Array(readback.getMappedRange().slice(0));
+    readback.unmap();
+
+    const maxAbsoluteError = maxDifference(actual,expected);
+    return {
+      passed:maxAbsoluteError < 0.0001,
+      backend:"WebGPU compute shader (WGSL), Safari main thread",
+      environment,
+      adapterInfo,
+      limits:{
+        maxBufferSize:adapter.limits && adapter.limits.maxBufferSize,
+        maxStorageBufferBindingSize:adapter.limits && adapter.limits.maxStorageBufferBindingSize,
+        maxComputeWorkgroupSizeX:adapter.limits && adapter.limits.maxComputeWorkgroupSizeX
+      },
+      dimensions:{a:[m,k],b:[k,n],output:[m,n]},
+      expected:Array.from(expected),
+      actual:Array.from(actual),
+      maxAbsoluteError,
+      elapsedMs:Number((performance.now()-started).toFixed(3)),
+      note:"A small real GPU matrix multiply passed. This does not yet test Transformer training."
+    };
+  } finally {
+    for (const buffer of buffers) {
+      try { buffer.destroy(); } catch (_) {}
+    }
+    try { device.destroy(); } catch (_) {}
+  }
+}
+
+runButton.addEventListener("click", async () => {
+  runButton.disabled = true;
+  statusNode.textContent = "SafariのWebGPUを確認中…";
+  statusNode.className = "status";
+  resultNode.textContent = "計算中…";
+  try {
+    const result = await runComputeProbe();
+    statusNode.textContent = result.passed
+      ? "成功：GPU計算結果がCPUの期待値と一致"
+      : "失敗：GPUとCPUの計算結果が一致しない";
+    statusNode.className = result.passed ? "status pass" : "status fail";
+    resultNode.textContent = JSON.stringify(result,null,2);
+  } catch (error) {
+    statusNode.textContent = "GPUテストを実行できませんでした（ページ表示は正常）";
+    statusNode.className = "status fail";
+    resultNode.textContent = JSON.stringify({
+      message:String(error && error.message ? error.message : error),
+      environment:browserEnvironment()
+    },null,2);
+  } finally {
+    runButton.disabled = false;
+  }
 });
 </script>
 </body>
