@@ -231,3 +231,21 @@ Next gates:
 5. Keep main-thread WebGPU as the known-good baseline; test Worker execution independently rather than assuming it works.
 
 No production Trial Zero files, PWA identity, IndexedDB, encrypted memories, or model caches were changed. The work remains isolated on `zerochi-from-scratch-foundation-v0.1`.
+
+
+## Model-shaped WebGPU matrix benchmark added (2026-12-20)
+
+Added `zerochi-mobile-lab/webgpu-matrix-benchmark.html` as the next isolated iPhone test page.
+
+It benchmarks five matrix shapes based on the current Python reference architecture (block size 64, embedding 96, 4 heads, FFN hidden width 384):
+- QKV projection: [64,96] × [96,288]
+- FFN up projection: [64,96] × [96,384]
+- FFN down projection: [64,384] × [384,96]
+- One-head attention score shape: [64,24] × [24,64]
+- Scale comparison: [256,256] × [256,256]
+
+Each shape uses deterministic generated inputs, two warm-up dispatches, five measured dispatches, GPU output readback, and CPU-reference comparison with explicit absolute/relative tolerance. It reports setup time, CPU reference time, queue-completion time per GPU dispatch estimate, errors and mismatch counts.
+
+Important timing caveat: GPU timings measure queue submission through `onSubmittedWorkDone`; they include browser/queue overhead and exclude readback and CPU reference time. They are not pure GPU-core timings. The page does not load model weights or run a Transformer, training, or inference.
+
+GitHub Actions run 99 passed on commit 4ef84c55ed01f441fbf317eecfb349962da9be14 (2026-12-20): all browser script syntax checks, existing mobile/spec/orchestrator checks, Python compilation, 29 Python regression tests, and tokenizer smoke test succeeded. This is code/CI validation only; the benchmark still requires a real iPhone Safari run.
