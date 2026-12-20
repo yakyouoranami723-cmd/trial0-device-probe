@@ -1,2 +1,3 @@
 # Colab normally provides PyTorch already. Install only when running elsewhere.
 torch>=2.1
+numpy>=1.26
