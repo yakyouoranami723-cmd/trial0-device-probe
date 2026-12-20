@@ -85,6 +85,15 @@ assert.equal(response.intent, "correction_reframed");
 assert.equal(response.topic, "照明");
 assert.match(response.message, /照明/);
 
+// Similar words in a different subject must not be mistaken for a question about the assistant.
+const unrelatedStateQuestion = api.createDialogueManager();
+response = unrelatedStateQuestion.reply("ライブの調子はどう？");
+assert.notEqual(response.intent, "self_state_question");
+
+const casualDiscourse = api.createDialogueManager();
+response = casualDiscourse.reply("いやー、今日はいい日だね");
+assert.notEqual(response.intent, "correction");
+
 // "どう思う？" still refers to a normal current topic when no assistant-state focus exists.
 const opinion = api.createDialogueManager();
 opinion.reply("転換が大変だった");
@@ -105,7 +114,15 @@ const evidence = spec.classifyEvidence({
   validity: "current"
 });
 assert.equal(evidence.kind, "user_statement");
-assert.equal(evidence.shareable, true);
+assert.equal(evidence.shareable, false);
+const approvedEvidence = spec.classifyEvidence({
+  kind: "user_statement",
+  source: "current_conversation",
+  confidence: "high",
+  validity: "current",
+  explicitApproval: true
+});
+assert.equal(approvedEvidence.shareable, true);
 
 const hypothesis = spec.classifyEvidence({
   kind: "hypothesis",
