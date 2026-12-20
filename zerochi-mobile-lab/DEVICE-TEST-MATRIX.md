@@ -202,3 +202,19 @@ Other results reconfirmed:
 The complete single-block forward pass is now validated on the iPhone Safari preview context. It is not a trained checkpoint, multi-layer decoder, full next-token generator, backward pass, Adam optimizer, or conversational model.
 
 Next device gate: assemble a complete small decoder forward path by composing token/position embeddings, multiple blocks, final normalization and vocabulary logits, then compare every intermediate and final logits against an independent CPU reference. After that, test incremental token decoding/KV-cache correctness and only then begin full Transformer backward/optimizer work. Production PWA origin compatibility, background suspension, sustained thermals/battery and actual Japanese conversation quality remain separate gates.
+
+
+## 11. Full two-block decoder forward diagnostic added (2026-12-20)
+
+Added `zerochi-mobile-lab/decoder-forward.js`, `decoder-forward-test.html`, and `tests/decoder-forward.test.cjs`. The new self-contained page is separate from the existing consolidated capability sweep so the next target-device action is one focused decoder test.
+
+The diagnostic mirrors the project-owned Python decoder's forward structure:
+- Token and position embeddings are summed.
+- Two configurable pre-norm decoder blocks each execute LayerNorm, QKV projection, causal multi-head attention, attention output projection, residual, LayerNorm, FFN up, GELU, FFN down, and residual.
+- Final LayerNorm is applied.
+- The output projection is tied to the token embedding matrix, matching ZerochiGPT.
+- The complete [sequence, vocabulary] logits tensor is computed and compared; per-position greedy next-token IDs must match CPU exactly.
+
+Default diagnostic dimensions: sequence 16, width 96, heads 4, FFN hidden 384, vocabulary 384, two layers. The test uses deterministic synthetic weights and token IDs. Every intermediate output is copied from GPU to a staging buffer and compared with a separate CPU implementation. The browser test batches all compute dispatches and stage readbacks into one command encoder to reduce repeated submission overhead.
+
+This is still an evaluation-mode forward-only test, not trained model inference, model checkpoint import, training/backpropagation, Adam, KV-cache decoding, or dialogue-quality testing. The small CPU regression suite verifies fixture determinism, stage count and finite logits, causal prefix invariance under a changed future token, output shape handling, and invalid dimension rejection. CI success is source/CPU validation only; WGSL must be confirmed on the actual iPhone.
