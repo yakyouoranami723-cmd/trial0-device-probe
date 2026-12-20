@@ -289,3 +289,20 @@ The integrated survey checks:
 The suite intentionally does not claim a complete Transformer layer, multi-head multi-layer backward pass, Adam, trained model inference or conversational quality. Those remain later gates. It cannot reliably measure actual iPhone temperature, battery consumption, app RAM or force OS background suspension; those require separate long-duration/manual device checks.
 
 The suite is a separate preview origin. It must not be installed as a new PWA or confused with the production Trial Zero origin. Temporary test-origin storage is separate, and production identity, Service Worker, database, encryption keys, model caches and memories remain untouched.
+
+
+## Follow-up fixes and full-block GPU test added after the first survey (2026-12-20)
+
+The user's first consolidated iPhone report showed:
+- Main-thread WebGPU worked, all 15 model-shaped matmul configurations passed, and the tiled matrix passed.
+- DedicatedWorker WebGPU returned an exact matrix result.
+- FP16 storage input with FP32 accumulation passed against its CPU reference; INT8 packed scalar arithmetic passed with 4× packed input bytes reduction and quantization error metrics.
+- GELU, stable softmax, LayerNorm, RMSNorm, embedding gather, causal attention and standalone SGD update passed.
+- The tiny GPU linear training step failed at WGSL compilation because the identifier target is reserved. It has been renamed to targetData.
+- The IndexedDB write/read was performed, but the cleanup request was blocked because the readonly transaction's completion had not been awaited before closing. The read code now awaits transaction completion and uses a versionchange close handler; cleanup status is reported separately.
+- The earlier gzip test used only a very repetitive string and reported a misleadingly high compression ratio. It now measures repeated text, FP32-like synthetic weight bytes, and INT8-like bytes separately.
+- GPU matrix timing has been expanded to 3 batches of 32 dispatches, recording sample values and median.
+- A new optional packed dot4I8 kernel uses the advertised WGSL packed_4x8_integer_dot_product extension; availability was present in the user's first report, but this new kernel is not yet device-verified.
+- A complete one-TransformerBlock forward test is now added at sequence 64 / width 96 / 4 heads / head dimension 24 / FFN width 384. It checks each stage against a CPU reference with deterministic synthetic weights. This is not a full multi-layer decoder and does not test Transformer backpropagation.
+
+Latest source-level CI after the expanded tests must pass before the updated preview is handed back. A fresh iPhone run is still required for the corrected GPU training shader, IndexedDB cleanup, packed dot4 kernel, and full-block forward parity.
