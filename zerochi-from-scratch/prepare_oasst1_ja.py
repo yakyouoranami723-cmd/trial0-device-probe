@@ -32,10 +32,14 @@ def read_rows(path: Path) -> list[dict[str, Any]]:
         if isinstance(parsed, list):
             rows = parsed
         elif isinstance(parsed, dict):
-            # Some exports wrap the list under a named top-level field.
+            # Support wrapped exports, a single JSON message row, and JSONL.
             rows = parsed.get("data") or parsed.get("messages")
-            if not isinstance(rows, list):
-                raise ValueError("JSON object must contain a data or messages array")
+            if isinstance(rows, list):
+                pass
+            elif "message_id" in parsed:
+                rows = [parsed]
+            else:
+                raise ValueError("JSON object must contain a data/messages array or a message_id row")
         else:
             raise ValueError("Expected a JSON array/object or JSONL")
     except json.JSONDecodeError:
