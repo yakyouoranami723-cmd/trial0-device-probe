@@ -215,6 +215,8 @@ def main() -> None:
         attribution=args.attribution,
         seed=args.seed,
     )
+    manifest["input_file"] = str(Path(args.input))
+    manifest["input_file_sha256"] = hashlib.sha256(Path(args.input).read_bytes()).hexdigest()
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, items in outputs.items():
