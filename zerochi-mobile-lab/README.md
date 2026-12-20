@@ -183,3 +183,19 @@ Node regression tests cover deterministic fixtures, full CPU stage shapes and fi
 On 2026-12-20 at 12:33:36Z, the user completed the dedicated decoder-forward iPhone Safari test. All 23 stage comparisons passed; final vocabulary logits differed from the CPU reference by at most 2.08616e-7, and greedy next-token IDs matched at all 16 positions. Reported dispatch wall was 6 ms, with 164 ms pipeline/setup and 3 ms readback. The test used deterministic synthetic weights/inputs on a separate Safari preview origin, not the installed PWA or trained weights.
 
 The next gate is incremental decoding with per-layer Key/Value cache and a short generated greedy continuation, compared step-by-step with a fresh CPU full-prefix reference.
+
+
+## Incremental KV-cache generation diagnostic
+
+Open `kv-cache-test.html` on the target iPhone Safari. It runs a short autoregressive greedy continuation with a persistent K/V cache for each of two layers. The first six token IDs are a deterministic prompt. The next six IDs are selected by GPU argmax and fed back as the next inputs, so this is not just a fixed input replay.
+
+At each position:
+- Write the new token's Key and Value vectors to that layer's cache.
+- Compute causal attention over the cache prefix.
+- Complete that token's two-block forward path and vocabulary logits.
+- Compare GPU logits with a fresh full-prefix CPU reference and require the greedy token ID to match exactly.
+- Feed the GPU-selected ID into the next position after the prompt.
+
+The page uses only deterministic synthetic weights and token IDs. It does not import trained weights, download a corpus, use a remote inference API, access user conversations, write checkpoints or touch the production PWA. It includes a copyable JSON report.
+
+The CPU incremental-cache reference and intermediate parity regression tests are in `tests/kv-cache-decode.test.cjs`. CI can test the CPU reference and JavaScript syntax, but cannot compile/run Safari WebGPU kernels. The first iPhone execution is therefore still required before treating GPU KV-cache decoding as validated.
