@@ -322,7 +322,7 @@
   }
   function makeBind(buffer) { return {buffer}; }
 
-  async function runGpuCachedDecode(device, fixture, options, onProgress) {
+  async function runGpuCachedDecode(device, fixture, options, onProgress, onStep) {
     const c=fixture.config,width=c.width,hidden=c.hidden,vocab=c.vocab,headDim=width/c.heads;
     const buffers=[];
     const startSetup=performance.now();
@@ -465,7 +465,10 @@
         const stepGpuMs=Number((performance.now()-stepStart).toFixed(3));
         totalGpuStepMs+=stepGpuMs;
         if(typeof onProgress==="function") onProgress(position+1,options.sequence);
-        steps.push({position,tokenId,logits:gpuLogits,gpuStepWallMs:stepGpuMs});
+        let bestTokenId=0;
+        for(let token=1;token<vocab;token++) if(gpuLogits[token]>gpuLogits[bestTokenId]) bestTokenId=token;
+        steps.push({position,tokenId,logits:gpuLogits,gpuNextTokenId:bestTokenId,gpuStepWallMs:stepGpuMs});
+        if(typeof onStep==="function") onStep(position,tokenId,gpuLogits,bestTokenId,stepGpuMs);
       }
       return {steps,setupMs,totalGpuStepMs,cacheBytesPerLayer:c.maxSequence*width*4*2};
     } finally {
@@ -484,7 +487,7 @@
     if(!adapter) return {status:"unsupported",passed:false,error:"requestAdapter returned null"};
     const device=await adapter.requestDevice();
     try {
-      // Cache-based CPU reference is independently compared with full-prefix recomputation before GPU execution.
+      // Independently check the CPU's incremental cache recurrence against full-prefix recomputation.
       const cpuCached=runCpuCachedReference(fixture);
       const cpuPrefixChecks=[];
       for(let position=0;position<o.sequence;position++) {
@@ -493,33 +496,30 @@
         const expected=cpuFull.logits.slice(position*o.vocab,(position+1)*o.vocab);
         cpuPrefixChecks.push(compareArrays(cpuCached.logitsByPosition[position],expected,1e-5,1e-5));
       }
-      const gpu=await runGpuCachedDecode(device,fixture,o,onProgress);
       const steps=[];
       const generatedTokenIds=[];
       let allPassed=cpuPrefixChecks.every(x=>x.passed);
-      for(let position=0;position<o.sequence;position++) {
+      // The callback runs after every GPU token step and before the next one.
+      // It checks the current prefix, then writes the GPU greedy token as the next input.
+      const gpu=await runGpuCachedDecode(device,fixture,o,onProgress,(position,inputTokenId,gpuLogits,gpuBest,gpuStepWallMs)=>{
         fixture.config.sequence=position+1;
         const cpuFull=Base.runCpuReference(fixture);
         const expected=cpuFull.logits.slice(position*o.vocab,(position+1)*o.vocab);
-        const result=compareArrays(gpu.steps[position].logits,expected,0.005,0.005);
-        let cpuBest=0,gpuBest=0;
-        for(let token=1;token<o.vocab;token++) {
-          if(expected[token]>expected[cpuBest]) cpuBest=token;
-          if(gpu.steps[position].logits[token]>gpu.steps[position].logits[gpuBest]) gpuBest=token;
-        }
+        const result=compareArrays(gpuLogits,expected,0.005,0.005);
+        let cpuBest=0;
+        for(let token=1;token<o.vocab;token++) if(expected[token]>expected[cpuBest]) cpuBest=token;
         const tokenMatch=cpuBest===gpuBest;
         allPassed=allPassed&&result.passed&&tokenMatch;
         steps.push({
-          position,inputTokenId:gpu.steps[position].tokenId,
+          position,inputTokenId,
           logitsParity:result,greedyTokenMatch:tokenMatch,
-          cpuNextTokenId:cpuBest,gpuNextTokenId:gpuBest,
-          gpuStepWallMs:gpu.steps[position].gpuStepWallMs
+          cpuNextTokenId:cpuBest,gpuNextTokenId:gpuBest,gpuStepWallMs
         });
         if(position>=o.promptLength-1&&position<o.sequence-1) {
           fixture.tokenIds[position+1]=gpuBest;
           generatedTokenIds.push(gpuBest);
         }
-      }
+      });
       const medianGpuStepMs=(()=>{
         const values=steps.map(x=>x.gpuStepWallMs).sort((a,b)=>a-b);
         return values[Math.floor(values.length/2)]||0;
