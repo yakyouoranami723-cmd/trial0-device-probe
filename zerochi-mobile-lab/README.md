@@ -27,6 +27,22 @@ It is not a Transformer, GPT-scale model, semantic chatbot, or finished Zerochi.
 
 The page directory is committed on the isolated development branch. The current GitHub Pages publishing configuration has not been changed, because switching the existing project's Pages source could replace the live Trial Zero site. A preview deployment must be arranged without altering the production entry point.
 
+## Temporary iPhone preview
+
+Development preview URL:
+
+https://raw.githack.com/yakyouoranami723-cmd/trial0-device-probe/zerochi-from-scratch-foundation-v0.1/zerochi-mobile-lab/index.html
+
+The preview is served by raw.githack, an independent third-party source-code preview service, not by GitHub Pages and not by the existing Trial Zero PWA. Its HTML confirmation screen must be acknowledged before the page opens. The page and its Worker are fetched from the same preview origin, so relative Worker loading can be tested there.
+
+Use this only for a first Safari-on-iPhone technical smoke test:
+- Do not add it to the Home Screen.
+- Do not enter private or identifying information; keep the embedded synthetic corpus.
+- The preview origin has a separate IndexedDB namespace from the production PWA. Its checkpoint will not appear in the existing Trial Zero installation.
+- The service has no guaranteed uptime. If it fails to load, the source branch remains available and the production PWA is unchanged.
+
+A later test inside the actual installed PWA requires exposing the mobile-lab folder under the existing production origin without changing its current app entry point, identity, or storage.
+
 ## Test procedure
 
 1. Open index.html on the iPhone over HTTPS.
