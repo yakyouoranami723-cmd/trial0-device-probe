@@ -6,6 +6,7 @@ import torch
 
 from model import ModelConfig, ZerochiGPT
 from tokenizer import ByteBPETokenizer
+from finetune import make_windows
 
 
 class TokenizerTests(unittest.TestCase):
@@ -24,6 +25,18 @@ class TokenizerTests(unittest.TestCase):
         tokenizer = ByteBPETokenizer()
         self.assertEqual(tokenizer.special_id("bos"), 257)
         self.assertEqual(tokenizer.special_id("assistant"), 261)
+
+    def test_sft_windows_keep_matching_shapes_and_assistant_targets(self):
+        tokenizer = ByteBPETokenizer.train(["こんにちは。今日は何を話そうか？"], vocab_size=300)
+        messages = [
+            {"role": "system", "content": "日本語で返事をしてください。"},
+            {"role": "user", "content": "こんにちは。"},
+            {"role": "assistant", "content": "こんにちは。今日は何を話そうか？"},
+        ]
+        windows = make_windows([messages], tokenizer, block_size=16)
+        self.assertTrue(windows)
+        self.assertTrue(all(len(x) == 16 and len(y) == 16 for x, y in windows))
+        self.assertTrue(any(any(target != -100 for target in y) for _, y in windows))
 
 
 class ModelTests(unittest.TestCase):
