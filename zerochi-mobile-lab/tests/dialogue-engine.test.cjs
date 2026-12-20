@@ -57,7 +57,7 @@ assert.equal(response.intent, "greeting");
 response = selfState.reply("調子どう？");
 assert.equal(response.intent, "self_state_question");
 assert.equal(response.target, "assistant");
-assert.match(response.message, /会話に応答できている/);
+assert.match(response.message, /返答できている/);
 assert.doesNotMatch(response.message, /その話題について話そう/);
 
 response = selfState.reply("君の調子について教えて欲しいな");
