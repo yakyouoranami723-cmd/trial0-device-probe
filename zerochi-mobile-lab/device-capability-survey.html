@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10191f">
+<title>Zerochi Device Capability Survey</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1218;--panel:#14232c;--line:#35525e;--text:#edf6f6;--muted:#a9c0c5;--accent:#8cddc5;--good:#9ae0bd;--warn:#f2ce8b;--bad:#ffb2bb}
+*{box-sizing:border-box}html{min-height:100%;background:var(--bg)}
+body{min-height:100vh;margin:0;background:radial-gradient(ellipse at top,#183541 0,#0b1218 58%);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px)}
+main{max-width:780px;margin:0 auto}header{padding:8px 0 14px}.eyebrow{color:var(--accent);font-size:10px;letter-spacing:.15em;font-weight:800}
+h1{font-size:23px;margin:4px 0 8px}h2{font-size:16px;margin:0 0 8px}p{margin:8px 0}
+.panel{background:rgba(20,35,44,.96);border:1px solid var(--line);border-radius:15px;padding:14px;margin:11px 0}
+.notice{border-color:#806e48;background:#2a281f}.muted{color:var(--muted);font-size:12px}
+button{appearance:none;width:100%;min-height:50px;border:1px solid #66bca5;background:#176a59;color:#fff;border-radius:12px;padding:12px;font:700 15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;touch-action:manipulation;margin:4px 0}
+button.secondary{background:#263d49;border-color:#567380}button:disabled{opacity:.45}
+.status{min-height:26px;color:var(--warn);overflow-wrap:anywhere}.pass{color:var(--good)}.fail{color:var(--bad)}
+pre{background:#08171d;border:1px solid #29434e;border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,SFMono-Regular,monospace;min-height:120px}
+.progress{height:8px;background:#08171d;border-radius:20px;overflow:hidden;margin:10px 0}.progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+footer{color:#8ba6ae;font-size:11px;padding:12px 2px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="eyebrow">ZEROCHI · ONE-RUN DEVICE SURVEY</div>
+<h1>iPhone総合実機検証</h1>
+<p class="muted">CPU・WebGPU・Worker・WASM・Transformer演算・保存領域をまとめて調べる統合診断。</p>
+</header>
+<section class="panel notice">
+<strong>安全な独立テストだよ。</strong>
+<p class="muted">モデル重み・会話履歴・Trial Zero本体のDB・暗号鍵には触れない。外部モデルもダウンロードしない。計算には合成データだけを使用する。IndexedDBとCache Storageには小さな一時データを書き、読み取り後に削除する。</p>
+<p class="muted">ベンチマークは短時間の計測で、長時間ストレステストや温度・バッテリー計測ではない。実行中はページを前面に置く。</p>
+</section>
+<section class="panel">
+<h2>検証内容</h2>
+<p class="muted">環境/API、WebGPUの機能・制限、GPUとCPUの数値一致、Transformer基本演算、FP16、Worker GPU、WASM SIMD、IndexedDB、Cache Storage、モデル規模別メモリ概算を連続実行する。</p>
+<button id="run" type="button">総合検証を一括実行</button>
+<div class="progress"><div id="bar"></div></div>
+<div id="status" class="status" aria-live="polite">画面表示OK：まだ実行していません</div>
+</section>
+<section class="panel">
+<h2>結果JSON</h2>
+<button id="copy" class="secondary" type="button" disabled>結果をコピー</button>
+<pre id="result">画面表示テスト：OK
+この文章が見えていれば、HTMLページ自体は表示できています。</pre>
+</section>
+<section class="panel">
+<h2>実行後の注意</h2>
+<p class="muted">このページはプレビュー用の別オリジンで開く想定。実際のインストール済みTrial Zero PWA内と同じ条件ではない。Safariのタブで実行したか、ホーム画面PWAで実行したかは結果に記録される。</p>
+<p class="muted">GPUが失敗してもCPU・保存領域など残りの検査は続行する。unsupported / failed / skippedを分けて記録する。</p>
+</section>
+<footer>Zerochi isolated experiment · No production PWA files, identities, memories, keys, or model cache are accessed.</footer>
+</main>
+<script>
+"use strict";
+
+const runButton=document.getElementById("run");
+const copyButton=document.getElementById("copy");
+const statusNode=document.getElementById("status");
+const resultNode=document.getElementById("result");
+const progressNode=document.getElementById("bar");
+
+const report={
+  schema:"zerochi-device-survey-v1",
+  generatedAt:new Date().toISOString(),
+  environment:{},
+  platform:{},
+  storage:{},
+  wasm:{},
+  webgpu:{status:"not_run"},
+  kernels:{},
+  workerWebGPU:{status:"not_run"},
+  modelMemoryEstimates:[],
+  manualChecks:[
+    "バックグラウンド移行・復帰とCPU Workerのpause/checkpointは手動確認が必要。",
+    "このプレビューの別オリジン結果は、インストール済みTrial Zero PWAの実行環境を保証しない。",
+    "iPhoneの内部温度・アプリ別RAM・実バッテリー消費をWeb APIから正確には測れない。"
+  ],
+  warnings:[
+    "GPU timings include browser/queue overhead and are not pure GPU-core timings.",
+    "The suite tests primitives and one tiny optimizer update; it does not run a complete Transformer training job.",
+    "No private user data, model files, or production Trial Zero storage are read."
+  ]
+};
+let lastJson="";
+
+const now=()=>performance.now();
+const round=(x)=>Number(Number(x).toFixed(4));
+function setProgress(done,total,label){
+  progressNode.style.width=String(Math.round(done/total*100))+"%";
+  statusNode.textContent=label;
+}
+function envSnapshot(){
+  return {
+    userAgent:navigator.userAgent,
+    language:navigator.language||null,
+    platform:navigator.platform||null,
+    secureContext:window.isSecureContext,
+    visibilityState:document.visibilityState,
+    displayModeStandalone:matchMedia("(display-mode: standalone)").matches,
+    navigatorStandalone:("standalone" in navigator)?Boolean(navigator.standalone):null,
+    serviceWorkerSupported:Boolean(navigator.serviceWorker),
+    serviceWorkerController:Boolean(navigator.serviceWorker&&navigator.serviceWorker.controller),
+    hardwareConcurrency:navigator.hardwareConcurrency||null,
+    deviceMemoryGB:navigator.deviceMemory||null,
+    crossOriginIsolated:Boolean(window.crossOriginIsolated),
+    sharedArrayBufferAvailable:typeof SharedArrayBuffer!=="undefined",
+    offscreenCanvasAvailable:typeof OffscreenCanvas!=="undefined",
+    performanceMemoryAvailable:Boolean(performance&&performance.memory),
+    userAgentSpecificMemoryAvailable:Boolean(performance&&performance.measureUserAgentSpecificMemory),
+    compressionStreamAvailable:typeof CompressionStream!=="undefined",
+    decompressionStreamAvailable:typeof DecompressionStream!=="undefined",
+    readableStreamAvailable:typeof ReadableStream!=="undefined",
+    transferableArrayBufferAvailable:typeof structuredClone==="function"
+  };
+}
+function platformSnapshot(){
+  const apiNames=[
+    "Worker","Blob","URL","indexedDB","caches","crypto","WebAssembly",
+    "OffscreenCanvas","CompressionStream","DecompressionStream","BroadcastChannel",
+    "requestIdleCallback","scheduler","navigator.gpu","navigator.storage"
+  ];
+  const apis={};
+  for(const name of apiNames){
+    try{
+      apis[name]=name==="navigator.gpu"?Boolean(navigator.gpu):
+        name==="navigator.storage"?Boolean(navigator.storage):Boolean(name.split(".").reduce((obj,key)=>obj&&obj[key],window));
+    }catch(_){apis[name]=false;}
+  }
+  return {
+    apiAvailability:apis,
+    standalonePwa:matchMedia("(display-mode: standalone)").matches||Boolean(navigator.standalone),
+    serviceWorkerController:Boolean(navigator.serviceWorker&&navigator.serviceWorker.controller)
+  };
+}
+async function stage(name,fn){
+  const t=now();
+  try{
+    const value=await fn();
+    return {status:"passed",elapsedMs:round(now()-t),value};
+  }catch(error){
+    return {status:"failed",elapsedMs:round(now()-t),error:String(error&&error.message?error.message:error)};
+  }
+}
+function bytesToHex(value){
+  return Array.from(new Uint8Array(value)).map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function makeData(length,seed){
+  let s=seed>>>0;
+  const out=new Float32Array(length);
+  for(let i=0;i<length;i++){
+    s^=s<<13;s^=s>>>17;s^=s<<5;
+    out[i]=(((s>>>0)%2001)/1000)-1;
+  }
+  return out;
+}
+function cpuMatmul(a,b,m,n,k){
+  const out=new Float32Array(m*n);
+  const start=now();
+  for(let r=0;r<m;r++)for(let c=0;c<n;c++){
+    let sum=0;
+    for(let q=0;q<k;q++)sum+=a[r*k+q]*b[q*n+c];
+    out[r*n+c]=sum;
+  }
+  return {out,elapsedMs:round(now()-start)};
+}
+function compareArrays(actual,expected,atol=0.001,rtol=0.0001){
+  let maxAbs=0,maxRel=0,mismatches=0;
+  for(let i=0;i<actual.length;i++){
+    const abs=Math.abs(actual[i]-expected[i]);
+    const rel=abs/Math.max(Math.abs(expected[i]),1e-8);
+    maxAbs=Math.max(maxAbs,abs);maxRel=Math.max(maxRel,rel);
+    if(abs>atol+rtol*Math.abs(expected[i]))mismatches++;
+  }
+  return {passed:mismatches===0,maxAbsoluteError:round(maxAbs),maxRelativeError:round(maxRel),mismatches,tolerance:{absolute:atol,relative:rtol}};
+}
+function limitsSnapshot(limits){
+  const names=[
+    "maxTextureDimension1D","maxTextureDimension2D","maxTextureDimension3D","maxTextureArrayLayers",
+    "maxBindGroups","maxBindingsPerBindGroup","maxDynamicUniformBuffersPerPipelineLayout",
+    "maxDynamicStorageBuffersPerPipelineLayout","maxSampledTexturesPerShaderStage","maxSamplersPerShaderStage",
+    "maxStorageBuffersPerShaderStage","maxStorageTexturesPerShaderStage","maxUniformBuffersPerShaderStage",
+    "maxUniformBufferBindingSize","maxStorageBufferBindingSize","minUniformBufferOffsetAlignment",
+    "minStorageBufferOffsetAlignment","maxVertexBuffers","maxBufferSize","maxVertexAttributes",
+    "maxVertexBufferArrayStride","maxInterStageShaderVariables","maxColorAttachments",
+    "maxColorAttachmentBytesPerSample","maxComputeWorkgroupStorageSize","maxComputeInvocationsPerWorkgroup",
+    "maxComputeWorkgroupSizeX","maxComputeWorkgroupSizeY","maxComputeWorkgroupSizeZ",
+    "maxComputeWorkgroupsPerDimension"
+  ];
+  const out={};
+  for(const key of names)if(limits&&typeof limits[key]==="number")out[key]=limits[key];
+  return out;
+}
+async function shaderModule(device,code){
+  const module=device.createShaderModule({code});
+  if(typeof module.getCompilationInfo==="function"){
+    const info=await module.getCompilationInfo();
+    const errors=info.messages.filter(x=>x.type==="error");
+    if(errors.length)throw new Error(errors.map(x=>x.message).join(" | "));
+  }
+  return module;
+}
+async function createPipeline(device,code,label){
+  device.pushErrorScope("validation");
+  const module=await shaderModule(device,code);
+  const pipeline=device.createComputePipeline({layout:"auto",compute:{module,entryPoint:"main"},label:label||""});
+  const error=await device.popErrorScope();
+  if(error)throw new Error(error.message);
+  return pipeline;
+}
+function inputBuffer(device,data){
+  const b=device.createBuffer({size:Math.max(4,data.byteLength),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+  device.queue.writeBuffer(b,0,data);
+  return b;
+}
+function uniformBuffer(device,values){
+  const data=new Uint32Array(values);
+  const b=device.createBuffer({size:Math.max(16,data.byteLength),usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  device.queue.writeBuffer(b,0,data);
+  return b;
+}
+async function dispatch(device,pipeline,entries,wx,wy=1,repeat=1){
+  const group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
+  const encoder=device.createCommandEncoder();
+  const pass=encoder.beginComputePass();
+  pass.setPipeline(pipeline);pass.setBindGroup(0,group);
+  for(let i=0;i<repeat;i++)pass.dispatchWorkgroups(wx,wy,1);
+  pass.end();device.queue.submit([encoder.finish()]);
+  await device.queue.onSubmittedWorkDone();
+  return group;
+}
+async function readBuffer(device,source,byteLength){
+  const read=device.createBuffer({size:Math.max(4,byteLength),usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  const encoder=device.createCommandEncoder();
+  encoder.copyBufferToBuffer(source,0,read,0,byteLength);
+  device.queue.submit([encoder.finish()]);
+  await read.mapAsync(GPUMapMode.READ);
+  const copied=read.getMappedRange().slice(0);
+  read.unmap();read.destroy();
+  return copied;
+}
+function destroyAll(items){for(const item of items)try{item.destroy();}catch(_){}}
+
+async function testWasm(){
+  const supported=typeof WebAssembly!=="undefined";
+  if(!supported)return {available:false,simd:false,scalarModuleTest:"unsupported"};
+  const simdProbe=new Uint8Array([
+    0,97,115,109,1,0,0,0,
+    1,5,1,96,0,1,123,
+    3,2,1,0,
+    10,10,1,8,0,65,0,253,15,253,98,11
+  ]);
+  const simd=WebAssembly.validate(simdProbe);
+  const scalarModule=new Uint8Array([
+    0,97,115,109,1,0,0,0,
+    1,7,1,96,2,127,127,1,127,
+    3,2,1,0,
+    7,7,1,3,97,100,100,0,0,
+    10,8,1,6,0,32,0,32,1,106,11
+  ]);
+  const valid=WebAssembly.validate(scalarModule);
+  if(!valid)throw new Error("minimal scalar WebAssembly module did not validate");
+  const instance=await WebAssembly.instantiate(scalarModule);
+  const result=instance.instance.exports.add(19,23);
+  if(result!==42)throw new Error("WebAssembly scalar result mismatch: "+result);
+  return {available:true,simd,scalarModuleValidated:valid,scalarExecution:{operation:"19 + 23",actual:result,expected:42,passed:true},threadsPossible:typeof SharedArrayBuffer!=="undefined"&&Boolean(window.crossOriginIsolated)};
+}
+async function idbProbe(){
+  if(!("indexedDB" in window))return {available:false};
+  const name="zerochi-survey-temp-"+Date.now();
+  const payload=new Uint8Array(512*1024);
+  for(let i=0;i<payload.length;i++)payload[i]=(i*31+7)&255;
+  const expectedHash=await crypto.subtle.digest("SHA-256",payload);
+  const db=await new Promise((resolve,reject)=>{
+    const request=indexedDB.open(name,1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("probe");
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error("IndexedDB open failed"));
+  });
+  let restored;
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("probe","readwrite");
+      tx.objectStore("probe").put(payload.buffer,"payload");
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("IndexedDB write failed"));tx.onabort=()=>reject(tx.error||new Error("IndexedDB write aborted"));
+    });
+    restored=await new Promise((resolve,reject)=>{
+      const tx=db.transaction("probe","readonly");
+      const request=tx.objectStore("probe").get("payload");
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error||new Error("IndexedDB read failed"));
+    });
+  }finally{db.close();}
+  const actualHash=restored?await crypto.subtle.digest("SHA-256",restored):new ArrayBuffer(0);
+  const passed=bytesToHex(expectedHash)===bytesToHex(actualHash)&&restored.byteLength===payload.byteLength;
+  await new Promise(resolve=>{
+    const request=indexedDB.deleteDatabase(name);
+    request.onsuccess=request.onerror=request.onblocked=()=>resolve();
+  });
+  if(!passed)throw new Error("IndexedDB temporary payload checksum mismatch");
+  return {available:true,temporaryPayloadBytes:payload.byteLength,sha256Match:true,temporaryDatabaseDeleted:true};
+}
+async function cacheProbe(){
+  if(!("caches" in window))return {available:false};
+  const cacheName="zerochi-survey-temp-"+Date.now();
+  const key=new Request(location.href+"?zerochi-survey-cache-probe="+Date.now());
+  const payload="zerochi-cache-probe-v1";
+  const cache=await caches.open(cacheName);
+  try{
+    await cache.put(key,new Response(payload,{headers:{"content-type":"text/plain"}}));
+    const response=await cache.match(key);
+    const text= response?await response.text():"";
+    if(text!==payload)throw new Error("Cache Storage readback mismatch");
+  }finally{await caches.delete(cacheName);}
+  return {available:true,temporaryEntryReadback:true,temporaryCacheDeleted:true};
+}
+async function storageSnapshot(){
+  const out={};
+  if(navigator.storage){
+    try{out.estimate=await navigator.storage.estimate();}catch(e){out.estimateError=String(e);}
+    try{out.persisted=typeof navigator.storage.persisted==="function"?await navigator.storage.persisted():null;}catch(e){out.persistedError=String(e);}
+    out.persistMethodCalled=false;
+  }
+  return out;
+}
+async function runWorkerGpu(){
+  if(typeof Worker==="undefined")return {status:"unsupported",reason:"Worker API missing"};
+  return await new Promise(resolve=>{
+    let finished=false;
+    const worker=new Worker("./webgpu-probe-worker.js");
+    const timer=setTimeout(()=>{
+      if(finished)return;finished=true;worker.terminate();
+      resolve({status:"timeout",timeoutMs:15000});
+    },15000);
+    worker.onmessage=(event)=>{
+      if(finished)return;
+      const data=event.data||{};
+      if(data.type==="result"){
+        finished=true;clearTimeout(timer);worker.terminate();
+        resolve({status:data.result&&data.result.passed?"passed":"failed",result:data.result||null});
+      }else if(data.type==="error"){
+        finished=true;clearTimeout(timer);worker.terminate();
+        resolve({status:"failed",error:data.message||"Worker GPU error",workerWebGPUAvailable:data.workerWebGPUAvailable});
+      }
+    };
+    worker.onerror=(event)=>{
+      if(finished)return;finished=true;clearTimeout(timer);worker.terminate();
+      resolve({status:"failed",error:event.message||"Worker load/runtime error"});
+    };
+    worker.postMessage({type:"run",environment:envSnapshot()});
+  });
+}
+function estimateModelMemory(){
+  function count(vocab,block,layers,heads,width){
+    const hidden=width*4;
+    const embedding=vocab*width+block*width;
+    const perLayer=
+      2*width*2 + // two LayerNorms: scale and bias
+      width*(3*width)+3*width + // QKV
+      width*width+width + // attention projection
+      width*hidden+hidden + hidden*width+width; // FFN up/down
+    const finalNorm=width*2;
+    return Math.round(embedding+layers*perLayer+finalNorm);
+  }
+  const configs=[
+    {name:"current_reference",vocab:512,block:64,layers:2,heads:4,width:96},
+    {name:"small_scale",vocab:1024,block:128,layers:2,heads:4,width:128},
+    {name:"medium_candidate",vocab:2048,block:128,layers:4,heads:6,width:192}
+  ];
+  return configs.map(c=>{
+    const params=count(c.vocab,c.block,c.layers,c.heads,c.width);
+    return {...c,ffnWidth:c.width*4,parameterCount:params,
+      fp32WeightsBytes:params*4,fp32AdamTrainingCoreBytes:params*16,
+      fp16WeightsBytes:params*2,
+      note:"Adam core estimate includes FP32 weights, gradients, first moment and second moment; excludes activations, temporary buffers, allocator overhead and runtime copies."};
+  });
+}
+
+const MATMUL_CASES=[
+  {name:"qkv_projection",m:64,n:288,k:96},
+  {name:"ffn_up_projection",m:64,n:384,k:96},
+  {name:"ffn_down_projection",m:64,n:96,k:384},
+  {name:"attention_scores_one_head",m:64,n:64,k:24},
+  {name:"scale_256_square",m:256,n:256,k:256}
+];
+const MATMUL_SHADER=(wg)=>[
+  "struct Params{dims:vec4<u32>,};",
+  "@group(0) @binding(0) var<storage,read> a:array<f32>;",
+  "@group(0) @binding(1) var<storage,read> b:array<f32>;",
+  "@group(0) @binding(2) var<storage,read_write> c:array<f32>;",
+  "@group(0) @binding(3) var<uniform> p:Params;",
+  "@compute @workgroup_size("+wg+","+wg+",1)",
+  "fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+  "let row=gid.y;let col=gid.x;let m=p.dims.x;let n=p.dims.y;let k=p.dims.z;",
+  "if(row>=m||col>=n){return;}var sum=0.0;",
+  "for(var q=0u;q<k;q=q+1u){sum=sum+a[row*k+q]*b[q*n+col];}",
+  "c[row*n+col]=sum;}"
+].join("\n");
+const TILED_SHADER=[
+  "struct Params{dims:vec4<u32>,};",
+  "@group(0) @binding(0) var<storage,read> a:array<f32>;",
+  "@group(0) @binding(1) var<storage,read> b:array<f32>;",
+  "@group(0) @binding(2) var<storage,read_write> c:array<f32>;",
+  "@group(0) @binding(3) var<uniform> p:Params;",
+  "var<workgroup> tileA:array<f32,256>;",
+  "var<workgroup> tileB:array<f32,256>;",
+  "@compute @workgroup_size(16,16,1)",
+  "fn main(@builtin(global_invocation_id) gid:vec3<u32>,@builtin(local_invocation_id) lid:vec3<u32>,@builtin(workgroup_id) wid:vec3<u32>){",
+  "let row=wid.y*16u+lid.y;let col=wid.x*16u+lid.x;let m=p.dims.x;let n=p.dims.y;let k=p.dims.z;",
+  "var sum=0.0;var base=0u;",
+  "loop{if(base>=k){break;}",
+  "let ac=base+lid.x;let br=base+lid.y;var av=0.0;var bv=0.0;",
+  "if(row<m&&ac<k){av=a[row*k+ac];}if(br<k&&col<n){bv=b[br*n+col];}",
+  "tileA[lid.y*16u+lid.x]=av;tileB[lid.y*16u+lid.x]=bv;workgroupBarrier();",
+  "for(var q=0u;q<16u;q=q+1u){sum=sum+tileA[lid.y*16u+q]*tileB[q*16u+lid.x];}",
+  "workgroupBarrier();base=base+16u;}",
+  "if(row<m&&col<n){c[row*n+col]=sum;}}"
+].join("\n");
+async function runMatmulCase(device,adapterLimits,testCase,wg){
+  const {m,n,k}=testCase;
+  const a=makeData(m*k,0x145623+wg+k);
+  const b=makeData(k*n,0x289174+n+wg);
+  const cpu=cpuMatmul(a,b,m,n,k);
+  const bytes=m*n*4;
+  const ab=inputBuffer(device,a),bb=inputBuffer(device,b);
+  const cb=device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+  const rb=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  const pb=uniformBuffer(device,[m,n,k,0]);
+  try{
+    const pipeline=await createPipeline(device,MATMUL_SHADER(wg),"matmul-"+wg);
+    const entries=[
+      {binding:0,resource:{buffer:ab}},
+      {binding:1,resource:{buffer:bb}},
+      {binding:2,resource:{buffer:cb}},
+      {binding:3,resource:{buffer:pb}}
+    ];
+    const groups=Math.ceil(n/wg),rows=Math.ceil(m/wg);
+    await dispatch(device,pipeline,entries,groups,rows,1);
+    const t=now();
+    await dispatch(device,pipeline,entries,groups,rows,4);
+    const gpuBatchMs=round(now()-t);
+    const encoder=device.createCommandEncoder();
+    encoder.copyBufferToBuffer(cb,0,rb,0,bytes);
+    device.queue.submit([encoder.finish()]);
+    await rb.mapAsync(GPUMapMode.READ);
+    const actual=new Float32Array(rb.getMappedRange().slice(0));
+    rb.unmap();
+    const check=compareArrays(actual,cpu.out,0.01,0.0002);
+    return {name:testCase.name,workgroup:wg,dimensions:{m,n,k},operations:m*n*k*2,
+      warmupDispatches:1,measuredDispatches:4,gpuBatchCompletionMs:gpuBatchMs,
+      gpuMsPerDispatchEstimate:round(gpuBatchMs/4),cpuReferenceMs:cpu.elapsedMs,
+      cpuToGpuWallTimeRatio:gpuBatchMs>0?round(cpu.elapsedMs/(gpuBatchMs/4)):null,...check};
+  }finally{destroyAll([ab,bb,cb,rb,pb]);}
+}
+async function runTiledMatmul(device,testCase){
+  const {m,n,k}=testCase;
+  const a=makeData(m*k,0xabc123),b=makeData(k*n,0xdef456);
+  const cpu=cpuMatmul(a,b,m,n,k),bytes=m*n*4;
+  const ab=inputBuffer(device,a),bb=inputBuffer(device,b);
+  const cb=device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+  const rb=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  const pb=uniformBuffer(device,[m,n,k,0]);
+  try{
+    const pipeline=await createPipeline(device,TILED_SHADER,"tiled-matmul-16");
+    const entries=[
+      {binding:0,resource:{buffer:ab}},
+      {binding:1,resource:{buffer:bb}},
+      {binding:2,resource:{buffer:cb}},
+      {binding:3,resource:{buffer:pb}}
+    ];
+    await dispatch(device,pipeline,entries,Math.ceil(n/16),Math.ceil(m/16),1);
+    const t=now();await dispatch(device,pipeline,entries,Math.ceil(n/16),Math.ceil(m/16),4);
+    const batchMs=round(now()-t);
+    const enc=device.createCommandEncoder();enc.copyBufferToBuffer(cb,0,rb,0,bytes);
+    device.queue.submit([enc.finish()]);await rb.mapAsync(GPUMapMode.READ);
+    const actual=new Float32Array(rb.getMappedRange().slice(0));rb.unmap();
+    return {name:testCase.name,workgroup:"tiled-16x16",gpuBatchCompletionMs:batchMs,
+      gpuMsPerDispatchEstimate:round(batchMs/4),cpuReferenceMs:cpu.elapsedMs,
+      ...compareArrays(actual,cpu.out,0.01,0.0002)};
+  }finally{destroyAll([ab,bb,cb,rb,pb]);}
+}
+async function runUnaryGelu(device){
+  const n=1024,x=makeData(n,998),expected=new Float32Array(n);
+  const start=now();
+  for(let i=0;i<n;i++){const v=x[i];expected[i]=0.5*v*(1+Math.tanh(Math.sqrt(2/Math.PI)*(v+0.044715*v*v*v)));}
+  const cpuMs=round(now()-start);
+  const code=[
+    "@group(0) @binding(0) var<storage,read> x:array<f32>;",
+    "@group(0) @binding(1) var<storage,read_write> y:array<f32>;",
+    "@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let i=gid.x;if(i>=1024u){return;}let v=x[i];",
+    "y[i]=0.5*v*(1.0+tanh(0.7978845608*(v+0.044715*v*v*v)));}"
+  ].join("\n");
+  const xb=inputBuffer(device,x),yb=device.createBuffer({size:x.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+  try{
+    const p=await createPipeline(device,code,"gelu");
+    await dispatch(device,p,[{binding:0,resource:{buffer:xb}},{binding:1,resource:{buffer:yb}}],16);
+    const data=await readBuffer(device,yb,x.byteLength);
+    return {elements:n,cpuReferenceMs:cpuMs,...compareArrays(new Float32Array(data),expected,0.00005,0.0001)};
+  }finally{destroyAll([xb,yb]);}
+}
+async function runSoftmax(device){
+  const rows=16,cols=64,x=makeData(rows*cols,551),expected=new Float32Array(x.length);
+  const t=now();
+  for(let r=0;r<rows;r++){
+    let max=-Infinity;for(let c=0;c<cols;c++)max=Math.max(max,x[r*cols+c]);
+    let sum=0;for(let c=0;c<cols;c++){const v=Math.exp(x[r*cols+c]-max);expected[r*cols+c]=v;sum+=v;}
+    for(let c=0;c<cols;c++)expected[r*cols+c]/=sum;
+  }
+  const cpuMs=round(now()-t);
+  const code=[
+    "struct P{dims:vec4<u32>,};",
+    "@group(0) @binding(0) var<storage,read> x:array<f32>;",
+    "@group(0) @binding(1) var<storage,read_write> y:array<f32>;",
+    "@group(0) @binding(2) var<uniform> p:P;",
+    "@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let r=gid.x;if(r>=p.dims.x){return;}let cols=p.dims.y;var mx=-3.402823e38;",
+    "for(var c=0u;c<cols;c=c+1u){mx=max(mx,x[r*cols+c]);}",
+    "var total=0.0;for(var c=0u;c<cols;c=c+1u){total=total+exp(x[r*cols+c]-mx);}",
+    "for(var c=0u;c<cols;c=c+1u){y[r*cols+c]=exp(x[r*cols+c]-mx)/total;}}"
+  ].join("\n");
+  const xb=inputBuffer(device,x),yb=device.createBuffer({size:x.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}),pb=uniformBuffer(device,[rows,cols,0,0]);
+  try{
+    const p=await createPipeline(device,code,"softmax-row");
+    await dispatch(device,p,[{binding:0,resource:{buffer:xb}},{binding:1,resource:{buffer:yb}},{binding:2,resource:{buffer:pb}}],rows);
+    const data=await readBuffer(device,yb,x.byteLength);
+    return {shape:[rows,cols],cpuReferenceMs:cpuMs,...compareArrays(new Float32Array(data),expected,0.0001,0.0002)};
+  }finally{destroyAll([xb,yb,pb]);}
+}
+async function runNormalization(device,kind){
+  const rows=16,cols=96,x=makeData(rows*cols,kind==="layernorm"?452:874);
+  const gamma=new Float32Array(cols),beta=new Float32Array(cols),expected=new Float32Array(x.length);
+  for(let c=0;c<cols;c++){gamma[c]=0.8+(c%7)*0.03;beta[c]=(c%5-2)*0.01;}
+  const eps=1e-5,t=now();
+  for(let r=0;r<rows;r++){
+    let mean=0;for(let c=0;c<cols;c++)mean+=x[r*cols+c];mean/=cols;
+    let variance=0;for(let c=0;c<cols;c++){const z=x[r*cols+c]-(kind==="layernorm"?mean:0);variance+=z*z;}variance/=cols;
+    const inv=1/Math.sqrt(variance+eps);
+    for(let c=0;c<cols;c++){const z=kind==="layernorm"?x[r*cols+c]-mean:x[r*cols+c];expected[r*cols+c]=z*inv*gamma[c]+(kind==="layernorm"?beta[c]:0);}
+  }
+  const cpuMs=round(now()-t);
+  const code=[
+    "struct P{dims:vec4<u32>,};",
+    "@group(0) @binding(0) var<storage,read> x:array<f32>;",
+    "@group(0) @binding(1) var<storage,read> gamma:array<f32>;",
+    "@group(0) @binding(2) var<storage,read> beta:array<f32>;",
+    "@group(0) @binding(3) var<storage,read_write> y:array<f32>;",
+    "@group(0) @binding(4) var<uniform> p:P;",
+    "@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let r=gid.x;if(r>=p.dims.x){return;}let cols=p.dims.y;let mode=p.dims.z;",
+    "var mean=0.0;for(var c=0u;c<cols;c=c+1u){mean=mean+x[r*cols+c];}mean=mean/f32(cols);",
+    "var variance=0.0;for(var c=0u;c<cols;c=c+1u){var z=x[r*cols+c];if(mode==0u){z=z-mean;}variance=variance+z*z;}",
+    "variance=variance/f32(cols);let inv=inverseSqrt(variance+0.00001);",
+    "for(var c=0u;c<cols;c=c+1u){var z=x[r*cols+c];if(mode==0u){z=z-mean;}y[r*cols+c]=z*inv*gamma[c]+beta[c];}}"
+  ].join("\n");
+  const xb=inputBuffer(device,x),gb=inputBuffer(device,gamma),bb=inputBuffer(device,beta),
+    yb=device.createBuffer({size:x.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}),
+    pb=uniformBuffer(device,[rows,cols,kind==="layernorm"?0:1,0]);
+  try{
+    const p=await createPipeline(device,code,kind);
+    await dispatch(device,p,[
+      {binding:0,resource:{buffer:xb}},{binding:1,resource:{buffer:gb}},
+      {binding:2,resource:{buffer:bb}},{binding:3,resource:{buffer:yb}},
+      {binding:4,resource:{buffer:pb}}
+    ],rows);
+    const data=await readBuffer(device,yb,x.byteLength);
+    return {shape:[rows,cols],cpuReferenceMs:cpuMs,...compareArrays(new Float32Array(data),expected,0.0002,0.0002)};
+  }finally{destroyAll([xb,gb,bb,yb,pb]);}
+}
+async function runEmbedding(device){
+  const vocab=256,dim=32,seq=16,table=makeData(vocab*dim,661),ids=new Uint32Array(seq);
+  for(let i=0;i<seq;i++)ids[i]=(i*17+11)%vocab;
+  const expected=new Float32Array(seq*dim),t=now();
+  for(let i=0;i<seq;i++)for(let d=0;d<dim;d++)expected[i*dim+d]=table[ids[i]*dim+d];
+  const cpuMs=round(now()-t);
+  const code=[
+    "struct P{dims:vec4<u32>,};",
+    "@group(0) @binding(0) var<storage,read> table:array<f32>;",
+    "@group(0) @binding(1) var<storage,read> ids:array<u32>;",
+    "@group(0) @binding(2) var<storage,read_write> out:array<f32>;",
+    "@group(0) @binding(3) var<uniform> p:P;",
+    "@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let i=gid.x;if(i>=p.dims.x*p.dims.y){return;}let pos=i/p.dims.y;let d=i%p.dims.y;out[i]=table[ids[pos]*p.dims.y+d];}"
+  ].join("\n");
+  const tb=inputBuffer(device,table),ib=inputBuffer(device,ids),ob=device.createBuffer({size:expected.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}),pb=uniformBuffer(device,[seq,dim,vocab,0]);
+  try{
+    const p=await createPipeline(device,code,"embedding-gather");
+    await dispatch(device,p,[{binding:0,resource:{buffer:tb}},{binding:1,resource:{buffer:ib}},{binding:2,resource:{buffer:ob}},{binding:3,resource:{buffer:pb}}],Math.ceil(seq*dim/64));
+    const data=await readBuffer(device,ob,expected.byteLength);
+    return {shape:{vocab,seq,dim},cpuReferenceMs:cpuMs,...compareArrays(new Float32Array(data),expected,0,0)};
+  }finally{destroyAll([tb,ib,ob,pb]);}
+}
+async function runCausalAttention(device){
+  const seq=8,dim=8,scale=1/Math.sqrt(dim);
+  const q=makeData(seq*dim,1001),k=makeData(seq*dim,2002),v=makeData(seq*dim,3003);
+  const expected=new Float32Array(seq*dim),t=now();
+  for(let i=0;i<seq;i++){
+    const scores=new Float32Array(i+1);let mx=-Infinity;
+    for(let j=0;j<=i;j++){
+      let dot=0;for(let d=0;d<dim;d++)dot+=q[i*dim+d]*k[j*dim+d];
+      scores[j]=dot*scale;mx=Math.max(mx,scores[j]);
+    }
+    let sum=0;for(let j=0;j<=i;j++){scores[j]=Math.exp(scores[j]-mx);sum+=scores[j];}
+    for(let d=0;d<dim;d++){let acc=0;for(let j=0;j<=i;j++)acc+=(scores[j]/sum)*v[j*dim+d];expected[i*dim+d]=acc;}
+  }
+  const cpuMs=round(now()-t);
+  const code=[
+    "struct P{dims:vec4<u32>,};",
+    "@group(0) @binding(0) var<storage,read> q:array<f32>;",
+    "@group(0) @binding(1) var<storage,read> k:array<f32>;",
+    "@group(0) @binding(2) var<storage,read> v:array<f32>;",
+    "@group(0) @binding(3) var<storage,read_write> out:array<f32>;",
+    "@group(0) @binding(4) var<uniform> p:P;",
+    "fn score(i:u32,j:u32,dim:u32,scale:f32)->f32{var dot=0.0;for(var d=0u;d<dim;d=d+1u){dot=dot+q[i*dim+d]*k[j*dim+d];}return dot*scale;}",
+    "@compute @workgroup_size(8,8,1) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let i=gid.y;let d=gid.x;let seq=p.dims.x;let dim=p.dims.y;if(i>=seq||d>=dim){return;}",
+    "let scale=inverseSqrt(f32(dim));var mx=-3.402823e38;",
+    "for(var j=0u;j<=i;j=j+1u){mx=max(mx,score(i,j,dim,scale));}",
+    "var denom=0.0;var total=0.0;",
+    "for(var j=0u;j<=i;j=j+1u){let w=exp(score(i,j,dim,scale)-mx);denom=denom+w;total=total+w*v[j*dim+d];}",
+    "out[i*dim+d]=total/denom;}"
+  ].join("\n");
+  const qb=inputBuffer(device,q),kb=inputBuffer(device,k),vb=inputBuffer(device,v),
+    ob=device.createBuffer({size:expected.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}),
+    pb=uniformBuffer(device,[seq,dim,0,0]);
+  try{
+    const p=await createPipeline(device,code,"causal-attention-forward");
+    await dispatch(device,p,[
+      {binding:0,resource:{buffer:qb}},{binding:1,resource:{buffer:kb}},
+      {binding:2,resource:{buffer:vb}},{binding:3,resource:{buffer:ob}},
+      {binding:4,resource:{buffer:pb}}
+    ],1,1);
+    const data=await readBuffer(device,ob,expected.byteLength);
+    return {shape:{sequence:seq,headDimension:dim},cpuReferenceMs:cpuMs,...compareArrays(new Float32Array(data),expected,0.0002,0.0002)};
+  }finally{destroyAll([qb,kb,vb,ob,pb]);}
+}
+async function runSgdUpdate(device){
+  const n=1024,weights=makeData(n,8821),grads=makeData(n,9912),lr=0.003,expected=new Float32Array(n);
+  for(let i=0;i<n;i++)expected[i]=weights[i]-lr*grads[i];
+  const code=[
+    "struct P{n:u32,lr:f32,pad:vec2<u32>,};",
+    "@group(0) @binding(0) var<storage,read> w:array<f32>;",
+    "@group(0) @binding(1) var<storage,read> g:array<f32>;",
+    "@group(0) @binding(2) var<storage,read_write> out:array<f32>;",
+    "@group(0) @binding(3) var<uniform> p:P;",
+    "@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3<u32>){let i=gid.x;if(i<p.n){out[i]=w[i]-p.lr*g[i];}}"
+  ].join("\n");
+  const wb=inputBuffer(device,weights),gb=inputBuffer(device,grads),
+    ob=device.createBuffer({size:weights.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}),
+    pb=device.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  device.queue.writeBuffer(pb,0,new ArrayBuffer(16));
+  const data=new ArrayBuffer(16),view=new DataView(data);view.setUint32(0,n,true);view.setFloat32(4,lr,true);device.queue.writeBuffer(pb,0,data);
+  try{
+    const p=await createPipeline(device,code,"sgd-update");
+    await dispatch(device,p,[{binding:0,resource:{buffer:wb}},{binding:1,resource:{buffer:gb}},{binding:2,resource:{buffer:ob}},{binding:3,resource:{buffer:pb}}],16);
+    const out=await readBuffer(device,ob,weights.byteLength);
+    return {elements:n,optimizer:"one synthetic SGD parameter update (gradient supplied)",learningRate:lr,...compareArrays(new Float32Array(out),expected,0,0)};
+  }finally{destroyAll([wb,gb,ob,pb]);}
+}
+function floatToHalf(value){
+  const f=new Float32Array(1),u=new Uint32Array(f.buffer);f[0]=value;
+  const x=u[0],sign=(x>>>16)&0x8000;let mant=x&0x7fffff;
+  let exp=((x>>>23)&0xff)-127+15;
+  if(((x>>>23)&0xff)===255)return sign|0x7c00|(mant?0x200:0);
+  if(exp<=0){
+    if(exp<-10)return sign;
+    mant=(mant|0x800000)>>(1-exp);
+    return sign+((mant+0x1000)>>13);
+  }
+  if(exp>=31)return sign|0x7c00;
+  return sign|(exp<<10)|((mant+0x1000)>>13);
+}
+function halfToFloat(h){
+  const sign=(h&0x8000)?-1:1,exp=(h>>10)&31,mant=h&1023;
+  if(exp===0)return sign*Math.pow(2,-14)*(mant/1024);
+  if(exp===31)return mant?NaN:sign*Infinity;
+  return sign*Math.pow(2,exp-15)*(1+mant/1024);
+}
+async function runF16(device,adapterFeatures){
+  if(!adapterFeatures.includes("shader-f16")||!device.features.has("shader-f16"))return {status:"unsupported",reason:"shader-f16 not advertised or not enabled"};
+  const m=16,n=16,k=16,a=makeData(m*k,789),b=makeData(k*n,987);
+  const ah=new Uint16Array(a.length),bh=new Uint16Array(b.length),af=new Float32Array(a.length),bf=new Float32Array(b.length);
+  for(let i=0;i<a.length;i++){ah[i]=floatToHalf(a[i]);af[i]=halfToFloat(ah[i]);}
+  for(let i=0;i<b.length;i++){bh[i]=floatToHalf(b[i]);bf[i]=halfToFloat(bh[i]);}
+  const expected=cpuMatmul(af,bf,m,n,k).out;
+  const code=[
+    "enable f16;",
+    "struct P{dims:vec4<u32>,};",
+    "@group(0) @binding(0) var<storage,read> a:array<f16>;",
+    "@group(0) @binding(1) var<storage,read> b:array<f16>;",
+    "@group(0) @binding(2) var<storage,read_write> c:array<f32>;",
+    "@group(0) @binding(3) var<uniform> p:P;",
+    "@compute @workgroup_size(8,8,1) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let r=gid.y;let col=gid.x;let m=p.dims.x;let n=p.dims.y;let k=p.dims.z;",
+    "if(r>=m||col>=n){return;}var sum=0.0;for(var q=0u;q<k;q=q+1u){sum=sum+f32(a[r*k+q])*f32(b[q*n+col]);}c[r*n+col]=sum;}"
+  ].join("\n");
+  const ab=inputBuffer(device,ah),bb=inputBuffer(device,bh),
+    cb=device.createBuffer({size:expected.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}),
+    pb=uniformBuffer(device,[m,n,k,0]);
+  try{
+    const p=await createPipeline(device,code,"f16-matmul");
+    await dispatch(device,p,[{binding:0,resource:{buffer:ab}},{binding:1,resource:{buffer:bb}},{binding:2,resource:{buffer:cb}},{binding:3,resource:{buffer:pb}}],2,2);
+    const out=await readBuffer(device,cb,expected.byteLength);
+    return {status:"tested",inputType:"f16 storage",accumulationType:"f32",shape:[m,n,k],...compareArrays(new Float32Array(out),expected,0.002,0.001)};
+  }finally{destroyAll([ab,bb,cb,pb]);}
+}
+async function runTimestampQuery(device,features){
+  if(!features.includes("timestamp-query")||!device.features.has("timestamp-query"))return {status:"unsupported"};
+  const code="@compute @workgroup_size(1) fn main(){}";
+  let query,resolve,read;
+  try{
+    const p=await createPipeline(device,code,"timestamp-query-probe");
+    query=device.createQuerySet({type:"timestamp",count:2});
+    resolve=device.createBuffer({size:16,usage:GPUBufferUsage.QUERY_RESOLVE|GPUBufferUsage.COPY_SRC});
+    read=device.createBuffer({size:16,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    const enc=device.createCommandEncoder();
+    const pass=enc.beginComputePass({timestampWrites:{querySet:query,beginningOfPassWriteIndex:0,endOfPassWriteIndex:1}});
+    pass.setPipeline(p);pass.dispatchWorkgroups(1);pass.end();
+    enc.resolveQuerySet(query,0,2,resolve,0);enc.copyBufferToBuffer(resolve,0,read,0,16);
+    device.queue.submit([enc.finish()]);await device.queue.onSubmittedWorkDone();
+    await read.mapAsync(GPUMapMode.READ);
+    const values=new BigUint64Array(read.getMappedRange().slice(0));read.unmap();
+    const delta=values[1]>=values[0]?Number(values[1]-values[0]):null;
+    return {status:"tested",timestampDeltaNs:delta,rawValues:[String(values[0]),String(values[1])],note:"Implementation-defined resolution; do not use as a hard dependency."};
+  }catch(error){return {status:"advertised_but_test_failed",error:String(error&&error.message?error.message:error)};}
+  finally{destroyAll([resolve,read]);try{if(query)query.destroy();}catch(_){}}
+}
+async function runBufferLadder(device,adapterLimits){
+  const sizes=[1,4,16].map(x=>x*1024*1024),out=[];
+  for(const size of sizes){
+    if(adapterLimits.maxBufferSize&&size>adapterLimits.maxBufferSize){out.push({bytes:size,status:"over_reported_limit_skipped"});continue;}
+    let b;
+    const t=now();
+    try{b=device.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});out.push({bytes:size,status:"created_and_released",elapsedMs:round(now()-t)});}
+    catch(e){out.push({bytes:size,status:"failed",error:String(e&&e.message?e.message:e)});}
+    finally{if(b)try{b.destroy();}catch(_){}}
+  }
+  return out;
+}
+async function runWebGpu(){
+  if(!navigator.gpu)return {status:"unsupported",reason:"navigator.gpu is absent"};
+  const t=now();
+  let adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
+  let preference="high-performance";
+  if(!adapter){adapter=await navigator.gpu.requestAdapter();preference="default_fallback";}
+  if(!adapter)throw new Error("requestAdapter returned null");
+  const adapterFeatures=Array.from(adapter.features||[]);
+  let adapterInfo={};
+  try{
+    const info=adapter.info||(adapter.requestAdapterInfo?await adapter.requestAdapterInfo():null);
+    if(info)for(const key of ["vendor","architecture","device","description","isFallbackAdapter"])if(info[key]!==undefined&&info[key]!==null)adapterInfo[key]=info[key];
+  }catch(e){adapterInfo.error=String(e);}
+  let deviceFeaturesRequested=adapterFeatures.filter(x=>x==="shader-f16"||x==="timestamp-query");
+  let device,featureRequestError=null;
+  try{device=await adapter.requestDevice({requiredFeatures:deviceFeaturesRequested});}
+  catch(e){featureRequestError=String(e);adapter=await navigator.gpu.requestAdapter();if(!adapter)throw e;device=await adapter.requestDevice();deviceFeaturesRequested=[];}
+  const adapterLimits=limitsSnapshot(adapter.limits);
+  const deviceLimits=limitsSnapshot(device.limits);
+  const lostPromise=device.lost.then(info=>({reason:info.reason,message:info.message}));
+  const output={
+    status:"started",adapterPreference:preference,adapterInfo,adapterFeatures,
+    wgslLanguageFeatures:navigator.gpu.wgslLanguageFeatures?Array.from(navigator.gpu.wgslLanguageFeatures):[],
+    adapterLimits,deviceLimits,deviceFeatures:Array.from(device.features||[]),
+    deviceFeaturesRequested,featureRequestError,deviceCreationMs:round(now()-t),
+    deviceLost:"not_lost_at_report_time"
+  };
+  const wg=limitsSnapshot(device.limits);
+  try{
+    output.bufferAllocation=await runBufferLadder(device,adapter.limits);
+    output.matmul=[];
+    const wgs=[4,8,16].filter(size=>size*size<=(wg.maxComputeInvocationsPerWorkgroup||256)&&size<=(wg.maxComputeWorkgroupSizeX||1024)&&size<=(wg.maxComputeWorkgroupSizeY||1024));
+    for(const testCase of MATMUL_CASES){
+      for(const size of wgs){
+        const value=await runMatmulCase(device,adapter.limits,testCase,size);
+        output.matmul.push(value);
+        setProgress(0,1,"GPU行列積："+testCase.name+" / workgroup "+size);
+      }
+    }
+    if((wg.maxComputeInvocationsPerWorkgroup||0)>=256&&(wg.maxComputeWorkgroupStorageSize||0)>=2048){
+      output.tiledMatmul=await runTiledMatmul(device,MATMUL_CASES[4]);
+    }else{output.tiledMatmul={status:"skipped",reason:"workgroup invocation/storage limit too low"};}
+    output.primitives={};
+    output.primitives.gelu=await runUnaryGelu(device);
+    output.primitives.softmax=await runSoftmax(device);
+    output.primitives.layernorm=await runNormalization(device,"layernorm");
+    output.primitives.rmsnorm=await runNormalization(device,"rmsnorm");
+    output.primitives.embeddingGather=await runEmbedding(device);
+    output.primitives.causalAttention=await runCausalAttention(device);
+    output.primitives.sgdUpdate=await runSgdUpdate(device);
+    output.fp16=await runF16(device,adapterFeatures);
+    output.timestampQuery=await runTimestampQuery(device,adapterFeatures);
+    output.status="completed";
+  }finally{
+    output.deviceLostAtEnd=await Promise.race([lostPromise,new Promise(resolve=>setTimeout(()=>resolve(null),0))]);
+    try{device.destroy();}catch(_){}
+  }
+  return output;
+}
+
+async function runAll(){
+  report.generatedAt=new Date().toISOString();
+  report.environment=envSnapshot();
+  report.platform=platformSnapshot();
+  let step=0;
+  const total=8;
+  const stages=[
+    ["WASM/SIMD",async()=>{report.wasm=await testWasm();return report.wasm;}],
+    ["Storage estimate",async()=>{report.storage.environment=await storageSnapshot();return report.storage.environment;}],
+    ["IndexedDB temporary write/read/delete",async()=>{report.storage.indexedDB=await idbProbe();return report.storage.indexedDB;}],
+    ["Cache Storage temporary write/read/delete",async()=>{report.storage.cache=await cacheProbe();return report.storage.cache;}],
+    ["GPU main thread / tensor primitives / benchmark",async()=>{report.webgpu=await runWebGpu();return {status:report.webgpu.status,matmul:report.webgpu.matmul&&report.webgpu.matmul.length};}],
+    ["DedicatedWorker GPU",async()=>{report.workerWebGPU=await runWorkerGpu();return report.workerWebGPU.status;}],
+    ["Model memory estimates",async()=>{report.modelMemoryEstimates=estimateModelMemory();return report.modelMemoryEstimates;}],
+    ["Final platform snapshot",async()=>{report.environmentAfter=envSnapshot();return report.environmentAfter;}]
+  ];
+  for(const [name,fn] of stages){
+    step++;
+    setProgress(step-1,total,name+" を検証中…");
+    const result=await stage(name,fn);
+    if(result.status==="failed")report[name.replace(/[^a-zA-Z0-9]+/g,"_")]=result;
+    await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+  }
+  setProgress(total,total,"総合検証完了。JSONを確認してコピーしてください。");
+  report.completedAt=new Date().toISOString();
+  const gpu=report.webgpu||{};
+  report.summary={
+    mainThreadWebGPU:gpu.status==="completed"?"completed":gpu.status,
+    gpuMatmulCases:gpu.matmul?gpu.matmul.length:0,
+    gpuMatmulAllPassed:Boolean(gpu.matmul&&gpu.matmul.length&&gpu.matmul.every(x=>x.passed)),
+    allPrimitiveKeys:gpu.primitives?Object.keys(gpu.primitives):[],
+    workerWebGPU:report.workerWebGPU&&report.workerWebGPU.status,
+    indexedDB:report.storage.indexedDB&&report.storage.indexedDB.sha256Match?"passed":"not_passed",
+    cacheStorage:report.storage.cache&&report.storage.cache.temporaryEntryReadback?"passed":"not_passed",
+    wasmSIMD:report.wasm&&report.wasm.simd===true,
+    f16:gpu.fp16&&gpu.fp16.status,
+    timestampQuery:gpu.timestampQuery&&gpu.timestampQuery.status
+  };
+  lastJson=JSON.stringify(report,null,2);
+  resultNode.textContent=lastJson;
+  copyButton.disabled=false;
+  return report;
+}
+runButton.addEventListener("click",async()=>{
+  runButton.disabled=true;copyButton.disabled=true;
+  resultNode.textContent="検証を開始しています…";
+  progressNode.style.width="0%";statusNode.textContent="初期化中…";statusNode.className="status";
+  for(const key of Object.keys(report))if(key!=="schema"&&key!=="warnings"&&key!=="manualChecks")delete report[key];
+  report.generatedAt=new Date().toISOString();
+  try{
+    await runAll();
+    statusNode.className="status pass";
+  }catch(error){
+    report.fatalError=String(error&&error.message?error.message:error);
+    lastJson=JSON.stringify(report,null,2);resultNode.textContent=lastJson;
+    statusNode.textContent="総合検証に未処理エラーが発生。取得済み結果は残しています。";
+    statusNode.className="status fail";
+    copyButton.disabled=false;
+  }finally{runButton.disabled=false;}
+});
+copyButton.addEventListener("click",async()=>{
+  if(!lastJson)return;
+  try{await navigator.clipboard.writeText(lastJson);statusNode.textContent="JSONをコピーしたよ。";}
+  catch(e){statusNode.textContent="自動コピー不可。結果欄を長押ししてコピーしてね。";}
+});
+</script>
+</body>
+</html>
