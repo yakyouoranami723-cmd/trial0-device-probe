@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10191f">
+<title>Zerochi WebGPU Matrix Benchmark</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1218;--panel:#14232c;--line:#35525e;--text:#edf6f6;--muted:#a9c0c5;--accent:#8cddc5;--good:#9ae0bd;--warn:#f2ce8b;--bad:#ffb2bb}
+*{box-sizing:border-box}html{min-height:100%;background:var(--bg)}
+body{min-height:100vh;margin:0;background:radial-gradient(ellipse at top,#183541 0,#0b1218 58%);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px)}
+main{max-width:760px;margin:0 auto}header{padding:8px 0 14px}.eyebrow{color:var(--accent);font-size:10px;letter-spacing:.15em;font-weight:800}
+h1{font-size:23px;margin:4px 0 8px}h2{font-size:16px;margin:0 0 8px}p{margin:8px 0}
+.panel{background:rgba(20,35,44,.96);border:1px solid var(--line);border-radius:15px;padding:14px;margin:11px 0}
+.notice{border-color:#806e48;background:#2a281f}.muted{color:var(--muted);font-size:12px}
+button{appearance:none;width:100%;min-height:50px;border:1px solid #66bca5;background:#176a59;color:#fff;border-radius:12px;padding:12px;font:700 15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;touch-action:manipulation}
+button:disabled{opacity:.45}.status{min-height:26px;color:var(--warn);overflow-wrap:anywhere}
+pre{background:#08171d;border:1px solid #29434e;border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,SFMono-Regular,monospace;min-height:100px}
+.pass{color:var(--good)}.fail{color:var(--bad)}.case{padding:10px 0;border-top:1px solid #29434e}.case:first-child{border-top:0}
+footer{color:#8ba6ae;font-size:11px;padding:12px 2px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="eyebrow">ZEROCHI · DEVICE RESEARCH</div>
+<h1>WebGPU 行列積ベンチマーク</h1>
+<p class="muted">iPhone SafariのGPUで、ゼロちの小型Transformer設計に近い行列サイズを計算する。</p>
+</header>
+<section class="panel notice">
+<strong>これはAIモデルの実行・学習ではないよ。</strong>
+<p class="muted">モデルの重みや会話データは読み込まない。行列積だけをGPUで実行し、CPU参照値との誤差と処理時間を記録する。ダウンロード・保存・Trial Zero本体のデータ変更は行わない。</p>
+</section>
+<section class="panel">
+<h2>今回のテスト形状</h2>
+<div class="case"><strong>QKV projection</strong><div class="muted">64 × 96 と 96 × 288 → 64 × 288</div></div>
+<div class="case"><strong>FFN up projection</strong><div class="muted">64 × 96 と 96 × 384 → 64 × 384</div></div>
+<div class="case"><strong>FFN down projection</strong><div class="muted">64 × 384 と 384 × 96 → 64 × 96</div></div>
+<div class="case"><strong>Attention score (one head)</strong><div class="muted">64 × 24 と 24 × 64 → 64 × 64</div></div>
+<div class="case"><strong>Scale reference</strong><div class="muted">256 × 256 と 256 × 256 → 256 × 256</div></div>
+<p class="muted">系列長64・埋め込み96・4 heads・FFN幅384という現在のPython参照モデル設定から形状を選んでいる。最後の256角は規模比較用。</p>
+</section>
+<section class="panel">
+<h2>実行</h2>
+<p class="muted">GPUパイプラインを一度準備し、各形状で2回ウォームアップした後、同じGPU計算を5回まとめて実行する。最後に1回分の出力を読み戻してCPU結果と照合する。</p>
+<button id="run" type="button">GPUベンチマークを実行</button>
+<div id="status" class="status" aria-live="polite">画面表示OK：まだ実行していません</div>
+</section>
+<section class="panel">
+<h2>結果</h2>
+<pre id="result">画面表示テスト：OK
+この文章が見えていればHTMLページ自体は表示できています。</pre>
+</section>
+<section class="panel">
+<h2>計測値の読み方</h2>
+<p class="muted">GPU時間は、計算コマンドの送信からGPUキュー完了までの時間を5回分で割った値。純粋なGPUコア時間ではなく、ブラウザー／キューのオーバーヘッドを含む。CPU時間はJavaScriptで参照行列を計算した時間。初回の準備時間と、各サイズの時間を分けて記録する。</p>
+<p class="muted">GPUの方が速いと決まっているわけではない。小さな行列では送信コストが計算そのものを上回ることがある。</p>
+</section>
+<footer>Zerochi isolated experiment · No model weights, chat history, production PWA files or storage are accessed.</footer>
+</main>
+<script>
+"use strict";
+const runButton=document.getElementById("run");
+const statusNode=document.getElementById("status");
+const resultNode=document.getElementById("result");
+
+const CASES=[
+  {name:"qkv_projection",m:64,n:288,k:96},
+  {name:"ffn_up_projection",m:64,n:384,k:96},
+  {name:"ffn_down_projection",m:64,n:96,k:384},
+  {name:"attention_scores_one_head",m:64,n:64,k:24},
+  {name:"scale_256_square",m:256,n:256,k:256}
+];
+const WARMUP_DISPATCHES=2;
+const MEASURED_DISPATCHES=5;
+const ATOL=0.001;
+const RTOL=0.0001;
+
+const SHADER=[
+  "struct Params { dims: vec4<u32>, };",
+  "@group(0) @binding(0) var<storage, read> matrixA: array<f32>;",
+  "@group(0) @binding(1) var<storage, read> matrixB: array<f32>;",
+  "@group(0) @binding(2) var<storage, read_write> matrixC: array<f32>;",
+  "@group(0) @binding(3) var<uniform> params: Params;",
+  "@compute @workgroup_size(8, 8, 1)",
+  "fn main(@builtin(global_invocation_id) gid: vec3<u32>) {",
+  "  let row=gid.y; let col=gid.x;",
+  "  let m=params.dims.x; let n=params.dims.y; let k=params.dims.z;",
+  "  if(row>=m || col>=n){return;}",
+  "  var total=0.0;",
+  "  for(var inner=0u;inner<k;inner=inner+1u){",
+  "    total=total+matrixA[row*k+inner]*matrixB[inner*n+col];",
+  "  }",
+  "  matrixC[row*n+col]=total;",
+  "}"
+].join("\n");
+
+function environment(){
+  return {
+    userAgent:navigator.userAgent,
+    secureContext:window.isSecureContext,
+    mainThreadWebGPUAvailable:Boolean(navigator.gpu),
+    crossOriginIsolated:Boolean(window.crossOriginIsolated),
+    hardwareConcurrency:navigator.hardwareConcurrency||null
+  };
+}
+function makeMatrix(length,seed){
+  let state=seed>>>0;
+  const out=new Float32Array(length);
+  for(let i=0;i<length;i++){
+    state^=state<<13; state^=state>>>17; state^=state<<5;
+    out[i]=((state>>>0)%2001)/1000-1;
+  }
+  return out;
+}
+function cpuMatmul(a,b,m,n,k){
+  const out=new Float32Array(m*n);
+  const started=performance.now();
+  for(let row=0;row<m;row++){
+    for(let col=0;col<n;col++){
+      let sum=0;
+      for(let inner=0;inner<k;inner++) sum+=a[row*k+inner]*b[inner*n+col];
+      out[row*n+col]=sum;
+    }
+  }
+  return {output:out,elapsedMs:Number((performance.now()-started).toFixed(3))};
+}
+function compare(actual,expected){
+  let maxAbsoluteError=0,maxRelativeError=0,mismatches=0;
+  for(let i=0;i<actual.length;i++){
+    const abs=Math.abs(actual[i]-expected[i]);
+    const rel=abs/Math.max(Math.abs(expected[i]),1e-8);
+    maxAbsoluteError=Math.max(maxAbsoluteError,abs);
+    maxRelativeError=Math.max(maxRelativeError,rel);
+    if(abs>ATOL+RTOL*Math.abs(expected[i]))mismatches++;
+  }
+  return {
+    passed:mismatches===0,
+    maxAbsoluteError:Number(maxAbsoluteError.toFixed(8)),
+    maxRelativeError:Number(maxRelativeError.toFixed(8)),
+    mismatches,
+    tolerance:{absolute:ATOL,relative:RTOL}
+  };
+}
+async function dispatchBatch(device,pipeline,bindGroup,m,n,repeatCount){
+  const encoder=device.createCommandEncoder();
+  const pass=encoder.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0,bindGroup);
+  for(let i=0;i<repeatCount;i++)pass.dispatchWorkgroups(Math.ceil(n/8),Math.ceil(m/8),1);
+  pass.end();
+  const command=encoder.finish();
+  const started=performance.now();
+  device.queue.submit([command]);
+  await device.queue.onSubmittedWorkDone();
+  return Number((performance.now()-started).toFixed(3));
+}
+async function readOutput(device,outputBuffer,readback,byteLength){
+  const encoder=device.createCommandEncoder();
+  encoder.copyBufferToBuffer(outputBuffer,0,readback,0,byteLength);
+  device.queue.submit([encoder.finish()]);
+  await readback.mapAsync(GPUMapMode.READ);
+  const values=new Float32Array(readback.getMappedRange().slice(0));
+  readback.unmap();
+  return values;
+}
+async function runCase(device,pipeline,testCase,index){
+  const {name,m,n,k}=testCase;
+  const a=makeMatrix(m*k,0x13579bdf+index*17);
+  const b=makeMatrix(k*n,0x2468ace0+index*31);
+  const cpu=cpuMatmul(a,b,m,n,k);
+  const bytesA=a.byteLength,bytesB=b.byteLength,bytesC=m*n*4;
+  const usage=GPUBufferUsage;
+  const aBuffer=device.createBuffer({size:bytesA,usage:usage.STORAGE|usage.COPY_DST});
+  const bBuffer=device.createBuffer({size:bytesB,usage:usage.STORAGE|usage.COPY_DST});
+  const cBuffer=device.createBuffer({size:bytesC,usage:usage.STORAGE|usage.COPY_SRC});
+  const readback=device.createBuffer({size:bytesC,usage:usage.MAP_READ|usage.COPY_DST});
+  const params=device.createBuffer({size:16,usage:usage.UNIFORM|usage.COPY_DST});
+  try{
+    device.queue.writeBuffer(aBuffer,0,a);
+    device.queue.writeBuffer(bBuffer,0,b);
+    device.queue.writeBuffer(params,0,new Uint32Array([m,n,k,0]));
+    const bindGroup=device.createBindGroup({
+      layout:pipeline.getBindGroupLayout(0),
+      entries:[
+        {binding:0,resource:{buffer:aBuffer}},
+        {binding:1,resource:{buffer:bBuffer}},
+        {binding:2,resource:{buffer:cBuffer}},
+        {binding:3,resource:{buffer:params}}
+      ]
+    });
+    for(let i=0;i<WARMUP_DISPATCHES;i++)await dispatchBatch(device,pipeline,bindGroup,m,n,1);
+    const batchMs=await dispatchBatch(device,pipeline,bindGroup,m,n,MEASURED_DISPATCHES);
+    const actual=await readOutput(device,cBuffer,readback,bytesC);
+    const validation=compare(actual,cpu.output);
+    return {
+      name,
+      dimensions:{a:[m,k],b:[k,n],output:[m,n]},
+      operations:m*n*k*2,
+      warmupDispatches:WARMUP_DISPATCHES,
+      measuredDispatches:MEASURED_DISPATCHES,
+      gpuBatchCompletionMs:batchMs,
+      gpuMsPerDispatchEstimate:Number((batchMs/MEASURED_DISPATCHES).toFixed(3)),
+      cpuReferenceMs:cpu.elapsedMs,
+      cpuToGpuEstimateRatio:batchMs>0?Number((cpu.elapsedMs/(batchMs/MEASURED_DISPATCHES)).toFixed(2)):null,
+      ...validation
+    };
+  }finally{
+    for(const buffer of [aBuffer,bBuffer,cBuffer,readback,params]){
+      try{buffer.destroy();}catch(_){}
+    }
+  }
+}
+async function runBenchmark(){
+  if(!window.isSecureContext)throw new Error("HTTPSの安全なコンテキストではありません。HTTPSのURLで開いてください。");
+  if(!navigator.gpu)throw new Error("このSafariページではnavigator.gpuが利用できません。");
+  const started=performance.now();
+  const adapter=await navigator.gpu.requestAdapter();
+  if(!adapter)throw new Error("WebGPU adapterを取得できませんでした。");
+  let adapterInfo={};
+  try{
+    const info=adapter.info||(adapter.requestAdapterInfo?await adapter.requestAdapterInfo():null);
+    if(info)for(const key of ["vendor","architecture","device","description"])if(info[key])adapterInfo[key]=info[key];
+  }catch(_){}
+  const device=await adapter.requestDevice();
+  try{
+    device.pushErrorScope("validation");
+    const module=device.createShaderModule({code:SHADER});
+    if(module.getCompilationInfo){
+      const info=await module.getCompilationInfo();
+      const errors=info.messages.filter(item=>item.type==="error");
+      if(errors.length)throw new Error("WGSL compile error: "+errors.map(item=>item.message).join(" | "));
+    }
+    const pipeline=device.createComputePipeline({layout:"auto",compute:{module,entryPoint:"main"}});
+    const validationError=await device.popErrorScope();
+    if(validationError)throw new Error("Pipeline validation: "+validationError.message);
+    const setupMs=Number((performance.now()-started).toFixed(3));
+    const cases=[];
+    for(let i=0;i<CASES.length;i++){
+      statusNode.textContent="計算中："+CASES[i].name+" ("+(i+1)+"/"+CASES.length+")";
+      cases.push(await runCase(device,pipeline,CASES[i],i));
+    }
+    const allPassed=cases.every(item=>item.passed);
+    return {
+      passed:allPassed,
+      backend:"WebGPU WGSL compute, Safari main thread",
+      environment:environment(),
+      adapterInfo,
+      limits:{
+        maxBufferSize:adapter.limits.maxBufferSize,
+        maxStorageBufferBindingSize:adapter.limits.maxStorageBufferBindingSize,
+        maxComputeWorkgroupSizeX:adapter.limits.maxComputeWorkgroupSizeX
+      },
+      modelShapeReference:{blockSize:64,nLayer:2,nHead:4,nEmbd:96,ffnHidden:384},
+      benchmarkMethod:{
+        warmupDispatchesPerShape:WARMUP_DISPATCHES,
+        measuredDispatchesPerBatch:MEASURED_DISPATCHES,
+        absoluteTolerance:ATOL,
+        relativeTolerance:RTOL,
+        gpuTiming:"queue.submit() through queue.onSubmittedWorkDone(); includes browser/queue overhead, excludes readback and CPU reference",
+        warning:"Not a pure GPU-core timer. No Transformer forward pass, backpropagation, training or inference is run."
+      },
+      setupMs,
+      totalElapsedMs:Number((performance.now()-started).toFixed(3)),
+      cases
+    };
+  }finally{
+    try{device.destroy();}catch(_){}
+  }
+}
+runButton.addEventListener("click",async()=>{
+  runButton.disabled=true;
+  statusNode.textContent="WebGPUを準備中…";
+  statusNode.className="status";
+  resultNode.textContent="計算中…";
+  try{
+    const result=await runBenchmark();
+    statusNode.textContent=result.passed?"完了：全形状でGPU結果がCPU許容誤差内に一致":"完了：数値誤差の不一致あり";
+    statusNode.className=result.passed?"status pass":"status fail";
+    resultNode.textContent=JSON.stringify(result,null,2);
+  }catch(error){
+    statusNode.textContent="ベンチマーク失敗（ページ表示は正常）";
+    statusNode.className="status fail";
+    resultNode.textContent=JSON.stringify({message:String(error&&error.message?error.message:error),environment:environment()},null,2);
+  }finally{
+    runButton.disabled=false;
+  }
+});
+</script>
+</body>
+</html>
