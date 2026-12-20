@@ -163,6 +163,16 @@ def main() -> None:
                 "Tokenizer was fitted on a different training corpus. "
                 "Use a fresh output directory instead of reusing it."
             )
+        if tokenizer_manifest.get("requested_vocab_size") != args.vocab_size:
+            raise ValueError(
+                "Tokenizer was created with a different requested vocabulary size. "
+                "Use a fresh output directory instead of reusing it."
+            )
+        if tokenizer_manifest.get("split_seed") != args.seed:
+            raise ValueError(
+                "Tokenizer was created with a different data split seed. "
+                "Use a fresh output directory instead of reusing it."
+            )
         tokenizer_file_sha256 = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
         if tokenizer_manifest.get("tokenizer_file_sha256") != tokenizer_file_sha256:
             raise ValueError("Tokenizer file does not match its manifest; refusing to reuse it.")
@@ -179,6 +189,8 @@ def main() -> None:
             "schema_version": 1,
             "tokenizer_type": "zerochi-byte-bpe",
             "vocab_size": tokenizer.vocab_size,
+            "requested_vocab_size": args.vocab_size,
+            "split_seed": args.seed,
             "train_corpus_sha256": train_corpus_sha256,
             "train_document_count": len(train_documents),
             "validation_documents_excluded": True,
