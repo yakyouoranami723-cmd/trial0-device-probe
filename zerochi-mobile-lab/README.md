@@ -159,3 +159,20 @@ The consolidated survey now includes one complete single-block Transformer forwa
 The quantization tests also include a packed signed-INT8 path and, where the WGSL language feature is available, a separate dot4I8Packed kernel. FP16 output reports its parity against CPU with FP16-rounded inputs separately from quantization error against original FP32 inputs. Matrix benchmarks use three batches of 32 dispatches to improve timing resolution; queue wall times still include browser/queue overhead.
 
 The latest fix renames a WGSL variable that used the reserved word target, which caused the first survey's tiny GPU training-step shader compile error. The IndexedDB probe now waits for its read transaction to complete before closing and deleting, and reports read/write verification separately from cleanup status. These corrections require a fresh iPhone survey run; CI cannot execute the Safari GPU shaders.
+
+
+## Full decoder forward GPU diagnostic (next iPhone gate)
+
+The single-block forward path has passed on the iPhone Safari preview context. The next isolated diagnostic composes the actual decoder-shaped path used by the from-scratch Python architecture:
+
+- Token embedding + positional embedding
+- Two pre-norm Transformer blocks (QKV projection, causal multi-head attention, attention projection, residual, LayerNorm, FFN up, GELU, FFN down, residual)
+- Final LayerNorm
+- Vocabulary projection with tied token embedding/output-head weights
+- Vocabulary logits and greedy next-token ID comparison
+
+Open `decoder-forward-test.html` over HTTPS on the target iPhone. Keep it in the foreground and press the single run button. The page loads `decoder-forward.js` from the same directory. It uses a 16-token synthetic sequence, width 96, four heads, FFN width 384, vocabulary 384 and two layers. Every intermediate stage is copied out of GPU buffers and compared with an independent JavaScript CPU reference; the final greedy token IDs must also match exactly.
+
+The test is a forward-only architecture and execution check. It does not load a trained checkpoint, download weights or datasets, train parameters, use the production PWA origin, access private history, or save results. It does not establish KV-cache/incremental decoding, backpropagation, Adam, sustained thermal/battery behavior, or Japanese response quality.
+
+Node regression tests cover deterministic fixtures, full CPU stage shapes and finite logits, causal invariance to a future-token change, numeric comparison guards, and safe dimension caps. GitHub Actions validates syntax and these CPU-side tests; it cannot execute Safari WGSL. The next step after a successful iPhone run is to validate incremental token decoding and KV-cache behavior before implementing Transformer backward/Adam.
