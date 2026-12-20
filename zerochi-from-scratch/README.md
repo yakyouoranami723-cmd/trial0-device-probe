@@ -2,7 +2,7 @@
 
 **Status:** foundation / smoke-test stage  
 **Branch:** `zerochi-from-scratch-foundation-v0.1`  
-**Target runtime:** iPhone PWA; development/training may use the Chromebook browser and a temporary hosted notebook.
+**Target runtime and primary test device:** the user's existing iPhone PWA/browser. No Chromebook or Colab is required for the primary mobile path.
 
 ## Mission
 
@@ -52,7 +52,7 @@ These are debugging settings, **not** a final architecture recommendation.
 - `tests/test_smoke.py`: tokenizer, gradient, generation and SFT-window tests.
 - `data/smoke_test.txt`: original, synthetic Japanese text used only to verify the pipeline.
 - `data/CHAT-DATA-FORMAT.md`: safe conversation dataset format and review rules.
-- `colab/zerochi_from_scratch_smoke_test.ipynb`: hosted-notebook entry point.
+- `zerochi-mobile-lab/`: primary iPhone-first JavaScript training and inference experiment.\n- `colab/zerochi_from_scratch_smoke_test.ipynb`: optional development reference only; do not use it as the primary test.
 
 ## Training phases
 
