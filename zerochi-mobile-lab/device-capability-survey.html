@@ -1258,8 +1258,10 @@ async function runF16(device,adapterFeatures){
     const actual=new Float32Array(out);
     let quantMaxAbs=0,quantSquaredError=0;
     for(let i=0;i<actual.length;i++){const error=actual[i]-originalFp32[i];quantMaxAbs=Math.max(quantMaxAbs,Math.abs(error));quantSquaredError+=error*error;}
-    return {status:"tested",inputType:"f16 storage",accumulationType:"f32",shape:[m,n,k],
-      kernelParity:compareArrays(actual,expected,0.002,0.001),
+    const kernelParity=compareArrays(actual,expected,0.002,0.001);
+    return {status:kernelParity.passed?"passed":"failed",passed:kernelParity.passed,
+      inputType:"f16 storage",accumulationType:"f32",shape:[m,n,k],
+      kernelParity,
       inputQuantizationVsFp32:{maxAbsoluteError:Number(quantMaxAbs.toFixed(8)),rmse:Number(Math.sqrt(quantSquaredError/actual.length).toFixed(8))}};
   }finally{destroyAll([ab,bb,cb,pb]);}
 }
@@ -1424,6 +1426,7 @@ async function runAll(){
     gpuMatmulAllPassed:Boolean(gpu.matmul&&gpu.matmul.length&&gpu.matmul.every(x=>x.passed===true)),
     primitiveResultsPassed:Boolean(gpu.primitives&&Object.keys(gpu.primitives).length&&Object.values(gpu.primitives).every(x=>x.passed===true||x.status==="passed")),
     gpuF16Status:gpu.fp16&&gpu.fp16.status,
+    gpuF16KernelPassed:Boolean(gpu.fp16&&gpu.fp16.passed===true),
     gpuInt8PackedKernelPassed:Boolean(gpu.quantizedInt8&&gpu.quantizedInt8.status==="passed"),
     gpuInt8Dot4KernelPassed:Boolean(gpu.quantizedInt8Dot4&&gpu.quantizedInt8Dot4.status==="passed"),
     tiledMatmulPassed:Boolean(gpu.tiledMatmul&&gpu.tiledMatmul.passed===true),
@@ -1438,7 +1441,7 @@ async function runAll(){
     wasmSIMDExecuted:Boolean(report.wasm&&report.wasm.simdExecuted===true),
     browserTokenizerRoundTrip:report.tokenizer&&report.tokenizer.roundTripAllPassed===true,
     browserTokenizerManifest:report.tokenizer&&report.tokenizer.manifestRoundTrip===true,
-    compressionRoundTrip:report.compression&&report.compression.roundTripPassed===true,
+    compressionRoundTrip:Boolean(report.compression&&report.compression.status==="passed"&&Array.isArray(report.compression.cases)&&report.compression.cases.every(x=>x.roundTripPassed===true)),
     transferableBuffer:report.transferableBuffer&&report.transferableBuffer.status==="passed",
     f16:gpu.fp16&&gpu.fp16.status,
     timestampQuery:gpu.timestampQuery&&gpu.timestampQuery.status
