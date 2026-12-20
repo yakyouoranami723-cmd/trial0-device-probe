@@ -38,7 +38,7 @@ footer{color:#8ba6ae;font-size:11px;padding:12px 2px}
 <p class="muted">環境/API、WebGPUの機能・制限、GPUとCPUの数値一致、Transformer基本演算、FP16、Worker GPU、WASM SIMD、IndexedDB、Cache Storage、モデル規模別メモリ概算を連続実行する。</p>
 <button id="run" type="button">総合検証を一括実行</button>
 <div class="progress"><div id="bar"></div></div>
-<div id="status" class="status" aria-live="polite">画面表示OK：まだ実行していません</div>
+<div id="status" class="status" aria-live="polite">JavaScriptを読み込み中…</div>
 </section>
 <section class="panel">
 <h2>結果JSON</h2>
@@ -53,7 +53,7 @@ footer{color:#8ba6ae;font-size:11px;padding:12px 2px}
 </section>
 <footer>Zerochi isolated experiment · No production PWA files, identities, memories, keys, or model cache are accessed.</footer>
 </main>
-<script src="./tokenizer.js"></script>
+<script src="./tokenizer.js" defer></script>
 <script>
 "use strict";
 
@@ -1746,6 +1746,7 @@ copyButton.addEventListener("click",async()=>{
   try{await navigator.clipboard.writeText(lastJson);statusNode.textContent="JSONをコピーしたよ。";}
   catch(e){statusNode.textContent="自動コピー不可。結果欄を長押ししてコピーしてね。";}
 });
+statusNode.textContent="JavaScript起動OK：実行ボタンを押せます";
 </script>
 </body>
 </html>
