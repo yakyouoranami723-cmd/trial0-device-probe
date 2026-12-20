@@ -89,6 +89,12 @@ let lastJson="";
 
 const now=()=>performance.now();
 const round=(x)=>Number(Number(x).toFixed(4));
+function median(values){
+  const sorted=values.slice().sort((a,b)=>a-b);
+  if(!sorted.length)return null;
+  const mid=Math.floor(sorted.length/2);
+  return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+}
 function setProgress(done,total,label){
   progressNode.style.width=String(Math.round(done/total*100))+"%";
   statusNode.textContent=label;
@@ -286,7 +292,8 @@ async function testWasm(){
 }
 async function idbProbe(){
   if(!("indexedDB" in window))return {available:false};
-  const name="zerochi-survey-temp-"+Date.now();
+  const suffix=typeof crypto.randomUUID==="function"?crypto.randomUUID():Date.now()+"-"+Math.random().toString(16).slice(2);
+  const name="zerochi-survey-temp-"+suffix;
   const payload=new Uint8Array(512*1024);
   for(let i=0;i<payload.length;i++)payload[i]=(i*31+7)&255;
   const expectedHash=await crypto.subtle.digest("SHA-256",payload);
@@ -298,6 +305,7 @@ async function idbProbe(){
   });
   let restored;
   let operationError=null;
+  db.onversionchange=()=>db.close();
   try{
     await new Promise((resolve,reject)=>{
       const tx=db.transaction("probe","readwrite");
@@ -312,17 +320,20 @@ async function idbProbe(){
     });
   }catch(error){operationError=error;}
   finally{db.close();}
-  const deleted=await new Promise((resolve,reject)=>{
-    const request=indexedDB.deleteDatabase(name);
-    request.onsuccess=()=>resolve(true);
-    request.onerror=()=>reject(request.error||new Error("IndexedDB cleanup failed"));
-    request.onblocked=()=>reject(new Error("IndexedDB cleanup was blocked"));
-  });
   if(operationError)throw operationError;
   const actualHash=restored?await crypto.subtle.digest("SHA-256",restored):new ArrayBuffer(0);
   const passed=Boolean(restored)&&bytesToHex(expectedHash)===bytesToHex(actualHash)&&restored.byteLength===payload.byteLength;
   if(!passed)throw new Error("IndexedDB temporary payload checksum mismatch");
-  return {available:true,temporaryPayloadBytes:payload.byteLength,sha256Match:true,temporaryDatabaseDeleted:deleted};
+  const cleanup=await new Promise(resolve=>{
+    let settled=false,timer=null;
+    const finish=value=>{if(settled)return;settled=true;if(timer!==null)clearTimeout(timer);resolve(value);};
+    timer=setTimeout(()=>finish({deleted:false,blocked:true,reason:"cleanup_wait_timeout"}),1500);
+    const request=indexedDB.deleteDatabase(name);
+    request.onsuccess=()=>finish({deleted:true,blocked:false});
+    request.onerror=()=>finish({deleted:false,blocked:false,error:String(request.error||"IndexedDB cleanup failed")});
+    request.onblocked=()=>finish({deleted:false,blocked:true,reason:"another connection is still open"});
+  });
+  return {available:true,status:"passed",writeReadPassed:true,temporaryPayloadBytes:payload.byteLength,sha256Match:true,cleanup};
 }
 async function cacheProbe(){
   if(!("caches" in window))return {available:false};
@@ -577,7 +588,7 @@ async function runBufferTransferProbe(device,adapterLimits){
       const actualHash=await crypto.subtle.digest("SHA-256",bytes);
       const passed=bytes.byteLength===size&&bytesToHex(expectedHash)===bytesToHex(actualHash);
       results.push({
-        bytes,sizeMiB:size/(1024*1024),status:passed?"passed":"failed",
+        bytes:size,sizeMiB:size/(1024*1024),status:passed?"passed":"failed",
         uploadQueueCompletionMs:uploadMs,
         uploadMiBPerSecond:uploadMs>0?round(size/1048576/(uploadMs/1000)):null,
         readbackMapMs:readbackMs,
@@ -610,9 +621,14 @@ async function runMatmulCase(device,adapterLimits,testCase,wg){
     ];
     const groups=Math.ceil(n/wg),rows=Math.ceil(m/wg);
     await dispatch(device,pipeline,entries,groups,rows,1);
-    const t=now();
-    await dispatch(device,pipeline,entries,groups,rows,4);
-    const gpuBatchMs=round(now()-t);
+    const measuredDispatches=32;
+    const timingSamples=[];
+    for(let sample=0;sample<3;sample++){
+      const t=now();
+      await dispatch(device,pipeline,entries,groups,rows,measuredDispatches);
+      timingSamples.push(round(now()-t));
+    }
+    const gpuBatchMs=median(timingSamples);
     const encoder=device.createCommandEncoder();
     encoder.copyBufferToBuffer(cb,0,rb,0,bytes);
     device.queue.submit([encoder.finish()]);
@@ -621,8 +637,8 @@ async function runMatmulCase(device,adapterLimits,testCase,wg){
     rb.unmap();
     const check=compareArrays(actual,cpu.out,0.01,0.0002);
     return {name:testCase.name,workgroup:wg,dimensions:{m,n,k},operations:m*n*k*2,
-      warmupDispatches:1,measuredDispatches:4,gpuBatchCompletionMs:gpuBatchMs,
-      gpuMsPerDispatchEstimate:round(gpuBatchMs/4),cpuReferenceMs:cpu.elapsedMs,
+      warmupDispatches:1,measuredDispatches,measuredBatches:3,gpuBatchCompletionMs:gpuBatchMs,
+      gpuBatchSamplesMs:timingSamples,gpuMsPerDispatchEstimate:round(gpuBatchMs/measuredDispatches),cpuReferenceMs:cpu.elapsedMs,
       cpuToGpuWallTimeRatio:gpuBatchMs>0?round(cpu.elapsedMs/(gpuBatchMs/4)):null,...check};
   }finally{destroyAll([ab,bb,cb,rb,pb]);}
 }
@@ -643,13 +659,19 @@ async function runTiledMatmul(device,testCase){
       {binding:3,resource:{buffer:pb}}
     ];
     await dispatch(device,pipeline,entries,Math.ceil(n/16),Math.ceil(m/16),1);
-    const t=now();await dispatch(device,pipeline,entries,Math.ceil(n/16),Math.ceil(m/16),4);
-    const batchMs=round(now()-t);
+    const measuredDispatches=32,timingSamples=[];
+    for(let sample=0;sample<3;sample++){
+      const t=now();
+      await dispatch(device,pipeline,entries,Math.ceil(n/16),Math.ceil(m/16),measuredDispatches);
+      timingSamples.push(round(now()-t));
+    }
+    const batchMs=median(timingSamples);
     const enc=device.createCommandEncoder();enc.copyBufferToBuffer(cb,0,rb,0,bytes);
     device.queue.submit([enc.finish()]);await rb.mapAsync(GPUMapMode.READ);
     const actual=new Float32Array(rb.getMappedRange().slice(0));rb.unmap();
-    return {name:testCase.name,workgroup:"tiled-16x16",gpuBatchCompletionMs:batchMs,
-      gpuMsPerDispatchEstimate:round(batchMs/4),cpuReferenceMs:cpu.elapsedMs,
+    return {name:testCase.name,workgroup:"tiled-16x16",measuredDispatches,measuredBatches:3,
+      gpuBatchCompletionMs:batchMs,gpuBatchSamplesMs:timingSamples,
+      gpuMsPerDispatchEstimate:round(batchMs/measuredDispatches),cpuReferenceMs:cpu.elapsedMs,
       ...compareArrays(actual,cpu.out,0.01,0.0002)};
   }finally{destroyAll([ab,bb,cb,rb,pb]);}
 }
@@ -887,11 +909,11 @@ async function runTinyTrainingStep(device){
   const dyCode=[
     "struct P{batch:u32,inDim:u32,outDim:u32,pad:u32,};",
     "@group(0) @binding(0) var<storage,read> pred:array<f32>;",
-    "@group(0) @binding(1) var<storage,read> target:array<f32>;",
+    "@group(0) @binding(1) var<storage,read> targetData:array<f32>;",
     "@group(0) @binding(2) var<storage,read_write> dy:array<f32>;",
     "@group(0) @binding(3) var<uniform> p:P;",
     "@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
-    "let i=gid.x;if(i>=p.batch*p.outDim){return;}let count=f32(p.batch*p.outDim);dy[i]=2.0*(pred[i]-target[i])/count;}"
+    "let i=gid.x;if(i>=p.batch*p.outDim){return;}let count=f32(p.batch*p.outDim);dy[i]=2.0*(pred[i]-targetData[i])/count;}"
   ].join("\n");
   const dwCode=[
     "struct P{batch:u32,inDim:u32,outDim:u32,pad:u32,};",
@@ -1115,6 +1137,7 @@ async function runF16(device,adapterFeatures){
   for(let i=0;i<a.length;i++){ah[i]=floatToHalf(a[i]);af[i]=halfToFloat(ah[i]);}
   for(let i=0;i<b.length;i++){bh[i]=floatToHalf(b[i]);bf[i]=halfToFloat(bh[i]);}
   const expected=cpuMatmul(af,bf,m,n,k).out;
+  const originalFp32=cpuMatmul(a,b,m,n,k).out;
   const code=[
     "enable f16;",
     "struct P{dims:vec4<u32>,};",
@@ -1133,7 +1156,12 @@ async function runF16(device,adapterFeatures){
     const p=await createPipeline(device,code,"f16-matmul");
     await dispatch(device,p,[{binding:0,resource:{buffer:ab}},{binding:1,resource:{buffer:bb}},{binding:2,resource:{buffer:cb}},{binding:3,resource:{buffer:pb}}],2,2);
     const out=await readBuffer(device,cb,expected.byteLength);
-    return {status:"tested",inputType:"f16 storage",accumulationType:"f32",shape:[m,n,k],...compareArrays(new Float32Array(out),expected,0.002,0.001)};
+    const actual=new Float32Array(out);
+    let quantMaxAbs=0,quantSquaredError=0;
+    for(let i=0;i<actual.length;i++){const error=actual[i]-originalFp32[i];quantMaxAbs=Math.max(quantMaxAbs,Math.abs(error));quantSquaredError+=error*error;}
+    return {status:"tested",inputType:"f16 storage",accumulationType:"f32",shape:[m,n,k],
+      kernelParity:compareArrays(actual,expected,0.002,0.001),
+      inputQuantizationVsFp32:{maxAbsoluteError:Number(quantMaxAbs.toFixed(8)),rmse:Number(Math.sqrt(quantSquaredError/actual.length).toFixed(8))}};
   }finally{destroyAll([ab,bb,cb,pb]);}
 }
 async function runTimestampQuery(device,features){
@@ -1293,7 +1321,7 @@ async function runAll(){
     mainThreadWebGPU:gpu.status==="completed"?"completed":(gpu.status||"failed"),
     gpuMatmulCases:gpu.matmul?gpu.matmul.length:0,
     gpuMatmulAllPassed:Boolean(gpu.matmul&&gpu.matmul.length&&gpu.matmul.every(x=>x.passed===true)),
-    primitiveResultsPassed:Boolean(gpu.primitives&&Object.keys(gpu.primitives).length&&Object.values(gpu.primitives).every(x=>x.passed===true)),
+    primitiveResultsPassed:Boolean(gpu.primitives&&Object.keys(gpu.primitives).length&&Object.values(gpu.primitives).every(x=>x.passed===true||x.status==="passed")),
     gpuF16Status:gpu.fp16&&gpu.fp16.status,
     gpuInt8PackedKernelPassed:Boolean(gpu.quantizedInt8&&gpu.quantizedInt8.status==="passed"),
     tiledMatmulPassed:Boolean(gpu.tiledMatmul&&gpu.tiledMatmul.passed===true),
@@ -1301,7 +1329,8 @@ async function runAll(){
     timestampQueryStatus:gpu.timestampQuery&&gpu.timestampQuery.status,
     allPrimitiveKeys:gpu.primitives?Object.keys(gpu.primitives):[],
     workerWebGPU:report.workerWebGPU&&report.workerWebGPU.status,
-    indexedDB:report.storage.indexedDB&&report.storage.indexedDB.sha256Match?"passed":"not_passed",
+    indexedDB:report.storage.indexedDB&&report.storage.indexedDB.writeReadPassed?"passed":"not_passed",
+    indexedDBCleanup:report.storage.indexedDB&&report.storage.indexedDB.cleanup&&report.storage.indexedDB.cleanup.deleted?"deleted":"blocked_or_not_verified",
     cacheStorage:report.storage.cache&&report.storage.cache.temporaryEntryReadback?"passed":"not_passed",
     wasmSIMDSupported:Boolean(report.wasm&&report.wasm.simd===true),
     wasmSIMDExecuted:Boolean(report.wasm&&report.wasm.simdExecuted===true),
