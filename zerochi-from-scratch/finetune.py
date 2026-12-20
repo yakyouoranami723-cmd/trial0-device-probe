@@ -79,12 +79,18 @@ def make_windows(
     conversations: list[list[dict[str, str]]],
     tokenizer: ByteBPETokenizer,
     block_size: int,
+    stride: int | None = None,
 ) -> list[tuple[list[int], list[int]]]:
+    if block_size < 2:
+        raise ValueError("block_size must be at least 2")
+    step = stride if stride is not None else max(1, block_size // 2)
+    if step < 1:
+        raise ValueError("stride must be positive")
     windows: list[tuple[list[int], list[int]]] = []
     pad_id = tokenizer.special_id("pad")
     for conversation in conversations:
         token_ids, loss_mask = tokenizer.encode_chat(conversation)
-        for start in range(0, max(1, len(token_ids) - 1), max(1, block_size // 2)):
+        for start in range(0, max(1, len(token_ids) - 1), step):
             target_part = token_ids[start + 1 : start + block_size + 1]
             if not target_part:
                 continue
