@@ -35,7 +35,7 @@ jobs:
             throw new Error('Expected one inline script block');
           }
           const script = html.slice(open + '<script>'.length, close);
-          fs.writeFileSync('/tmp/zerochi-mobile-lab-inline.js', scripts[0][1]);
+          fs.writeFileSync('/tmp/zerochi-mobile-lab-inline.js', script);
           NODE
           node --check /tmp/zerochi-mobile-lab-inline.js
       - name: Test deterministic mobile conversation engine
