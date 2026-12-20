@@ -1462,7 +1462,7 @@ async function runTransformerBlockForward(device){
   const downWB=track(inputBuffer(device,ffnDownW)),downBB=track(inputBuffer(device,ffnDownB));
 
   const newOutput=(length)=>track(device.createBuffer({size:length*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}));
-  const norm1B=newOutput(sequence*width),qkvB=newOutput(sequence*3*width),attentionB=newOutput(sequence*width);
+  const norm1B=newOutput(sequence*width),qkvOutB=newOutput(sequence*3*width),attentionB=newOutput(sequence*width);
   const projectionB=newOutput(sequence*width),residual1B=newOutput(sequence*width);
   const norm2B=newOutput(sequence*width),upB=newOutput(sequence*hidden),geluB=newOutput(sequence*hidden);
   const downB=newOutput(sequence*width),finalB=newOutput(sequence*width);
@@ -1556,11 +1556,11 @@ async function runTransformerBlockForward(device){
     ],sequence);
     await dispatch(device,linearPipeline,[
       {binding:0,resource:{buffer:norm1B}},{binding:1,resource:{buffer:qkvWB}},
-      {binding:2,resource:{buffer:qkvBB}},{binding:3,resource:{buffer:qkvB}},
+      {binding:2,resource:{buffer:qkvBB}},{binding:3,resource:{buffer:qkvOutB}},
       {binding:4,resource:{buffer:pLinear1}}
     ],Math.ceil(3*width/8),Math.ceil(sequence/8));
     await dispatch(device,attentionPipeline,[
-      {binding:0,resource:{buffer:qkvB}},{binding:1,resource:{buffer:attentionB}},
+      {binding:0,resource:{buffer:qkvOutB}},{binding:1,resource:{buffer:attentionB}},
       {binding:2,resource:{buffer:pAttn}}
     ],Math.ceil(width/8),Math.ceil(sequence/8));
     await dispatch(device,linearPipeline,[
@@ -1601,7 +1601,7 @@ async function runTransformerBlockForward(device){
     const stageResults={};
     const checks=[
       ["layerNorm1",norm1B,cpuNorm1],
-      ["qkvProjection",qkvB,cpuQkv],
+      ["qkvProjection",qkvOutB,cpuQkv],
       ["causalMultiHeadAttention",attentionB,cpuAttention],
       ["attentionProjection",projectionB,cpuProjection],
       ["residual1",residual1B,cpuResidual1],
