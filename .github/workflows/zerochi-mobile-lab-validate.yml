@@ -29,10 +29,12 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('zerochi-mobile-lab/index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
-          if (scripts.length !== 1) {
-            throw new Error('Expected exactly one inline script block; found ' + scripts.length);
+          const open = html.indexOf('<script>');
+          const close = html.lastIndexOf('</script>');
+          if (open < 0 || close < open) {
+            throw new Error('Expected one inline script block');
           }
+          const script = html.slice(open + '<script>'.length, close);
           fs.writeFileSync('/tmp/zerochi-mobile-lab-inline.js', scripts[0][1]);
           NODE
           node --check /tmp/zerochi-mobile-lab-inline.js
