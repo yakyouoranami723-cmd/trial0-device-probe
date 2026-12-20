@@ -223,18 +223,28 @@ function contextForPrompt(text, current) {
 }
 
 function sampleNext(current, context, temperature = 0.85) {
-  const result = forward(current, context).probabilities;
+  const raw = forward(current, context).probabilities;
+  const result = new Float64Array(raw);
+  // PAD and UNK are input/control symbols, never user-facing generated text.
+  result[SPECIAL.PAD] = 0;
+  result[SPECIAL.UNK] = 0;
+  let baseSum = 0;
+  for (const value of result) baseSum += value;
+  if (!Number.isFinite(baseSum) || baseSum <= 0) return SPECIAL.BOS;
+  for (let i = 0; i < result.length; i++) result[i] /= baseSum;
+
   if (temperature <= 0) {
-    let best = 0;
-    for (let i = 1; i < result.length; i++) if (result[i] > result[best]) best = i;
+    let best = 3;
+    for (let i = 4; i < result.length; i++) if (result[i] > result[best]) best = i;
     return best;
   }
   const adjusted = new Float64Array(result.length);
   let sum = 0;
   for (let i = 0; i < result.length; i++) {
-    adjusted[i] = Math.pow(Math.max(result[i], 1e-12), 1 / temperature);
+    adjusted[i] = result[i] > 0 ? Math.pow(result[i], 1 / temperature) : 0;
     sum += adjusted[i];
   }
+  if (!Number.isFinite(sum) || sum <= 0) return SPECIAL.BOS;
   let threshold = Math.random() * sum;
   for (let i = 0; i < adjusted.length; i++) {
     threshold -= adjusted[i];
