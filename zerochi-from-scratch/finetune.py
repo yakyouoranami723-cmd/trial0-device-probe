@@ -18,7 +18,10 @@ from model import ModelConfig, ZerochiGPT
 from tokenizer import ByteBPETokenizer
 
 
-def read_conversations(path: Path) -> list[list[dict[str, str]]]:
+def read_conversations(
+    path: Path,
+    expected_split: str,
+) -> list[list[dict[str, str]]]:
     if not path.is_file():
         raise FileNotFoundError(f"Conversation dataset not found: {path}")
     conversations = []
@@ -29,6 +32,22 @@ def read_conversations(path: Path) -> list[list[dict[str, str]]]:
             record = json.loads(line)
         except json.JSONDecodeError as exc:
             raise ValueError(f"Invalid JSON on line {line_number}: {exc}") from exc
+        if not isinstance(record, dict):
+            raise ValueError(f"Line {line_number} must contain a JSON object")
+        metadata = record.get("metadata")
+        if not isinstance(metadata, dict):
+            raise ValueError(f"Line {line_number} is missing provenance metadata")
+        required_metadata = ("source", "source_url", "revision", "license", "attribution")
+        missing = [key for key in required_metadata if not metadata.get(key)]
+        if missing or metadata.get("rights_reviewed") is not True or metadata.get("approved_for_training") is not True:
+            raise ValueError(
+                f"Line {line_number} is not approved provenance-reviewed data; missing/invalid: "
+                + ", ".join(missing or ["rights_reviewed/approved_for_training"])
+            )
+        if metadata.get("split") != expected_split:
+            raise ValueError(
+                f"Line {line_number} declares split={metadata.get('split')!r}; expected {expected_split!r}"
+            )
         messages = record.get("messages")
         if not isinstance(messages, list) or not messages:
             raise ValueError(f"Line {line_number} must contain a non-empty messages list")
@@ -37,16 +56,23 @@ def read_conversations(path: Path) -> list[list[dict[str, str]]]:
             if not isinstance(message, dict):
                 raise ValueError(f"Line {line_number} contains a non-object message")
             role = message.get("role")
-            content = message.get("content")
-            if role not in ("system", "user", "assistant") or not isinstance(content, str):
-                raise ValueError(f"Line {line_number} has an invalid role or content")
-            clean.append({"role": role, "content": content})
+            text = message.get("content")
+            if role not in ("system", "user", "assistant") or not isinstance(text, str) or not text.strip():
+                raise ValueError(f"Line {line_number} has an invalid role or empty content")
+            clean.append({"role": role, "content": text})
+        if not any(message["role"] == "user" for message in clean):
+            raise ValueError(f"Line {line_number} has no user input")
         if not any(message["role"] == "assistant" for message in clean):
             raise ValueError(f"Line {line_number} has no assistant answer to learn")
         conversations.append(clean)
-    if len(conversations) < 2:
-        raise ValueError("At least two conversations are required for a train/validation split")
+    if not conversations:
+        raise ValueError(f"No conversations found in {expected_split} split")
     return conversations
+
+
+def conversation_signature(messages: list[dict[str, str]]) -> str:
+    payload = json.dumps(messages, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return __import__("hashlib").sha256(payload.encode("utf-8")).hexdigest()
 
 
 def make_windows(
@@ -108,7 +134,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Fine-tune a Zerochi checkpoint on reviewed chat data.")
     parser.add_argument("--base-checkpoint", required=True)
     parser.add_argument("--tokenizer", required=True)
-    parser.add_argument("--data", required=True)
+    parser.add_argument("--data", required=True, help="Prepared train.jsonl")
+    parser.add_argument("--validation-data", required=True, help="Prepared validation.jsonl; test.jsonl remains untouched")
     parser.add_argument("--out", default="runs/chat-sft")
     parser.add_argument("--steps", type=int, default=200)
     parser.add_argument("--batch-size", type=int, default=8)
@@ -134,17 +161,27 @@ def main() -> None:
     if tokenizer.vocab_size != config.vocab_size:
         raise ValueError("Tokenizer and checkpoint vocabulary sizes do not match")
 
-    conversations = read_conversations(Path(args.data))
-    random.shuffle(conversations)
-    split = max(1, min(len(conversations) - 1, int(len(conversations) * 0.9)))
-    train_windows = make_windows(conversations[:split], tokenizer, config.block_size)
-    val_windows = make_windows(conversations[split:], tokenizer, config.block_size)
+    train_conversations = read_conversations(Path(args.data), expected_split="train")
+    validation_conversations = read_conversations(
+        Path(args.validation_data), expected_split="validation"
+    )
+    train_signatures = {conversation_signature(item) for item in train_conversations}
+    validation_signatures = {conversation_signature(item) for item in validation_conversations}
+    overlap = train_signatures.intersection(validation_signatures)
+    if overlap:
+        raise ValueError(
+            f"Train/validation data leakage detected: {len(overlap)} identical conversations appear in both splits"
+        )
+
+    train_windows = make_windows(train_conversations, tokenizer, config.block_size)
+    val_windows = make_windows(validation_conversations, tokenizer, config.block_size)
     if not train_windows:
         raise ValueError("No assistant-answer training windows were created")
     if not val_windows:
-        val_windows = train_windows
+        raise ValueError("No assistant-answer validation windows were created; refusing to reuse train windows")
     print(
-        f"Conversations: {len(conversations)} | "
+        f"Train conversations: {len(train_conversations)} | "
+        f"Validation conversations: {len(validation_conversations)} | "
         f"Train windows: {len(train_windows)} | Validation windows: {len(val_windows)}"
     )
 
@@ -185,6 +222,8 @@ def main() -> None:
                     "supervised_finetuning": True,
                     "base_checkpoint": str(args.base_checkpoint),
                     "conversation_file": str(args.data),
+                    "validation_file": str(args.validation_data),
+                    "validation_policy": "separate provenance-reviewed split; no train fallback",
                     "seed": args.seed,
                 },
             }
