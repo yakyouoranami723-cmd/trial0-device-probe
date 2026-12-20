@@ -97,6 +97,9 @@ runButton.addEventListener("click", () => {
     if (message.type === "device-lost") {
       statusNode.textContent = "GPU device lost: " + message.reason;
       statusNode.className = "status fail";
+      resultNode.textContent = message.message || "GPUデバイスが予期せず失われました。";
+      runButton.disabled = false;
+      stopWorker();
       return;
     }
     if (message.type === "result") {
