@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#10191f">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Zerochi Conversation Shell</title>
+<title>Zerochi Conversation Core v0.2</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1218;--panel:#14232c;--line:#35525e;--text:#edf6f6;--muted:#a9c0c5;--accent:#8cddc5;--user:#214d5a;--ai:#1a303a}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#183541 0,#0b1218 58%);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 12px)}
@@ -23,15 +23,16 @@ button:disabled{opacity:.4}
 footer{font-size:11px;color:#8ba6ae;padding:10px 3px 20px}
 @media(min-width:560px){#chat{max-height:62dvh}}
 </style>
+<script src="./spec-core.js"></script>
 <script src="./dialogue-engine.js"></script>
 </head>
 <body>
 <main>
-<header><div class="mark">0</div><div><div class="eyebrow">ZEROCHI / MOBILE CONVERSATION</div><h1>会話制御 試作 v0.1</h1><div class="small">スマホ内・ルールベース / 外部AIなし</div></div></header>
+<header><div class="mark">0</div><div><div class="eyebrow">ZEROCHI / MOBILE CONVERSATION</div><h1>会話制御 試作 v0.2</h1><div class="small">スマホ内・仕様コア＋会話文脈制御 / 外部AIなし</div></div></header>
 
 <section class="panel info">
  <strong>これは学習済みAIモデルではありません。</strong>
- <div class="small">会話の状態、話題、前の質問をプログラムで管理する試作です。自然な自由会話はまだできませんが、返答を文字単位でランダム生成せず、短い会話の往復を安定させることを目的にしています。入力やメモは保存せず、このページを閉じると消えます。</div>
+ <div class="small">人格・判断方針・記憶範囲・行動権限をモデルから分離した仕様コアと、直近の会話文脈を扱う会話エンジンの試作です。自己状態への質問、話者・対象の判定、直前の話題、訂正の再解釈をテストします。自然な自由会話や長期記憶はまだ実装していません。入力やメモは保存せず、このページを閉じると消えます。</div>
 </section>
 
 <section id="chat" class="panel" aria-live="polite"></section>
@@ -52,12 +53,12 @@ footer{font-size:11px;color:#8ba6ae;padding:10px 3px 20px}
 </section>
 
 <section class="panel">
- <div class="row"><span class="small">エンジン</span><strong>Deterministic Dialogue Manager</strong></div>
+ <div class="row"><span class="small">エンジン</span><strong>Spec Core + Dialogue Manager v0.2</strong></div>
  <div class="row"><span class="small">生成モデル</span><strong>未使用</strong></div>
  <div class="row"><span class="small">通信</span><strong>なし</strong></div>
  <div class="row"><span class="small">保存</span><strong>なし（メモリのみ）</strong></div>
 </section>
-<footer>Zerochi Conversation Shell v0.1 · Rule-based conversation flow · Not an LLM · No data leaves this page.</footer>
+<footer>Zerochi Conversation Core v0.2 · Model-independent policy and deterministic dialogue control · Not an LLM · No data leaves this page.</footer>
 </main>
 <script>
 "use strict";
