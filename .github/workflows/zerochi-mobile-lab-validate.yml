@@ -53,7 +53,7 @@ jobs:
         working-directory: zerochi-mobile-lab
         run: node tests/conversation-orchestrator.test.cjs
       - name: Compile Python reference implementation
-        run: python -m py_compile zerochi-from-scratch/tokenizer.py zerochi-from-scratch/model.py zerochi-from-scratch/train.py zerochi-from-scratch/finetune.py zerochi-from-scratch/generate.py zerochi-from-scratch/chat.py zerochi-from-scratch/prepare_chat_data.py zerochi-from-scratch/prepare_oasst1_ja.py
+        run: python -m py_compile zerochi-from-scratch/tokenizer.py zerochi-from-scratch/model.py zerochi-from-scratch/train.py zerochi-from-scratch/finetune.py zerochi-from-scratch/generate.py zerochi-from-scratch/chat.py zerochi-from-scratch/prepare_chat_data.py zerochi-from-scratch/prepare_oasst1_ja.py zerochi-from-scratch/eval_chat.py
       - name: Install CPU PyTorch for model and data integrity tests
         run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Run Python regression suite
