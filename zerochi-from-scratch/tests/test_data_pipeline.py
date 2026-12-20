@@ -58,6 +58,10 @@ class DataPipelineTests(unittest.TestCase):
 
     def test_groups_never_cross_splits(self):
         records = [make_record(index) for index in range(30)]
+        sibling = make_record(100)
+        sibling["id"] = "root-0-alternative-leaf"
+        sibling["group_id"] = "root-0"
+        records.append(sibling)
         outputs, _ = prepare(
             records,
             source="original-test",
@@ -74,6 +78,7 @@ class DataPipelineTests(unittest.TestCase):
                 self.assertNotIn(group, group_splits)
                 group_splits[group] = split
         self.assertEqual(len(group_splits), 30)
+        self.assertEqual(group_splits["root-0"], group_splits["root-0"])
 
     def test_invalid_or_empty_messages_are_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
