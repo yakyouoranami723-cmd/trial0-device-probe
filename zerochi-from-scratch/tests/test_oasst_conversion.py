@@ -81,6 +81,17 @@ class OASSTConversionTests(unittest.TestCase):
         conversations, _ = convert_rows(rows)
         self.assertEqual(conversations, [])
 
+    def test_failed_translation_branch_does_not_leak_into_training(self):
+        rows = [
+            row("root", None, "prompter", "質問"),
+            row("bad", "root", "assistant", "not Japanese", ng=1),
+            row("good", "root", "assistant", "正しい日本語の返答"),
+        ]
+        conversations, stats = convert_rows(rows)
+        self.assertEqual(len(conversations), 1)
+        self.assertNotIn("not Japanese", str(conversations[0]["messages"]))
+        self.assertEqual(stats["rows_failed_translation"], 1)
+
     def test_does_not_emit_only_user_or_only_assistant_paths(self):
         rows = [
             row("root", None, "prompter", "質問"),
