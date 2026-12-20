@@ -1,0 +1,43 @@
+name: Validate Zerochi mobile lab
+
+on:
+  push:
+    branches:
+      - zerochi-from-scratch-foundation-v0.1
+    paths:
+      - "zerochi-mobile-lab/**"
+      - "zerochi-from-scratch/**"
+      - ".github/workflows/zerochi-mobile-lab-validate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out isolated development branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check mobile worker syntax
+        run: node --check zerochi-mobile-lab/worker.js
+      - name: Check inline browser script syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('zerochi-mobile-lab/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          if (scripts.length !== 1) {
+            throw new Error('Expected exactly one inline script block; found ' + scripts.length);
+          }
+          fs.writeFileSync('/tmp/zerochi-mobile-lab-inline.js', scripts[0][1]);
+          NODE
+          node --check /tmp/zerochi-mobile-lab-inline.js
+      - name: Compile Python reference implementation
+        run: python -m py_compile zerochi-from-scratch/tokenizer.py zerochi-from-scratch/model.py zerochi-from-scratch/train.py zerochi-from-scratch/finetune.py zerochi-from-scratch/generate.py zerochi-from-scratch/chat.py
+      - name: Smoke-test byte-BPE tokenizer
+        working-directory: zerochi-from-scratch
+        run: python tokenizer.py
