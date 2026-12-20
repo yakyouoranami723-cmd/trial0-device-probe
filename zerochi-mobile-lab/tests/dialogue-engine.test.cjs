@@ -51,8 +51,8 @@ assert.equal(manager.inspect().recentTurns.length, 0);
 
 // Regression test: the exact "how are you?" confusion from the user's transcript.
 const selfState = api.createDialogueManager();
-response = selfState.reply("こんにちは。今日は何を話そうか？");
-assert.equal(response.intent, "short_message");
+response = selfState.reply("こんにちは");
+assert.equal(response.intent, "greeting");
 
 response = selfState.reply("調子どう？");
 assert.equal(response.intent, "self_state_question");
