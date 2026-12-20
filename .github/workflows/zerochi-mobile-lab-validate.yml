@@ -38,7 +38,11 @@ jobs:
           fs.writeFileSync('/tmp/zerochi-mobile-lab-inline.js', script);
           NODE
           node --check /tmp/zerochi-mobile-lab-inline.js
-      - name: Test deterministic mobile conversation engine
+      - name: Check mobile spec and dialogue engine syntax
+        run: |
+          node --check zerochi-mobile-lab/spec-core.js
+          node --check zerochi-mobile-lab/dialogue-engine.js
+      - name: Test mobile specification and dialogue engine
         working-directory: zerochi-mobile-lab
         run: node tests/dialogue-engine.test.cjs
       - name: Compile Python reference implementation
