@@ -59,19 +59,23 @@ def make_windows(
     for conversation in conversations:
         token_ids, loss_mask = tokenizer.encode_chat(conversation)
         for start in range(0, max(1, len(token_ids) - 1), max(1, block_size // 2)):
-            input_part = token_ids[start : start + block_size]
             target_part = token_ids[start + 1 : start + block_size + 1]
+            if not target_part:
+                continue
+            input_part = token_ids[start : start + len(target_part)]
             target_mask = loss_mask[start + 1 : start + 1 + len(target_part)]
-            if not target_part or not any(target_mask):
+            if not any(target_mask):
                 continue
             labels = [
-                token if (index < len(target_mask) and target_mask[index]) else -100
+                token if target_mask[index] else -100
                 for index, token in enumerate(target_part)
             ]
-            padding = block_size - len(input_part)
+            padding = block_size - len(target_part)
             if padding > 0:
                 input_part = input_part + [pad_id] * padding
                 labels = labels + [-100] * padding
+            if len(input_part) != block_size or len(labels) != block_size:
+                raise AssertionError("SFT window padding produced an invalid shape")
             windows.append((input_part, labels))
     return windows
 
