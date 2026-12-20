@@ -27,6 +27,7 @@ function seededRandom(seed) {
 function createVocab(lines) {
   const chars = new Set();
   for (const line of lines) for (const char of Array.from(line)) chars.add(char);
+  if (chars.size > 512) throw new Error("文字種が512を超えました。初回試験では学習文を短くしてください。");
   const sorted = Array.from(chars).sort((a, b) => a.codePointAt(0) - b.codePointAt(0));
   return ["<PAD>", "<UNK>", "<BOS>", ...sorted];
 }
