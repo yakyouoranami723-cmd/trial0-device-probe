@@ -115,6 +115,8 @@ runButton.addEventListener("click", () => {
       statusNode.className = "status fail";
       resultNode.textContent = JSON.stringify({
         message: message.message,
+        environment: message.environment,
+        workerWebGPUAvailable: message.workerWebGPUAvailable,
         stack: message.stack
       }, null, 2);
       runButton.disabled = false;
@@ -138,7 +140,14 @@ runButton.addEventListener("click", () => {
     stopWorker();
   }, 15000);
 
-  worker.postMessage({ type: "run" });
+  const environment = {
+    userAgent: navigator.userAgent,
+    secureContext: window.isSecureContext,
+    mainThreadWebGPUAvailable: Boolean(navigator.gpu),
+    crossOriginIsolated: Boolean(window.crossOriginIsolated),
+    hardwareConcurrency: navigator.hardwareConcurrency || null
+  };
+  worker.postMessage({ type: "run", environment });
 });
 </script>
 </body>
