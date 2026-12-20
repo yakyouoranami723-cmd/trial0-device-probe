@@ -104,3 +104,16 @@ GitHub Actions run 21 completed successfully on 2026-12-20:
 - Byte-BPE tokenizer round-trip smoke test passed.
 
 This is source/CI validation on a GitHub runner, not an iPhone run. The previously received iPhone mobile-MLP run remains the only target-device evidence to date.
+
+
+## Conversation/specification core v0.2 (2026-12-20)
+
+Added and integrated:
+- \`zerochi-mobile-lab/spec-core.js\`: model-independent identity, behavioral principles, evidence categories, memory-write contracts, search necessity rules, bounded self-experiment policy and the 12 Overdrive identifiers.
+- \`zerochi-mobile-lab/dialogue-engine.js\` v0.2: bounded recent-turn context, assistant self-state questions, follow-up focus retention, and correction-first reinterpretation.
+- Expanded Node regression tests for the exact user-reported conversation failure, topic repair, ordinary opinion follow-up, memory behavior and protected actions.
+- \`conversation.html\` now loads the specification core before the dialogue manager.
+
+Scope limits remain explicit: this is still deterministic JavaScript, not open-domain language understanding or a trained chat model. The policy evaluator does not activate network, storage, external-write or Overdrive capabilities. Recent turns and session notes remain in-memory only. No production PWA, main branch, Trial Zero encrypted vault or Home Screen identity was changed.
+
+Awaiting the GitHub Actions result for the new v0.2 regression suite and a new iPhone browser test.
