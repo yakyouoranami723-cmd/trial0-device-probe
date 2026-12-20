@@ -1137,6 +1137,12 @@ async function runInt8PackedMatmul(device){
       {binding:2,resource:{buffer:output}},{binding:3,resource:{buffer:params}}
     ];
     await dispatch(device,pipeline,entries,4,4,1);
+    const measuredDispatches=32,timingSamples=[];
+    for(let sample=0;sample<3;sample++){
+      const started=now();
+      await dispatch(device,pipeline,entries,4,4,measuredDispatches);
+      timingSamples.push(round(now()-started));
+    }
     const result=await readBuffer(device,output,expected.byteLength);
     const actual=new Float32Array(result);
     const kernelCheck=compareArrays(actual,expected,0.0002,0.0002);
@@ -1147,9 +1153,79 @@ async function runInt8PackedMatmul(device){
       packedInputBytes:packedA.byteLength+packedB.byteLength,
       theoreticalInputSizeReduction:round((a.byteLength+b.byteLength)/(packedA.byteLength+packedB.byteLength)),
       scaleA:qa.scale,scaleB:qb.scale,quantizationCpuReferenceMs:quantCpuMs,
+      measuredDispatches,measuredBatches:3,gpuBatchCompletionMs:median(timingSamples),gpuBatchSamplesMs:timingSamples,
+      gpuMsPerDispatchEstimate:round(median(timingSamples)/measuredDispatches),
       maxAbsoluteQuantizationError:round(maxQuantAbs),
       rmseQuantizationError:round(Math.sqrt(squaredError/expected.length)),
       kernelCheck
+    };
+  }finally{destroyAll([ab,bb,output,params]);}
+}
+async function runInt8PackedDot4(device,wgslFeatures){
+  if(!wgslFeatures.includes("packed_4x8_integer_dot_product")){
+    return {status:"unsupported",reason:"WGSL packed_4x8_integer_dot_product extension unavailable"};
+  }
+  const m=32,n=32,k=32;
+  const a=makeData(m*k,4321),b=makeData(k*n,8765);
+  const qa=quantizeInt8(a),qb=quantizeInt8(b);
+  const bTransposed=new Int8Array(k*n);
+  for(let inner=0;inner<k;inner++)for(let col=0;col<n;col++){
+    bTransposed[col*k+inner]=qb.quantized[inner*n+col];
+  }
+  const packedA=packSignedBytes(qa.quantized),packedB=packSignedBytes(bTransposed);
+  const expected=new Float32Array(m*n);
+  for(let row=0;row<m;row++)for(let col=0;col<n;col++){
+    let sum=0;
+    for(let inner=0;inner<k;inner++)sum+=qa.quantized[row*k+inner]*qb.quantized[inner*n+col];
+    expected[row*n+col]=sum*qa.scale*qb.scale;
+  }
+  const shader=[
+    "requires packed_4x8_integer_dot_product;",
+    "struct P{dims:vec4<u32>,scales:vec4<f32>,};",
+    "@group(0) @binding(0) var<storage,read> a:array<u32>;",
+    "@group(0) @binding(1) var<storage,read> b:array<u32>;",
+    "@group(0) @binding(2) var<storage,read_write> out:array<f32>;",
+    "@group(0) @binding(3) var<uniform> p:P;",
+    "@compute @workgroup_size(8,8,1) fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+    "let row=gid.y;let col=gid.x;let m=p.dims.x;let n=p.dims.y;let k=p.dims.z;",
+    "if(row>=m||col>=n){return;}var accum=0i;",
+    "for(var block=0u;block<k/4u;block=block+1u){",
+    "let ai=row*(k/4u)+block;let bi=col*(k/4u)+block;",
+    "accum=accum+dot4I8Packed(a[ai],b[bi]);}",
+    "out[row*n+col]=f32(accum)*p.scales.x*p.scales.y;}"
+  ].join("\n");
+  const ab=inputBuffer(device,packedA),bb=inputBuffer(device,packedB);
+  const output=device.createBuffer({size:expected.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+  const paramsData=new ArrayBuffer(32),view=new DataView(paramsData);
+  view.setUint32(0,m,true);view.setUint32(4,n,true);view.setUint32(8,k,true);
+  view.setFloat32(16,qa.scale,true);view.setFloat32(20,qb.scale,true);
+  const params=device.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  device.queue.writeBuffer(params,0,paramsData);
+  try{
+    const pipeline=await createPipeline(device,shader,"int8-dot4-packed-matmul");
+    const entries=[
+      {binding:0,resource:{buffer:ab}},{binding:1,resource:{buffer:bb}},
+      {binding:2,resource:{buffer:output}},{binding:3,resource:{buffer:params}}
+    ];
+    await dispatch(device,pipeline,entries,4,4,1);
+    const measuredDispatches=32,timingSamples=[];
+    for(let sample=0;sample<3;sample++){
+      const started=now();
+      await dispatch(device,pipeline,entries,4,4,measuredDispatches);
+      timingSamples.push(round(now()-started));
+    }
+    const result=await readBuffer(device,output,expected.byteLength);
+    const actual=new Float32Array(result);
+    const check=compareArrays(actual,expected,0.0002,0.0002);
+    return {
+      status:check.passed?"passed":"failed",
+      kernel:"dot4I8Packed",
+      shape:[m,n,k],
+      packedInputBytes:packedA.byteLength+packedB.byteLength,
+      measuredDispatches,measuredBatches:3,
+      gpuBatchCompletionMs:median(timingSamples),gpuBatchSamplesMs:timingSamples,
+      gpuMsPerDispatchEstimate:round(median(timingSamples)/measuredDispatches),
+      ...check
     };
   }finally{destroyAll([ab,bb,output,params]);}
 }
@@ -1296,6 +1372,8 @@ async function runWebGpu(){
     catch(error){output.fp16={status:"failed",error:String(error&&error.message?error.message:error)};}
     try{output.quantizedInt8=await runInt8PackedMatmul(device);}
     catch(error){output.quantizedInt8={status:"failed",error:String(error&&error.message?error.message:error)};}
+    try{output.quantizedInt8Dot4=await runInt8PackedDot4(device,navigator.gpu.wgslLanguageFeatures?Array.from(navigator.gpu.wgslLanguageFeatures):[]);}
+    catch(error){output.quantizedInt8Dot4={status:"failed",error:String(error&&error.message?error.message:error)};}
     output.timestampQuery=await runTimestampQuery(device,adapterFeatures);
     output.status="completed";
   }finally{
@@ -1347,6 +1425,7 @@ async function runAll(){
     primitiveResultsPassed:Boolean(gpu.primitives&&Object.keys(gpu.primitives).length&&Object.values(gpu.primitives).every(x=>x.passed===true||x.status==="passed")),
     gpuF16Status:gpu.fp16&&gpu.fp16.status,
     gpuInt8PackedKernelPassed:Boolean(gpu.quantizedInt8&&gpu.quantizedInt8.status==="passed"),
+    gpuInt8Dot4KernelPassed:Boolean(gpu.quantizedInt8Dot4&&gpu.quantizedInt8Dot4.status==="passed"),
     tiledMatmulPassed:Boolean(gpu.tiledMatmul&&gpu.tiledMatmul.passed===true),
     bufferTransfersAllPassed:Boolean(gpu.bufferTransfers&&Array.isArray(gpu.bufferTransfers)&&gpu.bufferTransfers.length&&gpu.bufferTransfers.every(x=>x.status==="passed")),
     timestampQueryStatus:gpu.timestampQuery&&gpu.timestampQuery.status,
