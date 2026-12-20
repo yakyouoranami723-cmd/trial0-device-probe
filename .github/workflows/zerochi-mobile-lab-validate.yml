@@ -30,7 +30,12 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require('node:fs');
-          for (const file of ['zerochi-mobile-lab/index.html', 'zerochi-mobile-lab/webgpu-compute-test.html']) {
+          for (const file of [
+            'zerochi-mobile-lab/index.html',
+            'zerochi-mobile-lab/webgpu-compute-test.html',
+            'zerochi-mobile-lab/webgpu-matrix-benchmark.html',
+            'zerochi-mobile-lab/device-capability-survey.html'
+          ]) {
             const html = fs.readFileSync(file, 'utf8');
             const open = html.indexOf('<script>');
             const close = html.lastIndexOf('</script>');
