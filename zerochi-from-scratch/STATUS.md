@@ -132,3 +132,6 @@ Added:
 - The old conversation.html path now explains that it was a canned-response fixture and links to the new diagnostic.
 
 Important limitation: the self-built model has not yet been connected to this orchestrator. The current 19,756-parameter character MLP remains a language-learning pipeline smoke test only; its output is not suitable for natural conversation. A capable from-scratch Japanese language model, trained and validated on a suitable corpus, is still the critical missing component. Do not describe the orchestrator as a working chatbot until a real generator is connected and tested on the iPhone.
+
+
+GitHub Actions run 46 passed on commit 41a16d18a66d3e0e72210e12fc1134673ad5a4a0 (2026-12-20). It validates the model-input orchestrator syntax, no-template behavior when the model is missing, assistant-directed self-state focus, creator-relationship claims, opinion-context forwarding, role-based conversation history, explicit model-error handling, plus the existing mobile worker, legacy-fixture tests, Python compilation and tokenizer smoke test. This confirms code/contract behavior only. No natural-language generator is connected and no iPhone orchestration test has been run yet.
