@@ -814,6 +814,7 @@ async function runTinyTrainingStep(device){
   const weights=makeData(inDim*outDim,2022);
   const bias=makeData(outDim,2023);
   const target=makeData(batch*outDim,2024);
+  const cpuStart=now();
   const expectedPrediction=new Float32Array(batch*outDim);
   for(let row=0;row<batch;row++)for(let col=0;col<outDim;col++){
     let sum=bias[col];
@@ -841,6 +842,7 @@ async function runTinyTrainingStep(device){
   const expectedW=new Float32Array(weights.length),expectedB=new Float32Array(bias.length);
   for(let i=0;i<weights.length;i++)expectedW[i]=weights[i]-learningRate*dW[i];
   for(let i=0;i<bias.length;i++)expectedB[i]=bias[i]-learningRate*dB[i];
+  const cpuReferenceMs=round(now()-cpuStart);
 
   const pData=new ArrayBuffer(16),pView=new DataView(pData);
   pView.setUint32(0,batch,true);pView.setUint32(4,inDim,true);pView.setUint32(8,outDim,true);
@@ -915,11 +917,14 @@ async function runTinyTrainingStep(device){
   updateView.setUint32(0,weights.length,true);updateView.setUint32(4,outDim,true);updateView.setFloat32(8,learningRate,true);
   device.queue.writeBuffer(updateParams,0,updateData);
   try{
+    const pipelineSetupStart=now();
     const forward=await createPipeline(device,forwardCode,"tiny-train-forward");
     const dy=await createPipeline(device,dyCode,"tiny-train-loss-gradient");
     const dw=await createPipeline(device,dwCode,"tiny-train-weight-gradient");
     const db=await createPipeline(device,dbCode,"tiny-train-bias-gradient");
     const update=await createPipeline(device,updateCode,"tiny-train-sgd-update");
+    const pipelineSetupMs=round(now()-pipelineSetupStart);
+    const gpuExecutionStart=now();
     await dispatch(device,forward,[
       {binding:0,resource:{buffer:xB}},{binding:1,resource:{buffer:wB}},
       {binding:2,resource:{buffer:bB}},{binding:3,resource:{buffer:predB}},
@@ -943,6 +948,7 @@ async function runTinyTrainingStep(device){
       {binding:4,resource:{buffer:nextWB}},{binding:5,resource:{buffer:nextBB}},
       {binding:6,resource:{buffer:updateParams}}
     ],Math.ceil(Math.max(weights.length,outDim)/64));
+    const gpuDispatchWallMs=round(now()-gpuExecutionStart);
 
     const [predBytes,dwBytes,dbBytes,newWBytes,newBBytes]=await Promise.all([
       readBuffer(device,predB,expectedPrediction.byteLength),
@@ -965,7 +971,8 @@ async function runTinyTrainingStep(device){
     return {
       status:passed?"passed":"failed",passed,
       architecture:"one tiny linear layer with explicit MSE gradient and SGD update",
-      batch,inDim,outDim,learningRate,cpuReferenceMSE:round(mse),gpuPredictionMSE:round(gpuMse),
+      batch,inDim,outDim,learningRate,cpuReferenceMs,pipelineSetupMs,gpuDispatchWallMs,
+      cpuReferenceMSE:round(mse),gpuPredictionMSE:round(gpuMse),
       ...checks,
       note:"This proves one GPU linear-layer training step only. It is not Transformer backpropagation."
     };
