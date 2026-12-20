@@ -23,21 +23,24 @@ jobs:
         with:
           node-version: "22"
       - name: Check mobile worker syntax
-        run: node --check zerochi-mobile-lab/worker.js
+        run: |
+          node --check zerochi-mobile-lab/worker.js
+          node --check zerochi-mobile-lab/webgpu-probe-worker.js
       - name: Check inline browser script syntax
         run: |
           node <<'NODE'
           const fs = require('node:fs');
-          const html = fs.readFileSync('zerochi-mobile-lab/index.html', 'utf8');
-          const open = html.indexOf('<script>');
-          const close = html.lastIndexOf('</script>');
-          if (open < 0 || close < open) {
-            throw new Error('Expected one inline script block');
+          for (const file of ['zerochi-mobile-lab/index.html', 'zerochi-mobile-lab/webgpu-compute-test.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const open = html.indexOf('<script>');
+            const close = html.lastIndexOf('</script>');
+            if (open < 0 || close < open) throw new Error('Expected one inline script block in ' + file);
+            const script = html.slice(open + '<script>'.length, close);
+            fs.writeFileSync('/tmp/' + file.split('/').pop() + '.js', script);
           }
-          const script = html.slice(open + '<script>'.length, close);
-          fs.writeFileSync('/tmp/zerochi-mobile-lab-inline.js', script);
           NODE
-          node --check /tmp/zerochi-mobile-lab-inline.js
+          node --check /tmp/index.html.js
+          node --check /tmp/webgpu-compute-test.html.js
       - name: Check mobile spec and dialogue engine syntax
         run: |
           node --check zerochi-mobile-lab/spec-core.js
@@ -50,7 +53,12 @@ jobs:
         working-directory: zerochi-mobile-lab
         run: node tests/conversation-orchestrator.test.cjs
       - name: Compile Python reference implementation
-        run: python -m py_compile zerochi-from-scratch/tokenizer.py zerochi-from-scratch/model.py zerochi-from-scratch/train.py zerochi-from-scratch/finetune.py zerochi-from-scratch/generate.py zerochi-from-scratch/chat.py
+        run: python -m py_compile zerochi-from-scratch/tokenizer.py zerochi-from-scratch/model.py zerochi-from-scratch/train.py zerochi-from-scratch/finetune.py zerochi-from-scratch/generate.py zerochi-from-scratch/chat.py zerochi-from-scratch/prepare_chat_data.py
+      - name: Install CPU PyTorch for model and data integrity tests
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Run Python regression suite
+        working-directory: zerochi-from-scratch
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Smoke-test byte-BPE tokenizer
         working-directory: zerochi-from-scratch
         run: python tokenizer.py
