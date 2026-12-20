@@ -82,3 +82,13 @@ The smartphone is the target and primary test environment. Other devices may ass
 The user completed two 400-step training sessions (800 steps total), generated several continuations and successfully restored the checkpoint after reload. The log confirms that the local JavaScript CPU Worker, IndexedDB save/restore, and WebGPU adapter detection worked in that test context. The generated Japanese remained incoherent, as expected for the 19,756-parameter character-level MLP trained on 16 short synthetic lines. See zerochi-mobile-lab/RESULT-20261220-IPHONE.md for exact results and the next plan.
 
 One generation was empty. After inspecting the sampler, PAD and UNK control IDs were masked from generated output. This correction is not a Japanese-quality fix.
+
+
+## Independent conversation-control prototype
+
+A deterministic mobile conversation shell has been added:
+- zerochi-mobile-lab/conversation.html
+- zerochi-mobile-lab/dialogue-engine.js
+- zerochi-mobile-lab/tests/dialogue-engine.test.cjs
+
+It handles selected conversational acts and topic/follow-up state with authored Japanese templates. It is not an LLM and does not demonstrate open-domain language understanding. It is intentionally independent of the tiny learned model, so conversation flow can be evaluated without garbled generated text.
