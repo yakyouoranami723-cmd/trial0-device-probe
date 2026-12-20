@@ -46,22 +46,26 @@ These are debugging settings, **not** a final architecture recommendation.
 - `tokenizer.py`: project-owned byte-level BPE tokenizer.
 - `model.py`: project-owned decoder-only causal Transformer.
 - `train.py`: next-token pretraining loop from random initialization.
-- `finetune.py`: assistant-only supervised conversation fine-tuning for reviewed JSONL examples.
+- finetune.py: assistant-only supervised conversation fine-tuning; requires separately prepared, provenance-reviewed train and validation files.
+- prepare_chat_data.py: checks conversation records, excludes failed translation rows, deduplicates exact repeats, records source/license/revision/attribution, and splits by conversation group.
+- data/CORPUS-RESEARCH.md: Japanese language/dialogue corpus candidates and rights/quality caveats.
+- New tests cover corpus and split integrity.
 - `chat.py`: chat prompt/inference entry point for an SFT checkpoint.
 - `generate.py`: raw next-token inference smoke test.
 - `tests/test_smoke.py`: tokenizer, gradient, generation and SFT-window tests.
 - `data/smoke_test.txt`: original, synthetic Japanese text used only to verify the pipeline.
 - `data/CHAT-DATA-FORMAT.md`: safe conversation dataset format and review rules.
-- `zerochi-mobile-lab/`: primary iPhone-first JavaScript training and inference experiment.\n- `colab/zerochi_from_scratch_smoke_test.ipynb`: optional development reference only; do not use it as the primary test.
+- zerochi-mobile-lab/: primary iPhone-first JavaScript training and inference experiment, including an isolated real-WGSL WebGPU compute probe.
+- colab/zerochi_from_scratch_smoke_test.ipynb: optional development reference only; it is not the target runtime.
 
 ## Training phases
 
 1. **Smoke test:** verify tokenizer, model, optimizer, checkpoint and generation.
-2. **Corpus preparation:** add only rights-cleared, provenance-tracked Japanese text.
-3. **Language pretraining:** train next-token prediction from random weights.
-4. **Conversation SFT:** train on reviewed user/assistant examples with assistant-only loss.
-5. **Evaluation:** test naturalness, relevance, turn continuity, uncertainty, and runtime.
-6. **PWA deployment:** export a small candidate and test iPhone Safari/WASM in a separate page before integration.
+2. **Corpus preparation:** run prepare_chat_data.py on a reviewed JSONL source. It requires explicit rights-review/approval flags, records provenance, excludes known failed-translation rows, removes exact duplicates, and creates train/validation/test splits by conversation group.
+3. **Language pretraining:** fit the tokenizer on training documents only; train next-token prediction from random weights and keep validation documents separate.
+4. **Conversation SFT:** provide prepared train.jsonl and validation.jsonl separately. The script rejects missing provenance, wrong split labels, identical train/validation examples, and empty validation targets. It never substitutes train data for validation.
+5. **Evaluation:** preserve test.jsonl until final evaluation. Test naturalness, relevance, turn continuity, uncertainty, and runtime—not just cross-entropy.
+6. **PWA deployment:** keep testing iPhone Safari directly. A separate WGSL probe checks native WebGPU compute without depending on ONNX Runtime Web's current iOS WebGPU support status.
 
 ## Data and privacy rules
 
@@ -90,3 +94,35 @@ These are debugging settings, **not** a final architecture recommendation.
 - ONNX Runtime Web browser support matrix: https://onnxruntime.ai/docs/get-started/with-javascript/web.html
 - nanochat training pipeline reference (study reference, not a dependency): https://github.com/karpathy/nanochat
 - SentencePiece tokenizer design reference (study reference; this lab has its own byte-BPE implementation): https://github.com/google/sentencepiece
+
+
+## Corpus preparation and SFT split policy
+
+Example preparation, after manually reviewing the exact source revision and license:
+
+~~~bash
+python prepare_chat_data.py \
+  --input data/incoming/source.jsonl \
+  --out-dir data/prepared/source-revision \
+  --source source-name \
+  --source-url https://example.org/dataset \
+  --revision exact-commit-or-release \
+  --license Apache-2.0 \
+  --attribution "Required upstream attribution" \
+  --rights-reviewed \
+  --approved-for-training
+~~~
+
+The command does not fetch or approve a source on its own. It records the operator-supplied rights decision; this is an audit gate, not legal advice. Review and sample the output before training. All examples from a shared conversation root are assigned to one split, exact duplicates are removed before splitting, and the test split must remain unused until final evaluation.
+
+SFT consumes both prepared files explicitly:
+
+~~~bash
+python finetune.py \
+  --base-checkpoint runs/pretrain/best.pt \
+  --tokenizer runs/pretrain/tokenizer.json \
+  --data data/prepared/source-revision/train.jsonl \
+  --validation-data data/prepared/source-revision/validation.jsonl
+~~~
+
+Do not pass the test split to the training script. The current corpus register is data/CORPUS-RESEARCH.md; no external corpus has been downloaded or incorporated into model weights yet.
