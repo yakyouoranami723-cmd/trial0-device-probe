@@ -15,20 +15,20 @@ Purpose: consolidate the scattered tests into one evidence ledger and make the n
 | Storage persistence | `navigator.storage.persist()` returned false on three user-initiated requests | Best-effort origin storage; do not repeat this prompt/request |
 | Main-thread WebGPU | Actual WGSL 2×3 by 3×2 matrix multiply, GPU readback exactly [58,64,139,154], max error 0 | Real iPhone Safari compute passed |
 | WebGPU DedicatedWorker | `webgpu-probe-worker.js` exists and has a real compute test | Not yet run by user |
-| Model-shaped matmul | `webgpu-matrix-benchmark.html` contains five shapes and 4/8/16 workgroup-size candidates | Code/CI checked; not yet run on iPhone |
+| Model-shaped matmul | Five Transformer-shaped matrices; 4×4, 8×8, 16×16 and tiled-kernel candidates are now in the consolidated page | CI checked; comprehensive iPhone run pending |
 | Python Transformer | Forward, finite loss, backward gradient, and generation shape tests | CI only; Python reference, not iPhone runtime |
-| Byte-BPE | UTF-8/Japanese round trip, tokenizer fit and serialization checks | CI only; no browser JS tokenizer integrated |
+| Byte-BPE | Python tokenizer plus browser-side JS port; exact merges/token-ID parity regression test | Node/CI passed; iPhone throughput measurement pending |
 | Dataset integrity | Provenance, group split, deduplication, failed-translation filtering and train/validation/test separation checks | CI only; no external corpus ingested |
 | Conversation contract | Orchestrator, missing-model honesty, dialogue context, memory/action restrictions | Node regression tests only; not a trained conversational model |
 
 ## 2. One-run iPhone suite
 
-Use `zerochi-mobile-lab/device-capability-survey.html`. The suite should have one run button, live per-stage progress, independent error isolation, a single JSON report, deterministic synthetic inputs, and strict resource caps. It must not fetch model weights, use private data, alter production storage, or ask for storage-persistence privileges.
+Use `zerochi-mobile-lab/device-capability-survey.html`. It is now implemented as a one-button suite with live progress, per-test failure isolation, and one copyable JSON report. The browser tokenizer is loaded from the sibling tokenizer.js; the optional DedicatedWorker GPU stage loads the existing webgpu-probe-worker.js. All inputs are deterministic synthetic data. It does not fetch model weights, use private data, touch production storage, or request storage-persistence privileges. The HTML and JavaScript are syntax-checked in CI; actual GPU shader execution still requires the iPhone run.
 
 ### A. Runtime and platform
 - Exact user agent, iOS/Safari tokens, secure context, standalone-PWA display mode, service-worker control, page visibility.
 - Worker, DedicatedWorker, IndexedDB, Cache Storage, CompressionStream/DecompressionStream, Streams, transferable ArrayBuffer, SharedArrayBuffer, cross-origin isolation.
-- WebAssembly presence and actual SIMD module validation.
+- WebAssembly scalar execution and actual SIMD vector arithmetic execution (support and output are reported separately).
 - Storage quota/usage estimate and persistent-state read only (`persisted()`, never call `persist()` again).
 
 ### B. WebGPU capability
@@ -38,6 +38,7 @@ Use `zerochi-mobile-lab/device-capability-survey.html`. The suite should have on
 - Actual shader-f16 kernel only when `shader-f16` is advertised and can be enabled.
 - Timestamp-query feature support; actual timestamp query only when support and implementation are confirmed. Queue wall-time remains the portable timing baseline.
 - Safe buffer-allocation ladder: 1, 4, and 16 MiB, sequential creation and immediate release.
+- Bounded GPU upload/readback checks at 1, 4, and 8 MiB with SHA-256 readback verification and throughput estimates.
 - Main-thread versus DedicatedWorker GPU compute.
 
 ### C. Model-shaped performance and numerical parity
@@ -57,17 +58,19 @@ Use `zerochi-mobile-lab/device-capability-survey.html`. The suite should have on
 - LayerNorm (the current Python reference uses it) and RMSNorm (a candidate alternative).
 - Causal self-attention forward on a small deterministic fixture.
 - FP16 input/compute support and accuracy versus FP32, if shader-f16 is available.
-- These are component tests, not proof that a full decoder has been ported.
+- A one-step tiny linear-layer training path computes forward output, MSE gradient, weight/bias gradients and SGD update on GPU, and compares each against CPU reference.
+- A packed signed-INT8 matrix kernel reports quantization error and theoretical input-weight size reduction; the FP16 probe is enabled only when shader-f16 is advertised and enabled.
+- These are primitive/feasibility tests, not proof that a complete decoder or Transformer backward pass has been ported. There is no complete multi-head, multi-layer Transformer forward/backward test in this survey.
 
 ### E. Training feasibility
-- One tiny linear layer's forward, MSE-derived gradient, backward matrix products, and SGD weight update on GPU, compared against CPU reference.
-- This is a training-kernel feasibility test, not Transformer backpropagation. A full Transformer backward pass remains a later engineering milestone.
+- One tiny linear layer's forward, MSE-derived gradient, weight/bias gradients, and SGD update on GPU, compared against CPU reference.
+- This is a training-kernel feasibility test, not Transformer backpropagation. A complete Transformer backward pass and Adam optimizer remain later engineering milestones.
 - Record CPU and GPU times separately and make no assumption GPU must win at small sizes.
 
 ### F. Storage and model-loading primitives
 - Temporary IndexedDB write/read/checksum/delete with a small synthetic payload; use a uniquely named temporary database and delete it afterward.
 - Small Cache Storage write/read/delete if available; never touch the production cache.
-- Buffer upload and readback throughput for bounded payload sizes.
+- Buffer upload and readback throughput for bounded payload sizes is included in the one-run suite.
 - Report quota, but do not infer usable RAM from storage quota.
 - Calculate parameter, checkpoint, FP32 training-state and rough activation-memory estimates for several model sizes.
 
@@ -102,3 +105,31 @@ Use `zerochi-mobile-lab/device-capability-survey.html`. The suite should have on
 - `timestamp-query` can expose more precise timings but is optional and privacy-constrained. Do not make it a hard runtime requirement.
 - A one-run benchmark is a snapshot, not a thermal or battery endurance test.
 - Do not replace or modify production Trial Zero's origin, identity marker, service worker, IndexedDB database, encryption keys, cached weights or memories for this research.
+
+
+## 6. Additional tests now implemented in the integrated page
+
+The following tests were added after the first matrix draft. They are included in the same single-run report:
+
+- Browser-side byte-BPE training/encode/decode/manifest restore on a small synthetic Japanese fixture; report code points, UTF-8 bytes, token count, encode/decode timings and role/loss-mask integrity.
+- Node regression tests that require the browser JS tokenizer's learned merges and encoded token IDs to match the Python reference tokenizer exactly on the same fixture.
+- WebAssembly scalar arithmetic and SIMD vector arithmetic, not just feature/API presence.
+- Gzip CompressionStream/DecompressionStream round trip.
+- Transferable ArrayBuffer detachment and receiver-content check.
+- Temporary IndexedDB SHA-256 write/read/delete and Cache Storage write/read/delete.
+- FP16-storage input matmul with FP32 accumulation, only if shader-f16 can be requested and enabled.
+- Packed signed-INT8 matrix multiplication with FP32 output, CPU parity, quantization error versus FP32, and theoretical storage reduction.
+- Tiny complete linear-layer training step: forward -> MSE-derived output gradient -> weight/bias gradients -> SGD update, with each result compared to CPU.
+- Optional timestamp-query execution, only if the feature is advertised and successfully enabled.
+- Low-power adapter request alongside the high-performance request; neither is assumed to mean a guaranteed physical hardware selection.
+
+## 7. Explicitly not measured by this one-run survey
+
+- Complete Transformer-layer or full decoder numerical parity against model.py; multi-head and multi-layer backward pass; Adam update; gradient checkpointing.
+- Performance of actual trained model weights or actual inference-token generation on GPU.
+- Real model download/deserialize/load-time and end-to-end checkpoint migration.
+- Reliable iOS background execution, thermal throttling over minutes, battery drain, true app RAM, or actual flash/storage endurance.
+- PWA-installed production-origin behavior. The preview origin is separate and must not be conflated with the existing Trial Zero installation.
+- Full Japanese conversational quality, factuality, multi-turn instruction following, or contamination/memorization testing. These require a trained model and held-out reviewed conversations.
+
+These are deliberately kept as separate later gates because a short safe diagnostic cannot honestly simulate the OS lifecycle or establish language quality.
