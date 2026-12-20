@@ -14,6 +14,7 @@ const CHECKPOINT_EVERY = 25;
 let model = null;
 let paused = false;
 let stopRequested = false;
+let trainingData = null;
 
 function seededRandom(seed) {
   let state = seed >>> 0;
@@ -274,9 +275,9 @@ async function yieldToMessages() {
 }
 
 async function train(payload) {
-  if (!model) throw new Error("先に学習データを準備してください。");
-  const examples = payload.examples;
-  const validation = payload.validation;
+  if (!model || !trainingData) throw new Error("先に学習データを準備してください。");
+  const examples = trainingData.examples;
+  const validation = trainingData.validation;
   const steps = Math.max(1, Math.min(10000, Number(payload.steps) || DEFAULT_STEPS));
   const learningRate = Math.max(0.0001, Math.min(0.2, Number(payload.learningRate) || 0.025));
   const runStart = performance.now();
@@ -343,6 +344,7 @@ self.onmessage = async event => {
       const map = new Map(model.vocab.map((token, id) => [token, id]));
       const examples = makeExamples(trainLines, map);
       const validation = makeExamples(validationLines, map);
+      trainingData = { examples, validation };
       self.postMessage({
         type: "prepared",
         vocabSize: model.vocab.length,
@@ -350,8 +352,7 @@ self.onmessage = async event => {
         validationLines: validationLines.length,
         trainExamples: examples.length,
         validationExamples: validation.length,
-        parameterCount: model.embedding.length + model.w1.length + model.b1.length + model.w2.length + model.b2.length,
-        examples, validation
+        parameterCount: model.embedding.length + model.w1.length + model.b1.length + model.w2.length + model.b2.length
       });
     } else if (message.type === "train") {
       await train(message);
@@ -361,6 +362,7 @@ self.onmessage = async event => {
       const loaded = toModelObject(message.checkpoint);
       validateModel(loaded);
       model = loaded;
+      trainingData = null;
       self.postMessage({ type: "loaded", step: model.trainedSteps, vocabSize: model.vocab.length });
     } else if (message.type === "generate") {
       if (!model) throw new Error("学習済みモデルがありません。");
