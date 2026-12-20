@@ -145,3 +145,42 @@ Loss decreasing only proves that the model fits its training objective. It does 
 ## 8. Immediate work completed / next user action
 
 This branch contains the initial tokenizer, model, training loop, tiny original corpus and Colab smoke-test notebook. The first user-side action will be to open the notebook and run the small smoke test. It does not download a pretrained model and does not access the existing PWA or its encrypted storage.
+
+
+## 9. Mobile-first correction (2026-12-20)
+
+The actual product target is the smartphone, specifically the existing iPhone PWA. The project must not treat Chromebook/Colab as the primary implementation or test environment.
+
+### Development rule
+- Design and validate the runtime on iPhone first.
+- Use the existing iPhone PWA as the eventual target; no new PWA identity, icon, origin, or installation should be introduced.
+- Development tools on other devices may help edit source or inspect logs, but they do not define the architecture or count as target-device validation.
+- Do not load any large model or training corpus onto the existing PWA until a measured mobile memory/storage gate passes.
+
+### Current iPhone runtime evidence
+- WebKit documents WebGPU support in Safari 26 on iOS/iPadOS. This makes GPU compute a possible direction, but does not prove that every library, model graph or training kernel is compatible or performant.
+- TensorFlow.js supports browser/mobile development and browser model training. Its WebGPU backend is an optional package with its own supported-operation and device constraints. It must be tested on the actual iPhone, not assumed from desktop examples.
+- IndexedDB is available for browser-local data and is used by TensorFlow.js model saving. The mobile lab uses its own tiny database name. This is application-level separation only; WebKit storage quotas and eviction policies operate at the origin level, so keep experimental writes small and report quota/persistence state.
+- The current mobile micro-LM deliberately uses a Web Worker and plain JavaScript CPU arithmetic first. This removes model downloads and third-party runtime dependencies from the first iPhone test. It checkpoints frequently and asks to pause when the page becomes hidden.
+- WebGPU is probed, not used by this first prototype. A later measured comparison can evaluate a WebGPU implementation or TensorFlow.js WebGPU backend.
+
+### Mobile lab stage 0 limitations
+`zerochi-mobile-lab/` contains a character-level MLP next-token model (not a Transformer and not a general chat model). It is intentionally small. The purpose is to verify that the target phone can initialize a model, train its own weights, save them, restore them and generate a continuation without a pretrained checkpoint or an external model download.
+
+This test does not establish semantic conversation ability. If it passes, the next step is a more expressive tiny causal Transformer in a browser-compatible training engine, starting with the smallest architecture that can be measured safely on the phone.
+
+### Mobile gates before increasing complexity
+1. Verify Worker, IndexedDB, storage estimate, and WebGPU API/adapter on the target iPhone.
+2. Train the tiny MLP in short foreground chunks; measure elapsed time, loss, generated text and interruption recovery.
+3. Confirm saved weights survive a reload and are restored from the lab database.
+4. Measure memory and battery/heat behavior before increasing parameter count or context length.
+5. Only then test a small Transformer and WebGPU kernels.
+6. Keep the production vault, identity and caches untouched until the experiment is separately reviewed.
+
+### References
+- WebKit Safari 26 WebGPU support: https://webkit.org/blog/17333/
+- TensorFlow.js supports browser/mobile development and in-browser training: https://www.tensorflow.org/js/
+- TensorFlow.js WebGPU backend details: https://github.com/tensorflow/tfjs/tree/master/tfjs-backend-webgpu
+- TensorFlow.js browser IndexedDB model persistence: https://www.tensorflow.org/js/guide/save_load
+- WebKit storage quota and eviction: https://webkit.org/blog/14403/updates-to-storage-policy/
+- Google Colab resource limitations (fallback reference only): https://research.google.com/colaboratory/faq.html
