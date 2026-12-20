@@ -327,26 +327,33 @@
     const setupMs=Math.round(performance.now()-setupStart),dispatchStart=performance.now();
     device.queue.submit([encoder.finish()]);await device.queue.onSubmittedWorkDone();
     const dispatchWallMs=Math.round(performance.now()-dispatchStart),readStart=performance.now(),stageResults={};
+    let gpuLogits=null;
     try {
       for(const item of captures) {
         await item.staging.mapAsync(GPUMapMode.READ);
         const data=item.staging.getMappedRange().slice(0);item.staging.unmap();
-        stageResults[item.name]=compareArrays(new Float32Array(data),item.expected,0.005,0.005);
+        const actual=new Float32Array(data);
+        if(item.name==="logits") gpuLogits=actual;
+        stageResults[item.name]=compareArrays(actual,item.expected,0.005,0.005);
       }
     } finally {
       for(const item of captures) try{item.staging.destroy();}catch(_){}
     }
     const readbackMs=Math.round(performance.now()-readStart);
-    const logitsCapture=captures[captures.length-1];
-    const logitsStaging=logitsCapture.staging;
-    // The last capture was already unmapped and destroyed; argmax is calculated from CPU/GPU comparison arrays instead.
-    const cpuNext=Array.from(cpu.nextTokenIds);
+    const gpuNextTokenIds=new Uint32Array(c.sequence);
+    for(let row=0;row<c.sequence;row++) {
+      let best=0;
+      for(let token=1;token<c.vocab;token++) if(gpuLogits[row*c.vocab+token]>gpuLogits[row*c.vocab+best]) best=token;
+      gpuNextTokenIds[row]=best;
+    }
+    let tokenIdMismatches=0;
+    for(let row=0;row<c.sequence;row++) if(gpuNextTokenIds[row]!==cpu.nextTokenIds[row]) tokenIdMismatches++;
     const finalCompare=stageResults.logits;
-    const passed=Object.keys(stageResults).length===captures.length&&Object.values(stageResults).every(x=>x.passed===true)&&Boolean(finalCompare&&finalCompare.passed);
+    const passed=Object.keys(stageResults).length===captures.length&&Object.values(stageResults).every(x=>x.passed===true)&&Boolean(finalCompare&&finalCompare.passed)&&tokenIdMismatches===0;
     return {
       passed,status:passed?"passed":"failed",architecture:"multi-block decoder-only Transformer forward; eval mode; tied token embedding/output head; no dropout",
       shape:c,checkedStages:Object.keys(stageResults),stageCount:Object.keys(stageResults).length,expectedStageCount:1+c.layers*10+2,
-      stageResults,cpuNextTokenIds:cpuNext,cpuLogitsElements:cpu.logits.length,
+      stageResults,tokenIdMismatches,cpuNextTokenIds:Array.from(cpu.nextTokenIds),gpuNextTokenIds:Array.from(gpuNextTokenIds),cpuLogitsElements:cpu.logits.length,
       timingMs:{pipelineAndSetup:setupMs,gpuDispatchWall:dispatchWallMs,readback:readbackMs}
     };
   }
