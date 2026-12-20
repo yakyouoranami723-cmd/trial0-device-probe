@@ -53,6 +53,7 @@ footer{color:#8ba6ae;font-size:11px;padding:12px 2px}
 </section>
 <footer>Zerochi isolated experiment · No production PWA files, identities, memories, keys, or model cache are accessed.</footer>
 </main>
+<script src="./tokenizer.js"></script>
 <script>
 "use strict";
 
@@ -364,6 +365,84 @@ async function runWorkerGpu(){
     };
     worker.postMessage({type:"run",environment:envSnapshot()});
   });
+}
+async function runTokenizerBenchmark(){
+  const Tokenizer=window.ZerochiByteBPETokenizer;
+  if(typeof Tokenizer!=="function")throw new Error("Browser Byte-BPE module did not load");
+  const samples=[
+    "こんにちは。今日は何を話そうか？",
+    "私はゼロちの製作者です。今の君の状態を教えて。",
+    "ライメイの知識を正確に整理して、必要な時だけ検索しよう。",
+    "GPUの計算結果とCPUの参照値が一致するか検証します。",
+    "日本語、English、123、記号!? と絵文字🙂",
+    "訂正を受け取ったら、前の解釈を更新してから返答する。"
+  ];
+  const trainingStart=now();
+  const tokenizer=Tokenizer.train(samples.concat(samples),{vocabSize:384,minPairFrequency:2,maxTrainingBytes:10000});
+  const trainingMs=round(now()-trainingStart);
+  const sampleStats=[];
+  let allRoundTrips=true;
+  const loopCount=25;
+  const encodeStart=now();
+  for(let loop=0;loop<loopCount;loop++){
+    for(const sample of samples){
+      const ids=tokenizer.encode(sample);
+      const decoded=tokenizer.decode(ids);
+      const passed=decoded===sample;
+      allRoundTrips=allRoundTrips&&passed;
+      if(loop===0)sampleStats.push({
+        codePoints:Array.from(sample).length,
+        utf8Bytes:new TextEncoder().encode(sample).length,
+        byteBpeTokens:ids.length,
+        bpeRoundTripPassed:passed
+      });
+    }
+  }
+  const encodeMs=round(now()-encodeStart);
+  const manifest=tokenizer.toJSON();
+  const restored=Tokenizer.fromJSON(manifest);
+  const manifestRoundTrip=samples.every(s=>restored.decode(restored.encode(s))===s);
+  const chat=tokenizer.encodeChat([
+    {role:"system",content:"日本語で正確に返答する。"},
+    {role:"user",content:"今の状態は？"},
+    {role:"assistant",content:"このセッションでは応答できるよ。"}
+  ]);
+  const userMarker=chat.ids.indexOf(tokenizer.specialId("user"));
+  const assistantMarker=chat.ids.indexOf(tokenizer.specialId("assistant"));
+  let roleMaskValid=chat.lossMask.length===chat.ids.length&&chat.lossMask[0]===false;
+  for(let i=userMarker;i<assistantMarker&&i>=0;i++)if(chat.lossMask[i])roleMaskValid=false;
+  for(let i=assistantMarker+1;i<chat.lossMask.length;i++)if(!chat.lossMask[i])roleMaskValid=false;
+  return {
+    implementation:"project-owned browser byte-BPE port, trained from deterministic synthetic fixture",
+    trainingMs,vocabSize:tokenizer.vocabSize,mergeCount:manifest.merges.length,
+    sampleStats,roundTripAllPassed:allRoundTrips,manifestRoundTrip,
+    encodeIterations:loopCount*samples.length,encodeTotalMs:encodeMs,
+    encodeTextsPerSecond:encodeMs>0?round(loopCount*samples.length/(encodeMs/1000)):null,
+    chatEncoding:{tokenCount:chat.ids.length,assistantTargetMaskLength:chat.lossMask.length,assistantTargetMaskShapeValid:roleMaskValid},
+    note:"Small synthetic fixture only. Real token efficiency and language-model quality must be evaluated on rights-cleared Japanese data later."
+  };
+}
+async function runCompressionRoundTrip(){
+  if(typeof CompressionStream==="undefined"||typeof DecompressionStream==="undefined")return {status:"unsupported"};
+  const input=new TextEncoder().encode("zerochi-local-weight-chunk|".repeat(256));
+  const started=now();
+  const compressedStream=new Blob([input]).stream().pipeThrough(new CompressionStream("gzip"));
+  const compressed=await new Response(compressedStream).arrayBuffer();
+  const decompressedStream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const restored=await new Response(decompressedStream).arrayBuffer();
+  const bytesEqual=input.byteLength===restored.byteLength&&bytesToHex(input)===bytesToHex(restored);
+  if(!bytesEqual)throw new Error("gzip decompression round trip mismatch");
+  return {status:"passed",algorithm:"gzip",inputBytes:input.byteLength,compressedBytes:compressed.byteLength,
+    compressionRatio:round(compressed.byteLength/input.byteLength),roundTripPassed:true,elapsedMs:round(now()-started)};
+}
+async function runTransferableBufferProbe(){
+  if(typeof structuredClone!=="function")return {status:"unsupported"};
+  const source=new ArrayBuffer(1024);
+  new Uint8Array(source).set([11,22,33,44]);
+  const cloned=structuredClone(source,{transfer:[source]});
+  const prefix=Array.from(new Uint8Array(cloned).slice(0,4));
+  const passed=source.byteLength===0&&prefix.join(",")==="11,22,33,44";
+  return {status:passed?"passed":"failed",sourceAfterTransferBytes:source.byteLength,receivedPrefix:prefix};
 }
 function estimateModelMemory(){
   function count(vocab,block,layers,heads,width){
@@ -773,8 +852,19 @@ async function runWebGpu(){
   const deviceLimits=limitsSnapshot(device.limits);
   let lostState=null;
   device.lost.then(info=>{lostState={reason:info.reason,message:info.message};});
+  let lowPowerSummary=null;
+  try{
+    const lowPower=await navigator.gpu.requestAdapter({powerPreference:"low-power"});
+    if(lowPower){
+      let lowInfo={};
+      try{const info=lowPower.info||(lowPower.requestAdapterInfo?await lowPower.requestAdapterInfo():null);
+        if(info)for(const key of ["vendor","architecture","device","description"])if(info[key])lowInfo[key]=info[key];
+      }catch(_){}
+      lowPowerSummary={adapterInfo:lowInfo,features:Array.from(lowPower.features||[]),limits:limitsSnapshot(lowPower.limits)};
+    }
+  }catch(error){lowPowerSummary={error:String(error&&error.message?error.message:error)};}
   const output={
-    status:"started",adapterPreference:preference,adapterInfo,adapterFeatures,
+    status:"started",adapterPreference:preference,adapterInfo,lowPowerAdapter:lowPowerSummary,adapterFeatures,
     wgslLanguageFeatures:navigator.gpu.wgslLanguageFeatures?Array.from(navigator.gpu.wgslLanguageFeatures):[],
     adapterLimits,deviceLimits,deviceFeatures:Array.from(device.features||[]),
     deviceFeaturesRequested,featureRequestError,deviceCreationMs:round(now()-t),
@@ -824,9 +914,12 @@ async function runAll(){
   report.environment=envSnapshot();
   report.platform=platformSnapshot();
   let step=0;
-  const total=8;
+  const total=11;
   const stages=[
+    ["Browser byte-BPE tokenizer","tokenizer",async()=>{report.tokenizer=await runTokenizerBenchmark();return report.tokenizer;}],
     ["WASM/SIMD","wasm",async()=>{report.wasm=await testWasm();return report.wasm;}],
+    ["Compression stream round trip","compression",async()=>{report.compression=await runCompressionRoundTrip();return report.compression;}],
+    ["Transferable ArrayBuffer","transferableBuffer",async()=>{report.transferableBuffer=await runTransferableBufferProbe();return report.transferableBuffer;}],
     ["Storage estimate","storageEnvironment",async()=>{report.storage.environment=await storageSnapshot();return report.storage.environment;}],
     ["IndexedDB temporary write/read/delete","indexedDB",async()=>{report.storage.indexedDB=await idbProbe();return report.storage.indexedDB;}],
     ["Cache Storage temporary write/read/delete","cache",async()=>{report.storage.cache=await cacheProbe();return report.storage.cache;}],
@@ -861,6 +954,10 @@ async function runAll(){
     indexedDB:report.storage.indexedDB&&report.storage.indexedDB.sha256Match?"passed":"not_passed",
     cacheStorage:report.storage.cache&&report.storage.cache.temporaryEntryReadback?"passed":"not_passed",
     wasmSIMD:report.wasm&&report.wasm.simd===true,
+    browserTokenizerRoundTrip:report.tokenizer&&report.tokenizer.roundTripAllPassed===true,
+    browserTokenizerManifest:report.tokenizer&&report.tokenizer.manifestRoundTrip===true,
+    compressionRoundTrip:report.compression&&report.compression.roundTripPassed===true,
+    transferableBuffer:report.transferableBuffer&&report.transferableBuffer.status==="passed",
     f16:gpu.fp16&&gpu.fp16.status,
     timestampQuery:gpu.timestampQuery&&gpu.timestampQuery.status
   };
