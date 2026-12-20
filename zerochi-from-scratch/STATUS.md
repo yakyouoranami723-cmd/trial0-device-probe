@@ -92,3 +92,15 @@ A deterministic mobile conversation shell has been added:
 - zerochi-mobile-lab/tests/dialogue-engine.test.cjs
 
 It handles selected conversational acts and topic/follow-up state with authored Japanese templates. It is not an LLM and does not demonstrate open-domain language understanding. It is intentionally independent of the tiny learned model, so conversation flow can be evaluated without garbled generated text.
+
+
+## Automated validation
+
+GitHub Actions run 21 completed successfully on 2026-12-20:
+- JavaScript Worker syntax passed.
+- Mobile page inline-script syntax passed.
+- Deterministic dialogue-engine behavior tests passed.
+- Python reference modules compiled.
+- Byte-BPE tokenizer round-trip smoke test passed.
+
+This is source/CI validation on a GitHub runner, not an iPhone run. The previously received iPhone mobile-MLP run remains the only target-device evidence to date.
