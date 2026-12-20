@@ -252,3 +252,26 @@ For each token step the GPU logit vector is compared with a fresh full-prefix CP
 A CI-discovered GELU scaling mismatch in the first CPU cached reference version has been corrected; the CPU test now checks all internal block stages as well as final logits. This is only a source/CPU validation result. The new WGSL cache write/attention kernels and dynamic GPU token feedback have not yet been validated on the target iPhone.
 
 Device success criteria: `passed=true`, CPU cached-vs-full-prefix precheck passed, twelve GPU steps completed, all per-step logits parity and greedy token ID comparisons passed. It does not establish trained model inference, persistent app checkpointing, Transformer backpropagation/Adam, larger context performance, thermal/battery behavior, production PWA origin compatibility or Japanese conversation quality.
+
+
+## 14. Actual iPhone result — two-layer autoregressive KV-cache decoding passed (2026-12-20)
+
+The user completed `kv-cache-test.html` on iPhone Safari. Report timestamp: 2026-12-20T12:41:44.502Z. Device: iPhone / iOS 18_7 / Safari 26.6, secure visible Safari tab on the separate preview origin; standalone=false; hardwareConcurrency=4; Apple GPU adapter. This is not the installed Trial Zero PWA or production origin.
+
+Confirmed:
+- 12/12 GPU token steps passed with a two-layer decoder, prompt length 6 and greedy continuation length 6.
+- At every step, GPU vocabulary logits matched an independently recomputed full-prefix CPU forward within tolerance; zero mismatches at all positions.
+- GPU greedy IDs matched CPU greedy IDs exactly at all 12 positions.
+- CPU incremental K/V recurrence matched the full-prefix CPU reference at all 12 positions with exact zero absolute/relative error and zero mismatches.
+- Persistent per-layer cache footprint was 12,288 bytes/layer and 24,576 bytes total; each layer cache updated once per token.
+- GPU logit maximum absolute error was 2.38419e-7 at its worst reported step.
+- Pipeline/buffer setup: 100 ms; total GPU-step wall: 39 ms; median GPU-step wall: 3 ms.
+- Created device limits: maxBufferSize 256 MiB; maxStorageBufferBindingSize 128 MiB; maxComputeInvocationsPerWorkgroup 256.
+
+The continuation IDs were all 204. This is only the deterministic synthetic-weight test fixture and is not evidence of natural language generation. No trained checkpoint was loaded, no full Transformer gradient/Adam path was exercised, and no corpus or private Trial Zero data was used.
+
+CI run #174 / 50626397617 passed the JavaScript/module checks, CPU cache-vs-full-prefix tests, decoder reference tests, Python regression tests and tokenizer smoke test. CI does not execute Safari WGSL; only the user-run report above confirms the GPU cache path on iPhone.
+
+Decision: full two-block forward + token-by-token GPU inference with persistent K/V cache are now device-verified in the Safari preview context. Next architecture gate is a versioned Python-checkpoint-to-browser tensor bridge and imported-weight CPU/GPU parity. Require checksum-verified tensor names/shapes/layout/dtype, config/tokenizer identity, and tied embedding validation. A synthetic or random checkpoint may validate plumbing but must not be represented as a trained Japanese model.
+
+Not yet verified: imported/trained checkpoint inference, Japanese response quality, full Transformer backward/Adam on iPhone, long-context throughput, sustained heat/battery, background suspension, memory headroom, and installed production-PWA origin compatibility.
