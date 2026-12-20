@@ -28,8 +28,10 @@ jobs:
           node --check zerochi-mobile-lab/webgpu-probe-worker.js
           node --check zerochi-mobile-lab/tokenizer.js
           node --check zerochi-mobile-lab/decoder-forward.js
+          node --check zerochi-mobile-lab/kv-cache-decode.js
           node --check zerochi-mobile-lab/tests/tokenizer.test.cjs
           node --check zerochi-mobile-lab/tests/decoder-forward.test.cjs
+          node --check zerochi-mobile-lab/tests/kv-cache-decode.test.cjs
       - name: Check inline browser script syntax
         run: |
           node <<'NODE'
@@ -39,7 +41,8 @@ jobs:
             'zerochi-mobile-lab/webgpu-compute-test.html',
             'zerochi-mobile-lab/webgpu-matrix-benchmark.html',
             'zerochi-mobile-lab/device-capability-survey.html',
-            'zerochi-mobile-lab/decoder-forward-test.html'
+            'zerochi-mobile-lab/decoder-forward-test.html',
+            'zerochi-mobile-lab/kv-cache-test.html'
           ]) {
             const html = fs.readFileSync(file, 'utf8');
             const open = html.indexOf('<script>');
@@ -52,6 +55,7 @@ jobs:
           node --check /tmp/index.html.js
           node --check /tmp/webgpu-compute-test.html.js
           node --check /tmp/decoder-forward-test.html.js
+          node --check /tmp/kv-cache-test.html.js
       - name: Check mobile spec and dialogue engine syntax
         run: |
           node --check zerochi-mobile-lab/spec-core.js
@@ -69,6 +73,9 @@ jobs:
       - name: Test complete decoder CPU reference and causality
         working-directory: zerochi-mobile-lab
         run: node --test tests/decoder-forward.test.cjs
+      - name: Test incremental K/V cache reference and causal parity
+        working-directory: zerochi-mobile-lab
+        run: node --test tests/kv-cache-decode.test.cjs
       - name: Compile Python reference implementation
         run: python -m py_compile zerochi-from-scratch/tokenizer.py zerochi-from-scratch/model.py zerochi-from-scratch/train.py zerochi-from-scratch/finetune.py zerochi-from-scratch/generate.py zerochi-from-scratch/chat.py zerochi-from-scratch/prepare_chat_data.py zerochi-from-scratch/prepare_oasst1_ja.py zerochi-from-scratch/eval_chat.py
       - name: Install CPU PyTorch for model and data integrity tests
