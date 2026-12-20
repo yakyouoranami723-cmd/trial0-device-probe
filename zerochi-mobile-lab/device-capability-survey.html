@@ -54,6 +54,45 @@ footer{color:#8ba6ae;font-size:11px;padding:12px 2px}
 <footer>Zerochi isolated experiment · No production PWA files, identities, memories, keys, or model cache are accessed.</footer>
 </main>
 <!-- tokenizer.js is loaded on demand after the Run button is pressed. -->
+<!-- Minimal boot probe: runs independently before the large diagnostic script. -->
+<script>
+(function(){
+  var status=document.getElementById("status");
+  var run=document.getElementById("run");
+  window.__zerochiSurveyMainReady=false;
+  window.__zerochiSurveyBootError=null;
+  function showError(label,detail){
+    var message=label+": "+String(detail||"unknown error");
+    window.__zerochiSurveyBootError=message;
+    if(status){
+      status.textContent="JavaScriptエラー検出： "+message;
+      status.className="status fail";
+    }
+  }
+  window.addEventListener("error",function(event){
+    showError("script error",event.message||event.filename||"inline script failed");
+  },true);
+  window.addEventListener("unhandledrejection",function(event){
+    var reason=event.reason;
+    showError("unhandled rejection",reason&&reason.message?reason.message:reason);
+  });
+  if(status){
+    status.textContent="JavaScript基礎起動OK：検査本体の初期化を確認中…";
+    status.className="status pass";
+  }
+  if(run){
+    run.addEventListener("click",function(){
+      if(window.__zerochiSurveyMainReady!==true){
+        if(status){
+          status.textContent=window.__zerochiSurveyBootError||
+            "基礎JavaScriptは動作。本体の実行処理が登録されていません。スクリプト構文または初期化を確認してください。";
+          status.className="status fail";
+        }
+      }
+    });
+  }
+})();
+</script>
 <script>
 "use strict";
 
@@ -1766,6 +1805,7 @@ copyButton.addEventListener("click",async()=>{
   try{await navigator.clipboard.writeText(lastJson);statusNode.textContent="JSONをコピーしたよ。";}
   catch(e){statusNode.textContent="自動コピー不可。結果欄を長押ししてコピーしてね。";}
 });
+window.__zerochiSurveyMainReady=true;
 statusNode.textContent="JavaScript起動OK：実行ボタンを押せます";
 </script>
 </body>
