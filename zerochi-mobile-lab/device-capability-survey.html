@@ -1373,10 +1373,9 @@ async function runTransformerBlockForward(device){
   const x=scaleArray(makeData(sequence*width,3101),0.5);
   const qkvW=scaleArray(makeData(width*3*width,3102),0.035),qkvB=scaleArray(makeData(3*width,3103),0.01);
   const attnW=scaleArray(makeData(width*width,3104),0.035),attnB=scaleArray(makeData(width,3105),0.01);
-  const ln1G=new Float32Array(width),ln1B=scaleArray(makeData(width,3106),0.01);
-  const ln2G=new Float32Array(width),ln2B=scaleArray(makeData(width,3107),0.01);
-  const ln1GammaNoise=makeData(width,3108),ln2GammaNoise=makeData(width,3109);
-  for(let i=0;i<width;i++){ln1G[i]=1+ln1GammaNoise[i]*0.01;ln2G[i]=1+ln2GammaNoise[i]*0.01;}
+  const ln1G=new Float32Array(width),ln1B=new Float32Array(width);
+  const ln2G=new Float32Array(width),ln2B=new Float32Array(width);
+  ln1G.fill(1);ln2G.fill(1);
   const ffnUpW=scaleArray(makeData(width*hidden,3110),0.025),ffnUpB=scaleArray(makeData(hidden,3111),0.01);
   const ffnDownW=scaleArray(makeData(hidden*width,3112),0.025),ffnDownB=scaleArray(makeData(width,3113),0.01);
 
