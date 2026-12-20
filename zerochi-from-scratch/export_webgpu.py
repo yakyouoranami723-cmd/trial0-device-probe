@@ -77,9 +77,15 @@ def build_package(checkpoint: dict[str, Any], tokenizer_payload: dict[str, Any])
     if tokenizer.vocab_size != int(tokenizer_payload.get("vocab_size", -1)) or tokenizer.vocab_size != config.vocab_size:
         raise ValueError("Tokenizer and model vocabulary sizes do not match")
 
+    incoming_state = checkpoint["model_state"]
+    if "token_embedding.weight" not in incoming_state or "output_head.weight" not in incoming_state:
+        raise ValueError("Checkpoint is missing the tied input/output embedding tensors")
+    if not torch.equal(incoming_state["token_embedding.weight"], incoming_state["output_head.weight"]):
+        raise ValueError("Checkpoint input/output embedding tensors are not tied identically")
+
     model = ZerochiGPT(config)
     try:
-        model.load_state_dict(checkpoint["model_state"], strict=True)
+        model.load_state_dict(incoming_state, strict=True)
     except Exception as exc:
         raise ValueError(f"Checkpoint state does not match ZerochiGPT: {exc}") from exc
     state = model.state_dict()
@@ -98,6 +104,8 @@ def build_package(checkpoint: dict[str, Any], tokenizer_payload: dict[str, Any])
                 raise ValueError(f"Expected matrix tensor: {source_name}")
             value = value.transpose(0, 1)
         value = value.contiguous()
+        if not torch.isfinite(value).all().item():
+            raise ValueError(f"Non-finite values found in {export_name}")
         raw = value.numpy().astype("<f4", copy=False).tobytes(order="C")
         tensors[export_name] = {
             "shape": list(value.shape),
