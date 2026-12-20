@@ -42,9 +42,13 @@ jobs:
         run: |
           node --check zerochi-mobile-lab/spec-core.js
           node --check zerochi-mobile-lab/dialogue-engine.js
-      - name: Test mobile specification and dialogue engine
+          node --check zerochi-mobile-lab/conversation-orchestrator.js
+      - name: Test legacy deterministic dialogue fixture
         working-directory: zerochi-mobile-lab
         run: node tests/dialogue-engine.test.cjs
+      - name: Test model-driven conversation orchestrator
+        working-directory: zerochi-mobile-lab
+        run: node tests/conversation-orchestrator.test.cjs
       - name: Compile Python reference implementation
         run: python -m py_compile zerochi-from-scratch/tokenizer.py zerochi-from-scratch/model.py zerochi-from-scratch/train.py zerochi-from-scratch/finetune.py zerochi-from-scratch/generate.py zerochi-from-scratch/chat.py
       - name: Smoke-test byte-BPE tokenizer
