@@ -331,8 +331,11 @@ self.onmessage = async event => {
   const message = event.data || {};
   try {
     if (message.type === "prepare") {
-      const lines = String(message.text || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const sourceText = String(message.text || "");
+      if (Array.from(sourceText).length > 20000) throw new Error("学習テキストが長すぎます。初回試験では20,000文字以内にしてください。");
+      const lines = sourceText.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (lines.length < 4) throw new Error("学習用の行を4行以上用意してください。");
+      if (lines.length > 400) throw new Error("学習行が多すぎます。初回試験では400行以内にしてください。");
       const shuffled = lines.slice();
       for (let i = shuffled.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
