@@ -419,3 +419,30 @@ Default device run: 12 total token positions, first 6 supplied prompt IDs and 6 
 A source/CPU regression check initially caught that the new CPU cached reference used a GELU erf approximation without the required 1/sqrt(2) input scaling. This was corrected to match the already-verified full decoder reference. The test was expanded to compare all intermediate stages so future mismatches identify the exact layer/operator. GPU WGSL has not yet been run on iPhone for this new KV path.
 
 Next required user-side action: open `kv-cache-test.html` on the iPhone Safari preview origin, run once, and return the JSON. Success gates: `passed=true`, `cpuCachedVsFullPrefix.passed=true`, 12 step entries, all `logitsParity.passed=true`, and all `greedyTokenMatch=true`. This is still deterministic synthetic input/weights and not trained-model quality, backpropagation/Adam, long-context speed, or production PWA validation.
+
+
+## Actual iPhone result: autoregressive GPU decoding with persistent per-layer KV cache passed (2026-12-20)
+
+User-run report timestamp: 2026-12-20T12:41:44.502Z (21:41:44 JST). Device context: iPhone / iOS 18_7 / Safari 26.6, secure context, Safari tab on the separate rawcdn.githack preview origin (standalone=false), visible page, hardwareConcurrency=4. Apple GPU adapter. This is not the installed Trial Zero PWA or production origin.
+
+The complete two-layer synthetic decoder completed token-by-token greedy generation with persistent GPU K/V caches:
+- Sequence=12, prompt length=6, generated continuation length=6; width=96, heads=4, FFN hidden=384, vocabulary=384, layers=2, max sequence=16.
+- 12/12 GPU token steps completed. Every step's full vocabulary logits passed comparison with a fresh full-prefix CPU forward; zero mismatches at every step.
+- GPU and CPU greedy next-token IDs matched exactly at all 12 positions.
+- Maximum observed GPU-vs-CPU logits absolute error was 2.38419e-7 (step 11); all comparisons passed the 0.005 absolute / relative tolerance.
+- Independent CPU incremental K/V recurrence matched a fresh full-prefix CPU forward at all 12 positions with max absolute error=0, max relative error=0, and zero mismatches.
+- Two layer-local caches used 12,288 bytes per layer, 24,576 bytes total, and were updated once per token.
+- Timings: pipeline/buffer setup 100 ms; total GPU-step wall time 39 ms; median per-step wall time 3 ms.
+- Device limits: maxBufferSize 256 MiB; maxStorageBufferBindingSize 128 MiB; maxComputeInvocationsPerWorkgroup 256.
+
+The generated continuation IDs were [204, 204, 204, 204, 204, 204]. This is expected to be treated as a synthetic-weight fixture output, not a language-quality result. No trained checkpoint was loaded, no training/backpropagation/Adam was run, and no external corpus or private Trial Zero history was used.
+
+GitHub Actions run #174 / 50626397617 completed successfully on the branch, including K/V-cache CPU parity and causal tests, full-decoder reference tests, JavaScript syntax checks, Python compilation/regression tests and tokenizer smoke test. The CI run does not execute Safari WGSL; the above user-run iPhone report is the device evidence for the GPU cache path.
+
+### Updated interpretation and next gate
+
+The iPhone Safari preview context has now passed (1) full two-block decoder forward/logits, and (2) six-token autoregressive greedy continuation using persistent per-layer K/V caches. The core inference execution route is no longer only a collection of isolated primitives: its full synthetic forward and incremental cache recurrence have both run on-device and matched independent CPU references.
+
+The next useful implementation milestone is an explicit, versioned checkpoint bridge from the existing Python ZerochiGPT training pipeline to browser-side typed-array weights, followed by a real parameter import test. The bridge must preserve tensor names, shapes, row-major layout, tokenizer manifest identity, model configuration, tied token/output embedding semantics, dtype, and checksums. First validate Python export/import round trips and CPU logits parity; then exercise those imported weights in the iPhone WebGPU forward/KV path. A randomly initialized or synthetic training checkpoint can test serialization and tensor-layout plumbing only; it must not be described as useful Japanese training. No real language corpus has yet been incorporated into model weights.
+
+Still separate/unverified: trained-model Japanese quality, full Transformer backward/Adam on iPhone, long-context and sustained performance, memory headroom, thermal/battery behavior, OS background suspension, and installed production-PWA origin compatibility.
