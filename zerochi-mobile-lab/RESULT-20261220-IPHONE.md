@@ -78,3 +78,8 @@ Increasing the number of steps alone is not a rational fix: with this dataset an
 For the intended product, smartphone execution is the primary requirement. The development pipeline must not require Colab or a Chromebook. Other devices can be used as optional source editors or references, but they do not count as target-device validation.
 
 The current preview is a separate origin from the production Trial Zero PWA. Its IndexedDB checkpoint is not part of the existing app. Do not merge the lab into main or change the production Pages source merely to continue this experiment.
+
+
+## Follow-up code correction after the run
+
+The log included one zero-character generation. The generation sampler was inspected and found to allow PAD and UNK control IDs to be sampled as if they were output characters. The sampler was corrected to mask PAD and UNK before greedy or stochastic selection. This can prevent those control IDs from causing immediate empty output; it does not improve Japanese language competence. The BOS token still acts as the end-of-example marker.
