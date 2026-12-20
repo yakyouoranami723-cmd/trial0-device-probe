@@ -189,3 +189,17 @@ Added eval_chat.py:
 - Added prompt-construction tests for role/history formatting and context-window trimming.
 
 The pipeline now has distinct stages: corpus/source validation -> tree reconstruction -> train/validation/test grouping -> tokenizer fit on pretraining train documents only -> pretraining -> assistant-only SFT with separate train/validation files -> final held-out evaluation. No source dataset or private history has been trained yet.
+
+
+## WebGPU diagnostic display correction (2026-12-20)
+
+The first Safari preview URL was not verified end-to-end. The page source itself was valid HTML, but GitHub's normal raw-file endpoint serves HTML as text/plain; a browser then shows source text instead of rendering the page. This is a delivery/MIME problem, not a GPU failure.
+
+The diagnostic page has therefore been simplified:
+- The visible title, explanation, button, and result area render without relying on JavaScript or WebGPU.
+- The GPU probe runs directly on the Safari main thread rather than requiring a separate DedicatedWorker script. This isolates basic GPU compute from WorkerNavigator.gpu support.
+- The page is a single self-contained HTML file with inline WGSL and no external dependencies.
+- If WebGPU is unavailable or a shader fails, the page remains visible and prints the exact environment/error information instead of appearing blank.
+- The separate DedicatedWorker probe remains available as a later secondary experiment.
+
+The page's display and WebGPU compute still require real Safari validation. The next user action is just to open the corrected rendered-HTML preview and check that the static screen appears before pressing the GPU test button.
