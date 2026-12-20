@@ -202,7 +202,7 @@ The diagnostic page has therefore been simplified:
 - If WebGPU is unavailable or a shader fails, the page remains visible and prints the exact environment/error information instead of appearing blank.
 - The separate DedicatedWorker probe remains available as a later secondary experiment.
 
-The page's display and WebGPU compute still require real Safari validation. The next user action is just to open the corrected rendered-HTML preview and check that the static screen appears before pressing the GPU test button.
+The corrected page's static display and main-thread WebGPU matrix computation have now both been verified by the user on iPhone Safari. The separate DedicatedWorker experiment remains unverified.
 
 
 ## Actual iPhone Safari WebGPU compute result (2026-12-20)
