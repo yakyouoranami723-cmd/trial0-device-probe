@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10191f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Zerochi WebGPU Compute Probe</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1218;--panel:#14232c;--line:#35525e;--text:#edf6f6;--muted:#a9c0c5;--accent:#8cddc5;--good:#9ae0bd;--warn:#f2ce8b;--bad:#ffb2bb}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:radial-gradient(ellipse at top,#183541 0,#0b1218 58%);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px)}
+main{max-width:720px;margin:0 auto}
+header{padding:8px 0 14px}
+.eyebrow{color:var(--accent);font-size:10px;letter-spacing:.15em;font-weight:800}
+h1{font-size:23px;margin:4px 0 8px}
+h2{font-size:16px;margin:0 0 8px}
+p{margin:8px 0}
+.panel{background:rgba(20,35,44,.96);border:1px solid var(--line);border-radius:15px;padding:14px;margin:11px 0}
+.notice{border-color:#806e48;background:#2a281f}
+.muted{color:var(--muted);font-size:12px}
+button{appearance:none;width:100%;min-height:50px;border:1px solid #66bca5;background:#176a59;color:#fff;border-radius:12px;padding:12px;font:700 15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;touch-action:manipulation}
+button:disabled{opacity:.45}
+.status{min-height:26px;color:var(--warn);overflow-wrap:anywhere}
+pre{background:#08171d;border:1px solid #29434e;border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,SFMono-Regular,monospace;min-height:80px}
+.pass{color:var(--good)}.fail{color:var(--bad)}
+footer{color:#8ba6ae;font-size:11px;padding:12px 2px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="eyebrow">ZEROCHI · DEVICE RESEARCH</div>
+<h1>WebGPU 実計算テスト</h1>
+<p class="muted">iPhone Safari / ホーム画面PWAで、GPUが実際に計算できるかを確認する独立した診断ページ。</p>
+</header>
+<section class="panel notice">
+<strong>これはAIモデルではないよ。</strong>
+<p class="muted">2×3行列と3×2行列の積をWGSL計算シェーダーでGPUに計算させ、CPUの結果と照合する。モデルのダウンロード、学習、保存、Trial Zero本体のデータ変更は行わない。</p>
+</section>
+<section class="panel">
+<h2>テスト</h2>
+<p class="muted">ボタンを押すとDedicated Web Worker内でWebGPU adapterを取得し、WGSLコンパイル・計算実行・結果の読み戻しまで行う。</p>
+<button id="run" type="button">GPU実計算を実行</button>
+<div id="status" class="status" aria-live="polite">未実行</div>
+</section>
+<section class="panel">
+<h2>結果</h2>
+<pre id="result">ここに診断結果が表示される。</pre>
+</section>
+<section class="panel">
+<h2>成功条件</h2>
+<p class="muted">期待値 [58, 64, 139, 154] とGPU計算結果が一致し、最大絶対誤差が0.0001未満なら成功。成功してもTransformer全体の学習性能を保証するものではない。</p>
+</section>
+<footer>Zerochi isolated experiment · No production PWA files or storage are touched.</footer>
+</main>
+<script>
+"use strict";
+const runButton = document.getElementById("run");
+const statusNode = document.getElementById("status");
+const resultNode = document.getElementById("result");
+let worker = null;
+
+function stopWorker() {
+  if (worker) {
+    worker.terminate();
+    worker = null;
+  }
+}
+
+runButton.addEventListener("click", () => {
+  stopWorker();
+  runButton.disabled = true;
+  statusNode.textContent = "WorkerとGPUを初期化中…";
+  statusNode.className = "status";
+  resultNode.textContent = "計算中…";
+
+  try {
+    worker = new Worker("./webgpu-probe-worker.js");
+  } catch (error) {
+    runButton.disabled = false;
+    statusNode.textContent = "Workerを開始できませんでした";
+    statusNode.className = "status fail";
+    resultNode.textContent = String(error && error.message ? error.message : error);
+    return;
+  }
+
+  worker.onmessage = event => {
+    const message = event.data || {};
+    if (message.type === "device-lost") {
+      statusNode.textContent = "GPU device lost: " + message.reason;
+      statusNode.className = "status fail";
+      return;
+    }
+    if (message.type === "result") {
+      const result = message.result;
+      statusNode.textContent = result.passed
+        ? "成功：GPU計算結果がCPUの期待値と一致"
+        : "失敗：GPUとCPUの結果が一致しない";
+      statusNode.className = result.passed ? "status pass" : "status fail";
+      resultNode.textContent = JSON.stringify(result, null, 2);
+      runButton.disabled = false;
+      stopWorker();
+      return;
+    }
+    if (message.type === "error") {
+      statusNode.textContent = "GPUテスト失敗";
+      statusNode.className = "status fail";
+      resultNode.textContent = JSON.stringify({
+        message: message.message,
+        stack: message.stack
+      }, null, 2);
+      runButton.disabled = false;
+      stopWorker();
+    }
+  };
+
+  worker.onerror = event => {
+    statusNode.textContent = "Worker実行エラー";
+    statusNode.className = "status fail";
+    resultNode.textContent = event.message || "不明なWorkerエラー";
+    runButton.disabled = false;
+    stopWorker();
+  };
+
+  worker.postMessage({ type: "run" });
+});
+</script>
+</body>
+</html>
