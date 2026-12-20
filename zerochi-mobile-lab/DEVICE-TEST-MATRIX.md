@@ -48,7 +48,7 @@ Use `zerochi-mobile-lab/device-capability-survey.html`. It is now implemented as
 - One-head attention score: [64,24] × [24,64].
 - Scale case: [256,256] × [256,256].
 - Compare workgroup sizes 4×4, 8×8, 16×16 when within device limits; include a tiled shared-memory candidate when supported.
-- One warm-up and repeated measured dispatches; report queue-completion wall time separately from setup, upload, readback, and CPU reference. It is not a pure GPU-core timer.
+- Matrix kernels use one warm-up and three measured batches of 32 dispatches each; report the median batch wall time, sample values and estimated time per dispatch. This improves timer resolution but still includes browser/queue overhead; it is not a pure GPU-core timer.
 - Check each GPU output against deterministic CPU reference with absolute and relative error and mismatch count.
 
 ### D. Transformer primitives
@@ -58,9 +58,11 @@ Use `zerochi-mobile-lab/device-capability-survey.html`. It is now implemented as
 - LayerNorm (the current Python reference uses it) and RMSNorm (a candidate alternative).
 - Causal self-attention forward on a small deterministic single-head fixture.
 - FP16 storage/input matmul with FP32 accumulation and numerical comparison, only when shader-f16 is available and enabled. This does not benchmark general FP16 ALU throughput.
+- A complete single TransformerBlock forward test at sequence 64 / width 96 / 4 heads / head dimension 24 / FFN width 384, including LayerNorm, QKV, causal multi-head attention, attention projection, residuals, FFN up, GELU and FFN down. Every intermediate is compared against a CPU reference.
 - A one-step tiny linear-layer training path computes forward output, MSE gradient, weight/bias gradients and SGD update on GPU, and compares each against CPU reference.
-- A packed signed-INT8 matrix kernel reports kernel parity, quantization error versus FP32 and theoretical input-weight size reduction.
-- These are primitive/feasibility tests, not proof that a complete decoder or Transformer backward pass has been ported. There is no complete multi-head, multi-layer Transformer forward/backward test in this survey.
+- A packed signed-INT8 matrix kernel reports kernel parity, quantization error versus FP32 and theoretical input-weight size reduction. A separate kernel exercises the WGSL packed dot4I8 feature when advertised.
+- FP16 reports kernel parity against CPU using FP16-rounded inputs and quantization error against original FP32 inputs.
+- These are primitive/one-block feasibility tests, not proof that a complete multi-layer decoder, Transformer backward pass, or Adam optimizer has been ported.
 
 ### E. Training feasibility
 - One tiny linear layer's forward, MSE-derived gradient, weight/bias gradients, and SGD update on GPU, compared against CPU reference.
@@ -133,3 +135,13 @@ The following tests were added after the first matrix draft. They are included i
 - Full Japanese conversational quality, factuality, multi-turn instruction following, or contamination/memorization testing. These require a trained model and held-out reviewed conversations.
 
 These are deliberately kept as separate later gates because a short safe diagnostic cannot honestly simulate the OS lifecycle or establish language quality.
+
+
+## 8. Latest additions after the first iPhone survey run
+
+- The first returned run exposed a WGSL compile error in the tiny GPU training step because the identifier target is a WGSL reserved word. The buffer variable was renamed to targetData; this source-level diagnosis needs a fresh iPhone run to confirm the full step.
+- The IndexedDB read path now waits for the readonly transaction complete event before closing the connection and requesting deletion. The test records successful write/read/checksum separately from any cleanup block rather than classifying the data test as failed solely because deletion is blocked. A per-run unique database name and versionchange close handler are used.
+- The GPU matrix benchmark now runs 32 dispatches in each of three measured batches and reports all samples plus the median. CPU reference remains a single-run timing in this suite; do not treat the CPU/GPU ratio as a final performance verdict.
+- Gzip tests now use repeated text, synthetic FP32-like weight bytes and synthetic INT8-like weight bytes. The earlier highly compressible repeated-string ratio must not be used as an estimate for model weight compression.
+- INT8 includes an additional dot4I8Packed path when the WGSL language extension is available. The earlier user report showed the extension advertised, but this new kernel still requires a fresh device run.
+- One full single-block forward parity test is added for sequence 64 and the current reference shape. It is a single TransformerBlock in evaluation mode, not multi-layer full-model inference or backpropagation.
