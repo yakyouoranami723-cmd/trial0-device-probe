@@ -3,7 +3,7 @@
 Updated: 2026-12-20
 Branch: zerochi-from-scratch-foundation-v0.1
 Base: main
-Status: iPhone-first source code committed; Safari main-thread WebGPU compute passed on the user's iPhone. Next gate: larger-kernel benchmarks and tensor-operation numerical parity.
+Status: iPhone-first research branch; main-thread WebGPU compute has passed on the user's iPhone. A consolidated one-run device survey now covers tokenizer/runtime, WebGPU kernels, quantization, tiny GPU training step, Worker GPU, WASM and storage tests. The integrated survey still requires one actual iPhone run.
 
 ## Work completed
 
@@ -34,15 +34,31 @@ The mobile model is deliberately a small character-level MLP, not a Transformer 
 
 A falling training loss is not evidence of natural conversation. After the mobile runtime passes, the next work is a minimal causal Transformer and a carefully reviewed Japanese corpus.
 
-## What has not yet been verified
+## What has been verified and what remains
 
-- The mobile page has not yet run on the user's iPhone.
-- No real device timing, memory, heat, battery or background-suspension measurements exist yet.
-- Worker/IndexedDB behavior, checkpoint restoration and WebGPU detection need actual iPhone results.
-- The initial mobile prototype uses CPU JavaScript; WebGPU is detected but not used.
-- No trained checkpoint has been produced on the user's device.
-- No ONNX export or production integration has been completed.
-- No code has been merged into main, and no production Pages setting has been changed.
+Verified on the user's iPhone:
+- The tiny CPU JavaScript MLP performed two 400-step training runs, generated sample text, saved a checkpoint to the isolated lab IndexedDB and restored it after reload.
+- The main-thread Safari WebGPU WGSL 2×3 × 3×2 compute probe passed with exact GPU readback and max absolute error 0.
+
+Verified in GitHub Actions / Node tests only:
+- Python from-scratch Transformer forward/loss/backward and generation-shape tests.
+- Python byte-BPE round trips and training/data integrity gates.
+- Browser byte-BPE port's Japanese round trips, manifest handling and chat target masking.
+- Exact browser/Python tokenizer merge and token-ID parity on the same deterministic fixture.
+- Existing conversation/specification/orchestrator tests and JavaScript syntax checks.
+
+Still not verified on the user's iPhone:
+- The new consolidated device-capability-survey.html has not yet been run.
+- Larger model-shaped WebGPU kernels, workgroup comparisons, tiled matmul, FP16, packed INT8 and timestamp-query execution.
+- DedicatedWorker WebGPU support and message/runtime behavior.
+- WebGPU GELU, softmax, LayerNorm/RMSNorm, embedding gather, causal attention, and the tiny end-to-end linear-layer training step.
+- GPU buffer upload/readback throughput; browser tokenizer throughput; WASM SIMD; CompressionStream and transfer tests; temporary test-origin IndexedDB/Cache Storage behavior.
+- Full Transformer forward/backward parity, Adam updates, actual model training/inference, sustained performance, memory pressure, heat, battery, and OS background suspension.
+- Useful Japanese dialogue quality, multi-turn continuity, factuality, and held-out conversation evaluation.
+
+The 19,756-parameter CPU MLP remains a pipeline smoke test and is not a conversational model. The current Python Transformer remains a reference implementation, not an iPhone model runtime. No external corpus has been ingested into weights and no private Trial Zero chat history has been used.
+
+No ONNX export or production integration has been completed. No code has been merged into main, and no production Pages setting has been changed.
 
 ## Safe deployment constraint
 
@@ -249,3 +265,27 @@ Each shape uses deterministic generated inputs, two warm-up dispatches, five mea
 Important timing caveat: GPU timings measure queue submission through `onSubmittedWorkDone`; they include browser/queue overhead and exclude readback and CPU reference time. They are not pure GPU-core timings. The page does not load model weights or run a Transformer, training, or inference.
 
 GitHub Actions run 99 passed on commit 4ef84c55ed01f441fbf317eecfb349962da9be14 (2026-12-20): all browser script syntax checks, existing mobile/spec/orchestrator checks, Python compilation, 29 Python regression tests, and tokenizer smoke test succeeded. This is code/CI validation only; the benchmark still requires a real iPhone Safari run.
+
+
+## Consolidated iPhone survey and browser tokenizer (2026-12-20)
+
+Added `zerochi-mobile-lab/device-capability-survey.html` as the one-run iPhone feasibility suite. It is designed to return one copyable JSON report and isolate individual failures rather than requiring a separate page and device run for every capability.
+
+Supporting additions:
+- `zerochi-mobile-lab/tokenizer.js`: browser byte-level BPE port using the same base byte IDs, special-token IDs and merge procedure as the Python research tokenizer. It supports training, encode/decode, chat role masking, and manifest serialization.
+- `zerochi-mobile-lab/tests/tokenizer.test.cjs`: browser tokenizer round-trip, deterministic merges, manifest, role-mask and invalid-input tests.
+- `zerochi-mobile-lab/tests/tokenizer-parity.test.cjs`: spawns the Python reference tokenizer and requires exact merge-list and token-ID parity with the browser port on the same Japanese fixture.
+- `zerochi-mobile-lab/DEVICE-TEST-MATRIX.md`: evidence ledger, architecture decision gates and explicit boundaries between automated, device-only and manual tests.
+
+The integrated survey checks:
+- iPhone/Safari runtime facts, secure context, PWA display context, Worker/storage/stream APIs, storage estimates and SharedArrayBuffer/isolation status.
+- Browser BPE token efficiency/performance on deterministic synthetic Japanese text, exact round-trip and manifest/chat-mask checks.
+- WebAssembly scalar and SIMD operations; CompressionStream gzip round-trip; transferable ArrayBuffer behavior.
+- Temporary IndexedDB checksum and Cache Storage round-trip with cleanup; no storage-persistence request.
+- WebGPU main-thread adapter/features/limits, bounded buffer allocation and upload/readback, five Transformer-shaped matrix operations across supported workgroup sizes, tiled matrix multiply, GELU, softmax, LayerNorm/RMSNorm, embedding gather, small causal attention, FP16 when supported, packed INT8, optional timestamp queries.
+- A tiny GPU linear layer training step with forward, MSE gradient, parameter gradients and SGD update, each compared to a CPU reference.
+- Existing DedicatedWorker GPU compute probe and model/optimizer memory estimates.
+
+The suite intentionally does not claim a complete Transformer layer, multi-head multi-layer backward pass, Adam, trained model inference or conversational quality. Those remain later gates. It cannot reliably measure actual iPhone temperature, battery consumption, app RAM or force OS background suspension; those require separate long-duration/manual device checks.
+
+The suite is a separate preview origin. It must not be installed as a new PWA or confused with the production Trial Zero origin. Temporary test-origin storage is separate, and production identity, Service Worker, database, encryption keys, model caches and memories remain untouched.
