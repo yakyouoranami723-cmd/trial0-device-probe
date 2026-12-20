@@ -177,3 +177,15 @@ External source review:
 - The Multi-Relational Multi-Party Chat Corpus is now marked HOLD: its Hugging Face card says CC-BY-SA-4.0 but its dataset loading script declares CC BY-ND 4.0. No training use until clarified. The source also prohibits speaker identification and impersonation; personality/persona/demographic data is excluded from the project plan.
 
 The data adapters and split guards are source-code tested only; no external corpus has been inserted into model weights. The OpenAssistant file has not yet been downloaded or ingested.
+
+
+## Held-out conversation evaluation stage (2026-12-20)
+
+Added eval_chat.py:
+- Loads only from-scratch checkpoints, validates the tokenizer/model vocabulary match, and reads test.jsonl only when each row explicitly carries split=test and approved provenance metadata.
+- Calculates assistant-target token NLL/perplexity on held-out windows, separately from training/validation metrics.
+- Generates replies after the user turns, preserves earlier context within the configured context window, and writes generated/reference pairs to a local JSONL file for manual review.
+- Does not perform gradients or update any weights; perplexity is explicitly not treated as a naturalness or dialogue-quality score.
+- Added prompt-construction tests for role/history formatting and context-window trimming.
+
+The pipeline now has distinct stages: corpus/source validation -> tree reconstruction -> train/validation/test grouping -> tokenizer fit on pretraining train documents only -> pretraining -> assistant-only SFT with separate train/validation files -> final held-out evaluation. No source dataset or private history has been trained yet.
