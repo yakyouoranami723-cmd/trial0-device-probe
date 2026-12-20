@@ -460,14 +460,14 @@ async function runTransferableBufferProbe(){
   return {status:passed?"passed":"failed",sourceAfterTransferBytes:source.byteLength,receivedPrefix:prefix};
 }
 function estimateModelMemory(){
-  function count(vocab,block,layers,heads,width){
+  function countParameters(vocab,block,layers,heads,width){
     const hidden=width*4;
     const embedding=vocab*width+block*width;
     const perLayer=
-      2*width*2 + // two LayerNorms: scale and bias
-      width*(3*width)+3*width + // QKV
-      width*width+width + // attention projection
-      width*hidden+hidden + hidden*width+width; // FFN up/down
+      2*width*2 +
+      width*(3*width)+3*width +
+      width*width+width +
+      width*hidden+hidden + hidden*width+width;
     const finalNorm=width*2;
     return Math.round(embedding+layers*perLayer+finalNorm);
   }
@@ -476,12 +476,35 @@ function estimateModelMemory(){
     {name:"small_scale",vocab:1024,block:128,layers:2,heads:4,width:128},
     {name:"medium_candidate",vocab:2048,block:128,layers:4,heads:6,width:192}
   ];
-  return configs.map(c=>{
-    const params=count(c.vocab,c.block,c.layers,c.heads,c.width);
-    return {...c,ffnWidth:c.width*4,parameterCount:params,
-      fp32WeightsBytes:params*4,fp32AdamTrainingCoreBytes:params*16,
-      fp16WeightsBytes:params*2,
-      note:"Adam core estimate includes FP32 weights, gradients, first moment and second moment; excludes activations, temporary buffers, allocator overhead and runtime copies."};
+  return configs.map(config=>{
+    const parameterCount=countParameters(config.vocab,config.block,config.layers,config.heads,config.width);
+    const inferenceBatch=1,trainingBatch=4;
+    function activationEstimate(batch,training){
+      const perLayerTokenElements=training?18:10;
+      const attentionElements=2*batch*config.heads*config.block*config.block;
+      const hiddenElements=batch*config.block*config.width*perLayerTokenElements;
+      const logitsElements=batch*config.block*config.vocab*(training?2:1);
+      return Math.round((config.layers*(hiddenElements+attentionElements)+logitsElements)*4);
+    }
+    const fp32WeightsBytes=parameterCount*4;
+    const fp32AdamTrainingCoreBytes=parameterCount*16;
+    const trainingActivationApproxBytes=activationEstimate(trainingBatch,true);
+    const inferenceActivationApproxBytes=activationEstimate(inferenceBatch,false);
+    return {
+      ...config,
+      ffnWidth:config.width*4,
+      parameterCount,
+      fp32WeightsBytes,
+      fp32CheckpointWeightsBytes:fp32WeightsBytes,
+      fp32AdamTrainingCoreBytes,
+      fp16WeightsBytes:parameterCount*2,
+      inferenceBatch,
+      inferenceActivationApproxBytes,
+      trainingBatch,
+      trainingActivationApproxBytes,
+      roughAdamPlusActivationBytes:fp32AdamTrainingCoreBytes+trainingActivationApproxBytes,
+      note:"Activation sizes are tensor-payload estimates (not peak live RAM). Training estimate assumes batch 4 and retained intermediate tensors; Adam core is FP32 weights + gradients + first/second moments. Excludes runtime copies, allocator overhead, temporary workspaces, browser memory and optimizer checkpoint metadata."
+    };
   });
 }
 
