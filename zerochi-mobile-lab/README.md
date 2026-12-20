@@ -122,3 +122,31 @@ The automated Node tests also cover topic corrections, ordinary opinion requests
 ## No-template response-generation rule
 
 The intended Zerochi conversation path must not be implemented as a growing bank of authored Japanese answer templates. Program code may handle permissions, routing hints, memory boundaries and structured state, but the language model must generate the actual answer from the user's full message and relevant dialogue history. A missing or failed model must be surfaced as a real failure, not hidden behind a canned fallback. This was added after the previous conversation.html incorrectly presented a rules/template fixture as the chat test.
+
+
+## Consolidated iPhone capability survey
+
+Use `device-capability-survey.html` for the next target-device run. It consolidates tests that were previously spread across separate pages into one run button and one copyable JSON report. The page loads the sibling `tokenizer.js` browser implementation and, for the DedicatedWorker GPU stage, the existing `webgpu-probe-worker.js`.
+
+The survey includes:
+- Browser/runtime facts, standalone display mode, secure context, Worker/storage/stream API availability and storage estimate.
+- Browser byte-BPE train/encode/decode timings, Japanese sample token counts, manifest restore and assistant-target mask check.
+- WebAssembly scalar and SIMD execution, compression round trip, transferable ArrayBuffer check.
+- Temporary IndexedDB and Cache Storage write/read/checksum/delete tests.
+- Main-thread WebGPU adapter features/limits, buffer allocation and transfer sizes, model-shaped matrix kernels under several workgroup sizes, tiled matrix candidate, GELU, stable softmax, LayerNorm/RMSNorm, embedding gather, small causal attention, FP16 (when supported), packed INT8, timestamp query (when supported), and a complete tiny linear-layer forward/gradient/SGD step.
+- DedicatedWorker WebGPU probe and rough parameter/weight/optimizer memory estimates.
+
+Everything uses deterministic synthetic inputs. The tests do not load model weights, external datasets, personal conversations or production Trial Zero storage. Temporary test-origin IndexedDB and Cache Storage entries are deleted after the test. The suite does not call `navigator.storage.persist()`.
+
+Open it over HTTPS in Safari on the target iPhone:
+https://rawcdn.githack.com/yakyouoranami723-cmd/trial0-device-probe/zerochi-from-scratch-foundation-v0.1/zerochi-mobile-lab/device-capability-survey.html
+
+Copy the final JSON report and retain it with the test date and whether the page was opened in a Safari tab or an installed web-app context. This third-party preview origin is not the production Trial Zero origin; do not add it to the Home Screen or enter private data.
+
+### What the survey does not establish
+
+It does not run the complete decoder-only Transformer, multi-head multi-layer backpropagation, Adam training, trained-model inference, or Japanese dialogue-quality evaluation. It is a capability and feasibility sweep used to choose which implementation paths deserve the next engineering effort. Background suspension, sustained thermal/battery behavior and production-origin PWA compatibility remain separate checks.
+
+### Runtime decision note
+
+A real WGSL compute shader has already passed on the user's iPhone Safari main thread with exact readback for the 2×3 by 3×2 matrix probe. This establishes basic WebGPU compute availability in that context, not ONNX Runtime Web's WebGPU execution provider. The current ONNX Runtime Web compatibility table lists WebAssembly CPU for iOS Safari but marks WebGPU as unsupported there; therefore direct WGSL and WASM/CPU are being tested as separate paths rather than treating them as interchangeable.
