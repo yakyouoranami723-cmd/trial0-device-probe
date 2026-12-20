@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>ゼロち・Decoder全体GPU検証</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101827;color:#edf3fb}
+*{box-sizing:border-box}
+body{margin:0;padding:22px 16px 40px;max-width:760px;margin-inline:auto;line-height:1.55}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 10px}
+h2{font-size:1rem;margin:24px 0 8px}
+p{color:#c7d2e2}
+.panel{background:#1b293a;border:1px solid #34465d;border-radius:14px;padding:15px;margin:14px 0}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.meta div{background:#132033;border-radius:9px;padding:10px;font-size:.88rem}
+.meta strong{display:block;color:#fff}
+button{width:100%;border:0;border-radius:12px;padding:15px 14px;font-weight:700;font-size:1rem;background:#78b8ff;color:#102033}
+button:disabled{opacity:.5}
+#status{font-weight:650;margin:12px 0 6px}
+#status.pass{color:#8ce1ac}
+#status.fail{color:#ff9d9d}
+#progress{height:8px;border-radius:10px;background:#34465d;overflow:hidden}
+#bar{height:100%;width:0;background:#78b8ff;transition:width .15s}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1220;border:1px solid #34465d;padding:12px;border-radius:10px;font-size:12px;max-height:55vh;overflow:auto}
+.small{font-size:.84rem;color:#aebed2}
+</style>
+</head>
+<body>
+<h1>ゼロち・Decoder全体 GPU検証</h1>
+<p>iPhone Safari上で、2層の自作DecoderをGPU実行し、全中間値・語彙Logits・次トークン候補をCPU参照実装と比較する。</p>
+<div class="panel">
+  <div class="meta">
+    <div><strong>系列長</strong>16 tokens</div>
+    <div><strong>Transformer層数</strong>2 blocks</div>
+    <div><strong>埋め込み幅</strong>96</div>
+    <div><strong>Attention heads</strong>4</div>
+    <div><strong>FFN幅</strong>384</div>
+    <div><strong>語彙数</strong>384</div>
+  </div>
+</div>
+<div class="panel">
+  <strong>検証する経路</strong>
+  <p class="small">Token + Position Embedding → Transformer Block 1 → Transformer Block 2 → Final LayerNorm → Tied Output Head → Vocabulary Logits → Argmax token IDs</p>
+  <p class="small">重み・入力は決定的な合成データ。既存モデル、外部API、ユーザーの会話、Trial Zero本体の保存領域は使わない。学習済みモデルの品質評価ではない。</p>
+</div>
+<button id="run" type="button">Decoder全体のGPU検証を実行</button>
+<div id="status" aria-live="polite">JavaScriptを初期化中…</div>
+<div id="progress"><div id="bar"></div></div>
+<p class="small" id="detail">結果はこのページ内だけで生成され、保存されない。</p>
+<h2>検証結果</h2>
+<pre id="result">まだ実行されていません。</pre>
+<script src="./decoder-forward.js"></script>
+<script>
+"use strict";
+const runButton=document.getElementById("run");
+const statusNode=document.getElementById("status");
+const detailNode=document.getElementById("detail");
+const resultNode=document.getElementById("result");
+const bar=document.getElementById("bar");
+const api=window.ZerochiDecoderForward;
+if(api&&typeof api.runFullDecoderForward==="function"){
+  statusNode.textContent="JavaScript起動OK：実行できます";
+}else{
+  statusNode.textContent="検証コードを読み込めませんでした";
+  statusNode.className="fail";
+  runButton.disabled=true;
+}
+runButton.addEventListener("click",async()=>{
+  runButton.disabled=true;
+  statusNode.className="";
+  statusNode.textContent="CPU参照値とGPUパイプラインを準備中…";
+  detailNode.textContent="GPUの各ステージを1つのコマンド列で実行しています。";
+  bar.style.width="5%";
+  resultNode.textContent="検証中…";
+  try{
+    const report=await api.runFullDecoderForward();
+    bar.style.width="100%";
+    resultNode.textContent=JSON.stringify(report,null,2);
+    if(report.status==="passed"&&report.passed===true){
+      statusNode.textContent="成功：Decoder全体のGPU出力がCPU参照と一致";
+      statusNode.className="pass";
+      detailNode.textContent="確認された中間段階："+report.stageCount+" / "+report.expectedStageCount+"。次トークンIDの不一致："+report.tokenIdMismatches+"。";
+    }else{
+      statusNode.textContent=report.status==="unsupported"?"この環境ではWebGPUを利用できません":"検証失敗：詳細を結果欄で確認してください";
+      statusNode.className="fail";
+      detailNode.textContent="取得できた診断情報は下に残しています。";
+    }
+  }catch(error){
+    statusNode.textContent="未処理エラーが発生しました";
+    statusNode.className="fail";
+    resultNode.textContent=JSON.stringify({status:"fatal_error",message:String(error&&error.message?error.message:error),stack:error&&error.stack?String(error.stack):null},null,2);
+    detailNode.textContent="GPU検証中のエラーです。ログをコピーして共有できます。";
+  }finally{
+    runButton.disabled=false;
+  }
+});
+</script>
+</body>
+</html>
