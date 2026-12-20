@@ -217,10 +217,13 @@
     }
 
     static fromJSON(payload) {
+      const specials = payload && payload.special_tokens;
+      const specialKeys = Object.keys(SPECIAL_TOKENS);
       if (!payload || payload.schema_version !== SCHEMA_VERSION ||
           payload.type !== "zerochi-byte-bpe" ||
           payload.base_vocab_size !== BASE_VOCAB_SIZE ||
-          JSON.stringify(payload.special_tokens) !== JSON.stringify(SPECIAL_TOKENS)) {
+          !specials || Object.keys(specials).length !== specialKeys.length ||
+          specialKeys.some(key => specials[key] !== SPECIAL_TOKENS[key])) {
         throw new Error("Unsupported or incompatible tokenizer manifest");
       }
       const tokenizer = new ByteBPETokenizer(payload.merges || []);
