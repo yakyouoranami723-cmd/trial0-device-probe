@@ -379,3 +379,10 @@ The diagnostic composes token+position embeddings, two pre-norm Transformer bloc
 Default test shape is sequence 16 / width 96 / 4 heads / FFN 384 / vocab 384 / 2 layers. All values are deterministic synthetic data. No trained model is imported; no weights are updated; no user conversations, corpus downloads or production Trial Zero storage are accessed.
 
 The actual iPhone run is the next user-side gate. Open the immutable page URL for the commit that contains this diagnostic, press the run button once, and return the final JSON report. On success, the next technical gate is incremental decoding plus KV-cache parity. Transformer backpropagation/Adam is deferred until the full forward path and cache behavior are stable. Production PWA compatibility, background execution, sustained heat/battery behavior, actual trained-model inference and Japanese conversation quality remain separate later gates.
+
+
+### Source and CPU regression validation for the full-decoder diagnostic
+
+GitHub Actions run #152 (ID 50625022152) completed successfully on 2026-12-20 for commit 5ff5f71fdfbe50bca515650c0b29d5e43fe7e5ee. It passed JavaScript syntax checks (including the new GPU module and test page inline script), the new decoder CPU reference/causality tests, existing conversation and tokenizer tests, Python compilation, the Python regression suite, and tokenizer smoke test. It did not compile/execute WebGPU shaders in iPhone Safari; the target-device run remains outstanding.
+
+The branch head after documentation updates is e204a53f74b0ba7dd60fc6637817c051f5b92440. Comparing it with main reports 186 commits ahead, zero behind; the 49 reported project files are additions on the isolated branch. Nothing has been merged into main or deployed to the production Trial Zero PWA.
