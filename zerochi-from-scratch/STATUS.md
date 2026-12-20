@@ -327,3 +327,39 @@ Confirmed:
 The only failing primitive was transformerBlockForward, with WGSL error unresolved identifier p. Inspection found the GELU shader used p.dims.x without declaring the uniform at binding 2, while dispatch already supplied pGelu there. Fixed by adding the uniform declaration on commit 36416f3b884b0c9c3e7827c71c00ed6b617aa780. All four JavaScript source files passed syntax parsing afterward, but the corrected WGSL shader still requires a fresh iPhone run.
 
 Next target-device gate: rerun the same consolidated survey once from the updated immutable preview URL, specifically confirm summary.transformerBlockForwardPassed === true and primitives.transformerBlockForward.status === "passed". Do not repeat prior individual primitive tests unless a regression occurs. After that, the next major device gate is multi-block decoder forward parity; later work is Transformer backward/Adam, end-to-end inference and sustained runtime behavior. Production PWA compatibility remains untested.
+
+
+## Corrected consolidated iPhone survey — single-block Transformer forward confirmed (2026-12-20)
+
+The user reran the immutable consolidated survey after the GELU WGSL uniform declaration fix. Report timestamp: 2026-12-20T12:21:32.602Z (21:21 JST). The run completed on iPhone / iOS 18_7 / Safari 26.6 in a browser tab served from the separate rawcdn.githack preview origin. It was not the installed Trial Zero PWA: standalone=false and no service-worker controller. No production storage, private conversations, or model files were read.
+
+The previously failing `transformerBlockForward` now reports status=passed and passed=true. The overall summary now reports primitiveResultsPassed=true and transformerBlockForwardPassed=true. All ten pipeline stages passed with zero mismatches against the independent CPU reference:
+1. LayerNorm 1
+2. QKV projection
+3. Causal multi-head attention
+4. Attention output projection
+5. Residual 1
+6. LayerNorm 2
+7. FFN up projection
+8. GELU
+9. FFN down projection
+10. Final residual
+
+Shape: sequence 64, width 96, four heads, head dimension 24, FFN hidden width 384, batch 1, evaluation mode with dropout disabled. Inputs and weights are deterministic synthetic values, not trained model parameters. Reported timings: CPU reference 14 ms, pipeline setup 17 ms, GPU dispatch wall 3 ms, readback 4 ms. This proves one block's forward computation and CPU parity only; it does not prove full multi-layer decoder inference, next-token generation, Transformer gradients, Adam, or chat quality.
+
+The other major checks also passed again:
+- 15/15 main-thread model-shaped matrix/workgroup cases and tiled 16x16 matmul.
+- Tiny linear-layer MSE training step, including forward, weight/bias gradients, and SGD-updated weights/bias.
+- FP16 storage with FP32 accumulation, packed INT8, and dot4I8Packed parity.
+- DedicatedWorker small WebGPU matmul, WASM scalar/SIMD, IndexedDB 512 KiB write/read/hash/delete, Cache Storage write/read/delete, transferable ArrayBuffer, tokenizer round trip and manifest.
+- Gzip round trips; synthetic FP32-like weights compress only to 92.65%, and synthetic INT8-like bytes expand slightly to 100.28%.
+
+The device's default created WebGPU device limits remain the safe planning values from the report: maxBufferSize 256 MiB, maxStorageBufferBindingSize 128 MiB, maxComputeWorkgroupStorageSize 16 KiB, maximum 256 compute invocations per workgroup. Do not substitute higher adapter-advertised limits for the actual created device limits. The Worker subtest reports a small separate compute success and should not yet be used to infer the final model runtime limits or throughput.
+
+The storage estimate reported 524,381 bytes used while the temporary 512 KiB IndexedDB payload was present; its cleanup subsequently reported deleted=true and blocked=false. This is not evidence of persistent payload remaining and is not a RAM measurement. Device memory is still not exposed by the browser.
+
+### Updated decision and next gate
+
+Direct WGSL is now confirmed on the target iPhone Safari context for a complete single TransformerBlock forward path, as well as supporting tensor primitives and a tiny linear-layer SGD step. The next engineering gate is a complete small decoder forward pass: token and positional embeddings -> multiple Transformer blocks -> final normalization -> vocabulary logits, each stage checked against an independent CPU reference. Then validate incremental decoding and KV-cache behavior. Transformer backward/Adam follows only after forward correctness is stable.
+
+Still unverified: actual trained-model inference, multi-block decoder parity, Transformer backpropagation, Adam, sustained performance/thermal/battery behavior, background pause/resume, memory headroom, production PWA-origin compatibility, and useful Japanese multi-turn conversation quality. No external corpus has been trained into weights and no private Trial Zero history has been used.
