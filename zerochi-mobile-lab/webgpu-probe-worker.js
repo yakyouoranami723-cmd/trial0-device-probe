@@ -50,7 +50,7 @@ function difference(actual, expected) {
   return maxAbsolute;
 }
 
-async function runComputeProbe() {
+async function runComputeProbe(environment) {
   if (!self.navigator || !self.navigator.gpu) {
     throw new Error("このDedicatedWorkerではnavigator.gpuを利用できません。");
   }
@@ -167,6 +167,8 @@ async function runComputeProbe() {
   return {
     passed,
     backend: "WebGPU compute shader (WGSL) in DedicatedWorker",
+    environment: environment || {},
+    workerWebGPUAvailable: true,
     adapterInfo,
     limits: {
       maxBufferSize: adapter.limits && adapter.limits.maxBufferSize,
@@ -185,12 +187,14 @@ async function runComputeProbe() {
 self.onmessage = async event => {
   if (!event.data || event.data.type !== "run") return;
   try {
-    const result = await runComputeProbe();
+    const result = await runComputeProbe(event.data.environment);
     self.postMessage({ type: "result", result });
   } catch (error) {
     self.postMessage({
       type: "error",
       message: String(error && error.message ? error.message : error),
+      environment: event.data.environment || {},
+      workerWebGPUAvailable: Boolean(self.navigator && self.navigator.gpu),
       stack: error && error.stack ? String(error.stack) : ""
     });
   }
