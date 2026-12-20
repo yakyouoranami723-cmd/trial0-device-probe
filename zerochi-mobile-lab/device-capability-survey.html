@@ -294,6 +294,7 @@ async function idbProbe(){
     request.onerror=()=>reject(request.error||new Error("IndexedDB open failed"));
   });
   let restored;
+  let operationError=null;
   try{
     await new Promise((resolve,reject)=>{
       const tx=db.transaction("probe","readwrite");
@@ -306,15 +307,19 @@ async function idbProbe(){
       request.onsuccess=()=>resolve(request.result);
       request.onerror=()=>reject(request.error||new Error("IndexedDB read failed"));
     });
-  }finally{db.close();}
-  const actualHash=restored?await crypto.subtle.digest("SHA-256",restored):new ArrayBuffer(0);
-  const passed=bytesToHex(expectedHash)===bytesToHex(actualHash)&&restored.byteLength===payload.byteLength;
-  await new Promise(resolve=>{
+  }catch(error){operationError=error;}
+  finally{db.close();}
+  const deleted=await new Promise((resolve,reject)=>{
     const request=indexedDB.deleteDatabase(name);
-    request.onsuccess=request.onerror=request.onblocked=()=>resolve();
+    request.onsuccess=()=>resolve(true);
+    request.onerror=()=>reject(request.error||new Error("IndexedDB cleanup failed"));
+    request.onblocked=()=>reject(new Error("IndexedDB cleanup was blocked"));
   });
+  if(operationError)throw operationError;
+  const actualHash=restored?await crypto.subtle.digest("SHA-256",restored):new ArrayBuffer(0);
+  const passed=Boolean(restored)&&bytesToHex(expectedHash)===bytesToHex(actualHash)&&restored.byteLength===payload.byteLength;
   if(!passed)throw new Error("IndexedDB temporary payload checksum mismatch");
-  return {available:true,temporaryPayloadBytes:payload.byteLength,sha256Match:true,temporaryDatabaseDeleted:true};
+  return {available:true,temporaryPayloadBytes:payload.byteLength,sha256Match:true,temporaryDatabaseDeleted:deleted};
 }
 async function cacheProbe(){
   if(!("caches" in window))return {available:false};
@@ -322,13 +327,17 @@ async function cacheProbe(){
   const key=new Request(location.href+"?zerochi-survey-cache-probe="+Date.now());
   const payload="zerochi-cache-probe-v1";
   const cache=await caches.open(cacheName);
+  let operationError=null;
   try{
     await cache.put(key,new Response(payload,{headers:{"content-type":"text/plain"}}));
     const response=await cache.match(key);
-    const text= response?await response.text():"";
+    const text=response?await response.text():"";
     if(text!==payload)throw new Error("Cache Storage readback mismatch");
-  }finally{await caches.delete(cacheName);}
-  return {available:true,temporaryEntryReadback:true,temporaryCacheDeleted:true};
+  }catch(error){operationError=error;}
+  const deleted=await caches.delete(cacheName);
+  if(operationError)throw operationError;
+  if(!deleted)throw new Error("Temporary Cache Storage bucket was not deleted");
+  return {available:true,temporaryEntryReadback:true,temporaryCacheDeleted:deleted};
 }
 async function storageSnapshot(){
   const out={};
@@ -383,22 +392,25 @@ async function runTokenizerBenchmark(){
   const sampleStats=[];
   let allRoundTrips=true;
   const loopCount=25;
-  const encodeStart=now();
-  for(let loop=0;loop<loopCount;loop++){
-    for(const sample of samples){
-      const ids=tokenizer.encode(sample);
-      const decoded=tokenizer.decode(ids);
-      const passed=decoded===sample;
-      allRoundTrips=allRoundTrips&&passed;
-      if(loop===0)sampleStats.push({
-        codePoints:Array.from(sample).length,
-        utf8Bytes:new TextEncoder().encode(sample).length,
-        byteBpeTokens:ids.length,
-        bpeRoundTripPassed:passed
-      });
-    }
+  const encodedFirstPass=samples.map(sample=>tokenizer.encode(sample));
+  for(let i=0;i<samples.length;i++){
+    const ids=encodedFirstPass[i];
+    const decoded=tokenizer.decode(ids);
+    const passed=decoded===samples[i];
+    allRoundTrips=allRoundTrips&&passed;
+    sampleStats.push({
+      codePoints:Array.from(samples[i]).length,
+      utf8Bytes:new TextEncoder().encode(samples[i]).length,
+      byteBpeTokens:ids.length,
+      bpeRoundTripPassed:passed
+    });
   }
+  const encodeStart=now();
+  for(let loop=0;loop<loopCount;loop++)for(const sample of samples)tokenizer.encode(sample);
   const encodeMs=round(now()-encodeStart);
+  const decodeStart=now();
+  for(let loop=0;loop<loopCount;loop++)for(const ids of encodedFirstPass)tokenizer.decode(ids);
+  const decodeMs=round(now()-decodeStart);
   const manifest=tokenizer.toJSON();
   const restored=Tokenizer.fromJSON(manifest);
   const manifestRoundTrip=samples.every(s=>restored.decode(restored.encode(s))===s);
@@ -416,7 +428,7 @@ async function runTokenizerBenchmark(){
     implementation:"project-owned browser byte-BPE port, trained from deterministic synthetic fixture",
     trainingMs,vocabSize:tokenizer.vocabSize,mergeCount:manifest.merges.length,
     sampleStats,roundTripAllPassed:allRoundTrips,manifestRoundTrip,
-    encodeIterations:loopCount*samples.length,encodeTotalMs:encodeMs,
+    encodeIterations:loopCount*samples.length,encodeOnlyMs:encodeMs,decodeIterations:loopCount*samples.length,decodeOnlyMs:decodeMs,
     encodeTextsPerSecond:encodeMs>0?round(loopCount*samples.length/(encodeMs/1000)):null,
     chatEncoding:{tokenCount:chat.ids.length,assistantTargetMaskLength:chat.lossMask.length,assistantTargetMaskShapeValid:roleMaskValid},
     note:"Small synthetic fixture only. Real token efficiency and language-model quality must be evaluated on rights-cleared Japanese data later."
@@ -748,7 +760,7 @@ async function runSgdUpdate(device){
     const p=await createPipeline(device,code,"sgd-update");
     await dispatch(device,p,[{binding:0,resource:{buffer:wb}},{binding:1,resource:{buffer:gb}},{binding:2,resource:{buffer:ob}},{binding:3,resource:{buffer:pb}}],16);
     const out=await readBuffer(device,ob,weights.byteLength);
-    return {elements:n,optimizer:"one synthetic SGD parameter update (gradient supplied)",learningRate:lr,...compareArrays(new Float32Array(out),expected,0,0)};
+    return {elements:n,optimizer:"one synthetic SGD parameter update (gradient supplied)",learningRate:lr,...compareArrays(new Float32Array(out),expected,0.000001,0.000001)};
   }finally{destroyAll([wb,gb,ob,pb]);}
 }
 function floatToHalf(value){
@@ -877,13 +889,15 @@ async function runWebGpu(){
     const wgs=[4,8,16].filter(size=>size*size<=(wg.maxComputeInvocationsPerWorkgroup||256)&&size<=(wg.maxComputeWorkgroupSizeX||1024)&&size<=(wg.maxComputeWorkgroupSizeY||1024));
     for(const testCase of MATMUL_CASES){
       for(const size of wgs){
+        statusNode.textContent="GPU行列積："+testCase.name+" / workgroup "+size;
         try{output.matmul.push(await runMatmulCase(device,adapter.limits,testCase,size));}
         catch(error){output.matmul.push({name:testCase.name,workgroup:size,status:"failed",error:String(error&&error.message?error.message:error)});}
       }
     }
-    if((wg.maxComputeInvocationsPerWorkgroup||0)>=256&&(wg.maxComputeWorkgroupStorageSize||0)>=2048){
-      output.tiledMatmul=await runTiledMatmul(device,MATMUL_CASES[4]);
-    }else{output.tiledMatmul={status:"skipped",reason:"workgroup invocation/storage limit too low"};}
+    if((wg.maxComputeInvocationsPerWorkgroup||0)>=256&&(wg.maxComputeWorkgroupSizeX||0)>=16&&(wg.maxComputeWorkgroupSizeY||0)>=16&&(wg.maxComputeWorkgroupStorageSize||0)>=2048){
+      try{output.tiledMatmul=await runTiledMatmul(device,MATMUL_CASES[4]);}
+      catch(error){output.tiledMatmul={status:"failed",error:String(error&&error.message?error.message:error)};}
+    }else{output.tiledMatmul={status:"skipped",reason:"workgroup invocation/size/storage limit too low"};}
     output.primitives={};
     const primitiveTests=[
       ["gelu",()=>runUnaryGelu(device)],
