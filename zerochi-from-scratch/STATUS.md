@@ -363,3 +363,19 @@ The storage estimate reported 524,381 bytes used while the temporary 512 KiB Ind
 Direct WGSL is now confirmed on the target iPhone Safari context for a complete single TransformerBlock forward path, as well as supporting tensor primitives and a tiny linear-layer SGD step. The next engineering gate is a complete small decoder forward pass: token and positional embeddings -> multiple Transformer blocks -> final normalization -> vocabulary logits, each stage checked against an independent CPU reference. Then validate incremental decoding and KV-cache behavior. Transformer backward/Adam follows only after forward correctness is stable.
 
 Still unverified: actual trained-model inference, multi-block decoder parity, Transformer backpropagation, Adam, sustained performance/thermal/battery behavior, background pause/resume, memory headroom, production PWA-origin compatibility, and useful Japanese multi-turn conversation quality. No external corpus has been trained into weights and no private Trial Zero history has been used.
+
+
+## Next device gate prepared: full two-block decoder forward (2026-12-20)
+
+After the corrected iPhone survey confirmed all ten stages of one TransformerBlock forward path, added a dedicated complete-decoder forward diagnostic:
+
+- `zerochi-mobile-lab/decoder-forward.js`: shared deterministic fixture builder, CPU reference implementation, WGSL kernels, GPU pipeline and stage-by-stage readback.
+- `zerochi-mobile-lab/decoder-forward-test.html`: one-button iPhone Safari test page.
+- `zerochi-mobile-lab/tests/decoder-forward.test.cjs`: Node regression tests for deterministic initialization, stage accounting, finite logits, causal prefix invariance, comparison guards and safe dimension caps.
+- GitHub Actions workflow updated to syntax-check the module and HTML inline script and execute the new Node tests.
+
+The diagnostic composes token+position embeddings, two pre-norm Transformer blocks, final LayerNorm and vocabulary logits. The output head shares the token embedding weights, matching the Python ZerochiGPT implementation. Every intermediate buffer is copied to a staging buffer after its dispatch and compared to the independently calculated CPU result; the greedy next-token ID at every sequence position must match exactly.
+
+Default test shape is sequence 16 / width 96 / 4 heads / FFN 384 / vocab 384 / 2 layers. All values are deterministic synthetic data. No trained model is imported; no weights are updated; no user conversations, corpus downloads or production Trial Zero storage are accessed.
+
+The actual iPhone run is the next user-side gate. Open the immutable page URL for the commit that contains this diagnostic, press the run button once, and return the final JSON report. On success, the next technical gate is incremental decoding plus KV-cache parity. Transformer backpropagation/Adam is deferred until the full forward path and cache behavior are stable. Production PWA compatibility, background execution, sustained heat/battery behavior, actual trained-model inference and Japanese conversation quality remain separate later gates.
