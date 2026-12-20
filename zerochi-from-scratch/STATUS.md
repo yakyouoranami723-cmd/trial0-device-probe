@@ -3,7 +3,7 @@
 Updated: 2026-12-20
 Branch: zerochi-from-scratch-foundation-v0.1
 Base: main
-Status: iPhone-first source code committed; awaiting a safe mobile preview and an actual iPhone run.
+Status: iPhone-first source code committed; Safari main-thread WebGPU compute passed on the user's iPhone. Next gate: larger-kernel benchmarks and tensor-operation numerical parity.
 
 ## Work completed
 
@@ -203,3 +203,31 @@ The diagnostic page has therefore been simplified:
 - The separate DedicatedWorker probe remains available as a later secondary experiment.
 
 The page's display and WebGPU compute still require real Safari validation. The next user action is just to open the corrected rendered-HTML preview and check that the static screen appears before pressing the GPU test button.
+
+
+## Actual iPhone Safari WebGPU compute result (2026-12-20)
+
+The user ran the corrected self-contained diagnostic page in Safari on iPhone and returned a successful result. Full environment and output are recorded in `zerochi-mobile-lab/RESULT-20261220-WEBGPU-MAIN-THREAD.md`.
+
+Confirmed:
+- Secure context and `navigator.gpu` were available on Safari's main thread.
+- Adapter information identified Apple as vendor/architecture/device.
+- `crossOriginIsolated` was false; this basic compute path did not require cross-origin isolation.
+- A real WGSL compute shader multiplied a 2×3 matrix by a 3×2 matrix.
+- GPU output readback exactly matched the expected CPU result `[58, 64, 139, 154]`; max absolute error was 0.
+- The diagnostic reported 212 ms end-to-end for this tiny first run.
+
+Interpretation and limits:
+- This is verified WebGPU compute execution on the target iPhone Safari environment, not merely adapter detection.
+- The 212 ms includes diagnostic overhead and is not an isolated GPU-kernel benchmark or evidence of GPU speedup.
+- No Transformer forward/backward pass, training, or LLM inference has been tested.
+- This result does not validate DedicatedWorker WebGPU, sustained throughput, thermal/battery behavior, or background execution.
+
+Next gates:
+1. Benchmark larger matrix sizes after warm-up; compare exact/tolerance-bounded outputs with a CPU reference and record repeated-run median/p95.
+2. Implement small WebGPU tensor primitives needed by the from-scratch decoder (matmul, bias/elementwise ops, activation, normalization, softmax).
+3. Compare a tiny deterministic decoder forward pass numerically against the existing Python reference.
+4. Only after forward-pass parity, proceed to backpropagation and optimizer kernels.
+5. Keep main-thread WebGPU as the known-good baseline; test Worker execution independently rather than assuming it works.
+
+No production Trial Zero files, PWA identity, IndexedDB, encrypted memories, or model caches were changed. The work remains isolated on `zerochi-from-scratch-foundation-v0.1`.
