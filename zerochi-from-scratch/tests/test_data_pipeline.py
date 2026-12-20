@@ -75,10 +75,15 @@ class DataPipelineTests(unittest.TestCase):
         for split, items in outputs.items():
             for item in items:
                 group = item["metadata"]["group_id"]
-                self.assertNotIn(group, group_splits)
-                group_splits[group] = split
+                if group in group_splits:
+                    self.assertEqual(group_splits[group], split)
+                else:
+                    group_splits[group] = split
         self.assertEqual(len(group_splits), 30)
-        self.assertEqual(group_splits["root-0"], group_splits["root-0"])
+        self.assertEqual(
+            sum(1 for split, items in outputs.items() for item in items if item["metadata"]["group_id"] == "root-0"),
+            2,
+        )
 
     def test_invalid_or_empty_messages_are_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
