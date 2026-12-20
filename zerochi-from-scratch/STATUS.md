@@ -75,3 +75,10 @@ This branch is separate from main. It has not changed:
 ## Project decision
 
 The smartphone is the target and primary test environment. Other devices may assist with code editing or research but do not define the runtime architecture and are not a substitute for iPhone validation. Python/Colab is an optional reference route only.
+
+
+## First iPhone run received
+
+The user completed two 400-step training sessions (800 steps total), generated several continuations and successfully restored the checkpoint after reload. The log confirms that the local JavaScript CPU Worker, IndexedDB save/restore, and WebGPU adapter detection worked in that test context. The generated Japanese remained incoherent, as expected for the 19,756-parameter character-level MLP trained on 16 short synthetic lines. See zerochi-mobile-lab/RESULT-20261220-IPHONE.md for exact results and the next plan.
+
+One generation was empty. After inspecting the sampler, PAD and UNK control IDs were masked from generated output. This correction is not a Japanese-quality fix.
