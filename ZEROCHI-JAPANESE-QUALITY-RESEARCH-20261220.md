@@ -40,7 +40,7 @@ Program logic alone cannot install Japanese linguistic knowledge that is absent 
 
 ### Priority A for quality, but deployment risk: LFM2.5-1.2B-JP-202606-ONNX
 - Japanese-capable chat model, 1.17B parameters; base model card lists English and Japanese.
-- Liquid AI's published evaluation table reports JMMLU 54.19, J-MIFEval 79.08 and JFBench 54.77. These are vendor-reported benchmark results; they are not independent proof of casual-chat fluency.
+- Liquid AI's current published evaluation table reports JMMLU 50.7, M-IFEval (Japanese) 58.1 and GSM8K (Japanese) 56.0. These are vendor-reported benchmark results with the vendor's own zero-shot evaluation settings; they are not independent proof of casual-chat fluency. The labels and values have been checked against the current model card on 2026-12-20.
 - ONNX repository lists q4f16 at approximately 744 MB, q4 at 834 MB, FP16 at 2.4 GB.
 - Model card recommends temperature 0.1, top_k 50, repetition_penalty 1.05.
 - This is the most directly relevant Japanese chat candidate found, but 744 MB weights plus runtime/activations make it a poor first download on the current iPhone PWA. Do not install until a separate tiny compatibility and memory feasibility test passes.
