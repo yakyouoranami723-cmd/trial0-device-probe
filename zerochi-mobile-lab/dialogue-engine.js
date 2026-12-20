@@ -15,10 +15,10 @@
   const WHY = /(なぜ|どうして|なんで|理由|原因)/;
   const MEMORY_QUERY = /(覚えてる|覚えている|何を覚えて|記憶してる|記憶している)/;
   const MEMORY_STORE = /^(覚えて|記憶して|メモして|記録して)[：:、,\s]+(.+)$/;
-  const REPAIR = /(いや|いえ|違う|ちがう|そうじゃなくて|そういう意味じゃなくて|そういうことじゃなくて)/u;
+  const REPAIR = /^(?:(?:いや\\s*そうじゃなくて)|(?:いや|いえ|違う|ちがう)[、,\\s]|(?:そうじゃなくて|そういう意味じゃなくて|そういうことじゃなくて))|^(?:違う|ちがう|いや|いえ)$/u;
   const ASSISTANT_REFERENCE = /(君|あなた|そっち|ゼロち|ゼロちゃん|私自身|僕自身|自分自身)/u;
-  const SELF_STATE_REQUEST = /(?:調子|体調|気分|状態).{0,18}(?:どう|教えて|聞きたい|知りたい|聞かせて|かな)|(?:元気|どうしてる|大丈夫).{0,10}(?:\?|？|かな|なの|ですか|でしょう)?$/u;
-  const SHORT_STATE_QUESTION = /^(?:元気|調子どう|体調どう|大丈夫|どうしてる)(?:かな|なの|ですか)?[?？!！。]*$/u;
+  const ADDRESSED_SELF_STATE = /(?:君|あなた|そっち|ゼロち|ゼロちゃん|私自身|僕自身|自分自身).{0,20}(?:調子|体調|気分|状態|元気|どうしてる|大丈夫)/u;
+  const BARE_SELF_STATE_QUESTION = /^(?:(?:今日は|ところで|ねえ)[、\\s]*)?(?:調子|体調|元気|大丈夫|どうしてる)(?:は|が|について|って)?(?:どう|どんな|教えて|聞きたい|知りたい|かな|ですか|でしょう|[?？])/u;
   const TOPIC_MARKERS = [
     { pattern: /(音響|PA|ミキサー|マイク|スピーカー|返し|モニター)/i, topic: "音響" },
     { pattern: /(照明|DMX|スポット|ピンスポ|明かり)/i, topic: "照明" },
@@ -49,7 +49,9 @@
   }
 
   function isAssistantStateQuestion(text) {
-    return SELF_STATE_REQUEST.test(text) || SHORT_STATE_QUESTION.test(text);
+    const asksAboutState = /(どう|教えて|聞きたい|聞かせて|知りたい|かな|[?？])/u.test(text);
+    return (ADDRESSED_SELF_STATE.test(text) && asksAboutState) ||
+      BARE_SELF_STATE_QUESTION.test(text);
   }
 
   function createDialogueManager(options) {
@@ -244,8 +246,11 @@
         if (state.lastFocus && state.lastFocus.kind === "assistant_state") {
           return selfStateReply(input, "self_state_followup");
         }
-        if (state.currentTopic) {
-          return finish("opinion_request", "「" + state.currentTopic + "」についての意見だね。判断材料がまだ足りないので、目的や重視している条件を教えてくれる？", input, "何をいちばん重視している？");
+        const focusedTopic = state.lastFocus && state.lastFocus.kind === "topic"
+          ? state.lastFocus.value
+          : null;
+        if (focusedTopic) {
+          return finish("opinion_request", "「" + focusedTopic + "」についての意見だね。判断材料がまだ足りないので、目的や重視している条件を教えてくれる？", input, "何をいちばん重視している？");
         }
         return finish("opinion_unknown", "もちろん。何についての意見を聞きたい？対象を教えて。", input, null);
       }
