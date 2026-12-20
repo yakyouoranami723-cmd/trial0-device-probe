@@ -483,6 +483,9 @@
   }
 
   async function runKVCacheGeneration(options, onProgress) {
+    if (typeof navigator === "undefined" || !navigator.gpu) {
+      return { status: "unsupported", passed: false, error: "navigator.gpu is unavailable" };
+    }
     const o=assertOptions(options);
     const fixture=Base.createSyntheticFixture({
       sequence:o.sequence,width:o.width,heads:o.heads,hidden:o.hidden,vocab:o.vocab,
@@ -534,6 +537,7 @@
         status:allPassed?"passed":"failed",passed:allPassed,
         architecture:"token-by-token greedy decoding with per-layer persistent K/V caches; GPU WGSL; full-prefix CPU parity",
         shape:{sequence:o.sequence,promptLength:o.promptLength,generatedTokenCount:generatedTokenIds.length,width:o.width,heads:o.heads,hidden:o.hidden,vocab:o.vocab,layers:o.layers,maxSequence:o.maxSequence},
+        promptTokenIds,
         cache:{layers:o.layers,bytesPerLayer:gpu.cacheBytesPerLayer,totalBytes:gpu.cacheBytesPerLayer*o.layers,updatedOncePerToken:true},
         cpuCachedVsFullPrefix:{passed:cpuPrefixChecks.every(x=>x.passed),positions:cpuPrefixChecks.length,results:cpuPrefixChecks},
         steps,
