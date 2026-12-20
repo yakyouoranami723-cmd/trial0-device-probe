@@ -47,7 +47,8 @@ These are debugging settings, **not** a final architecture recommendation.
 - `model.py`: project-owned decoder-only causal Transformer.
 - `train.py`: next-token pretraining loop from random initialization.
 - finetune.py: assistant-only supervised conversation fine-tuning; requires separately prepared, provenance-reviewed train and validation files.
-- prepare_chat_data.py: checks conversation records, excludes failed translation rows, deduplicates exact repeats, records source/license/revision/attribution, and splits by conversation group.
+- prepare_oasst1_ja.py: converts OpenAssistant Japanese message-tree rows into complete root-to-leaf chat paths; filters failed translations, retains tree IDs for leakage-safe splits, and writes an input checksum.
+- prepare_chat_data.py: checks conversation records, deduplicates exact repeats, records source/license/revision/attribution/input checksum, and splits by conversation group.
 - data/CORPUS-RESEARCH.md: Japanese language/dialogue corpus candidates and rights/quality caveats.
 - New tests cover corpus and split integrity.
 - `chat.py`: chat prompt/inference entry point for an SFT checkpoint.
@@ -61,7 +62,7 @@ These are debugging settings, **not** a final architecture recommendation.
 ## Training phases
 
 1. **Smoke test:** verify tokenizer, model, optimizer, checkpoint and generation.
-2. **Corpus preparation:** run prepare_chat_data.py on a reviewed JSONL source. It requires explicit rights-review/approval flags, records provenance, excludes known failed-translation rows, removes exact duplicates, and creates train/validation/test splits by conversation group.
+2. **Corpus preparation:** for a local OpenAssistant Japanese JSON export, first run prepare_oasst1_ja.py to reconstruct whole chat paths. Then run prepare_chat_data.py on that reviewed JSONL source. It requires explicit rights-review/approval flags, records provenance, excludes known failed-translation rows, removes exact duplicates, and creates train/validation/test splits by conversation group.
 3. **Language pretraining:** fit the tokenizer on training documents only; train next-token prediction from random weights and keep validation documents separate.
 4. **Conversation SFT:** provide prepared train.jsonl and validation.jsonl separately. The script rejects missing provenance, wrong split labels, identical train/validation examples, and empty validation targets. It never substitutes train data for validation.
 5. **Evaluation:** preserve test.jsonl until final evaluation. Test naturalness, relevance, turn continuity, uncertainty, and runtime—not just cross-entropy.
