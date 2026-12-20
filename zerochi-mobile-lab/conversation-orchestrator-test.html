@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10191f">
+<title>Zerochi Conversation Orchestrator Test</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1218;--panel:#14232c;--line:#35525e;--text:#edf6f6;--muted:#a9c0c5;--accent:#8cddc5;--user:#214d5a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#183541 0,#0b1218 58%);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+main{width:min(760px,100%);margin:0 auto;min-height:calc(100dvh - 20px);display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:11px;padding:8px 2px 12px}.mark{width:44px;height:44px;border-radius:14px;background:#195b50;display:grid;place-items:center;font-size:23px;font-weight:900;color:#dffcf2}.eyebrow{font-size:10px;color:var(--accent);letter-spacing:.15em;font-weight:850}h1{font-size:20px;margin:2px 0}.small{font-size:12px;color:var(--muted)}
+.panel{background:rgba(20,35,44,.96);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.warning{background:#302719;border-color:#806e48}.warning strong{color:#f2ce8b}
+#turns{display:flex;flex-direction:column;gap:8px;min-height:110px;max-height:32dvh;overflow:auto}
+.msg{max-width:92%;padding:9px 11px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.user{align-self:flex-end;background:var(--user);border:1px solid #497583}
+.meta{font-size:10px;color:var(--muted);margin-bottom:3px}
+.composer{display:flex;gap:7px;align-items:end}.composer textarea{flex:1;min-width:0;min-height:50px;max-height:120px;resize:vertical;border:1px solid #547581;border-radius:11px;background:#091820;color:var(--text);padding:11px;font:15px/1.4 inherit}.composer button{width:74px;min-height:50px;border:1px solid #66bca5;background:#176a59;color:white;border-radius:11px;font-weight:800}
+button.secondary{border:1px solid #547683;background:#284653;color:white;border-radius:10px;padding:9px 11px;font-weight:700}
+button:disabled{opacity:.4}
+.row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #29424d}.row:last-child{border:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:36dvh;overflow:auto;color:#cce3e2;font-size:11px;background:#08131a;border:1px solid #29424d;border-radius:9px;padding:10px}
+footer{font-size:11px;color:#8ba6ae;padding:10px 3px 20px}
+</style>
+<script src="./spec-core.js?v=20261220-orchestrator"></script>
+<script src="./conversation-orchestrator.js?v=20261220-orchestrator"></script>
+</head>
+<body>
+<main>
+<header><div class="mark">0</div><div><div class="eyebrow">ZEROCHI / MODEL BRIDGE</div><h1>会話オーケストレーター検査</h1><div class="small">モデルに渡す情報の確認用。実際の返答生成は未接続。</div></div></header>
+
+<section class="panel warning">
+ <strong>これは会話AIとして完成していない。</strong>
+ <div class="small">ここでは定型文を返さない。入力・会話履歴・仕様・判断ヒントをモデル入力にまとめるところまでを検査する。自己開発モデルの文章生成アダプターはまだ接続されていないため、ゼロちの返答は生成されない。</div>
+</section>
+
+<section id="turns" class="panel" aria-live="polite"></section>
+
+<section class="panel">
+ <div class="composer">
+  <textarea id="message" rows="2" placeholder="確認したい発言を入力…"></textarea>
+  <button id="send">解析</button>
+ </div>
+ <div class="row"><span class="small">モデル接続</span><strong id="model">未接続</strong></div>
+ <div class="row"><span class="small">会話ターン</span><strong id="turn">0</strong></div>
+ <div style="display:flex;justify-content:flex-end;margin-top:9px">
+  <button class="secondary" id="reset">履歴をリセット</button>
+ </div>
+</section>
+
+<section class="panel">
+ <strong>モデルに渡すリクエスト</strong>
+ <div class="small">下の内容が、将来のゼロち自身の言語モデルに渡る入力パッケージ。</div>
+ <pre id="request">まだ入力されていない。</pre>
+</section>
+<footer>Zerochi Conversation Orchestrator v0.1 · No canned assistant replies · No model connected · No network · In-memory only.</footer>
+</main>
+<script>
+"use strict";
+(function(){
+ const orchestrator=window.ZerochiConversationOrchestrator.createConversationOrchestrator();
+ const $=id=>document.getElementById(id);
+ const turns=$("turns");
+ function addUser(text){
+  const node=document.createElement("div");
+  node.className="msg user";
+  const meta=document.createElement("div");
+  meta.className="meta";
+  meta.textContent="入力 / User";
+  const body=document.createElement("div");
+  body.textContent=text;
+  node.append(meta,body);
+  turns.append(node);
+  turns.scrollTop=turns.scrollHeight;
+ }
+ async function send(){
+  const text=$("message").value.trim();
+  if(!text)return;
+  $("message").value="";
+  $("send").disabled=true;
+  try{
+   addUser(text);
+   const result=await orchestrator.send(text);
+   $("turn").textContent=String(orchestrator.inspect().turnCount);
+   $("request").textContent=JSON.stringify(result.request,null,2);
+   $("model").textContent=result.status==="model_not_connected"?"未接続（返答を捏造しない）":result.status;
+  }catch(error){
+   $("request").textContent=String(error&&error.message||error);
+  }finally{
+   $("send").disabled=false;
+   $("message").focus();
+  }
+ }
+ $("send").addEventListener("click",send);
+ $("message").addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();send();}
+ });
+ $("reset").addEventListener("click",()=>{
+  orchestrator.reset();
+  turns.replaceChildren();
+  $("turn").textContent="0";
+  $("model").textContent="未接続";
+  $("request").textContent="まだ入力されていない。";
+ });
+})();
+</script>
+</body>
+</html>
