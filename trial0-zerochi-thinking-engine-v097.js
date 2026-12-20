@@ -166,7 +166,7 @@ export function inspectAnswer(answer) {
   }
   const japaneseCount = (text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu) || []).length;
   const visibleCount = (text.match(/[\p{L}\p{N}]/gu) || []).length;
-  if (visibleCount >= 14 && japaneseCount / visibleCount < 0.12) {
+  if (visibleCount >= 6 && japaneseCount / visibleCount < 0.25) {
     warnings.push('日本語以外の文字が多い可能性があります。');
   }
   const normalized = text.replace(/\s+/g, '');
@@ -181,6 +181,7 @@ export function inspectAnswer(answer) {
     warnings,
     japaneseCharacterCount: japaneseCount,
     visibleCharacterCount: visibleCount,
+    japaneseCharacterRatio: visibleCount ? Number((japaneseCount / visibleCount).toFixed(3)) : 0,
     answerLength: text.length
   };
 }
