@@ -239,3 +239,16 @@ The full synthetic decoder passed:
 This confirms full multi-block forward and vocabulary projection on the iPhone Safari preview context with synthetic weights and inputs. It does not prove a trained model, model checkpoint import, autoregressive KV-cache correctness, backward/Adam, long-running behavior, PWA origin compatibility, or natural Japanese conversation.
 
 Next: one token at a time with per-layer K/V cache, append generated greedy IDs, and compare every step's logits against a CPU full-prefix recomputation. No corpus/model download or user data needed.
+
+
+## 13. KV-cache incremental generation diagnostic prepared (2026-12-20)
+
+Added the one-button `kv-cache-test.html` page and its `kv-cache-decode.js` implementation. It performs autoregressive greedy generation token by token with a persistent K/V cache per decoder layer. The cache stores K and V vectors for each position; a new token contributes one new cache row, and causal attention reads only the cached prefix ending at the current position.
+
+Default test configuration: prompt 6 tokens, total sequence 12, 2 layers, width 96, 4 heads, FFN 384, vocabulary 384, maximum context 16. Six predicted IDs are fed back as inputs, so the latter half is genuine greedy continuation rather than a fixed teacher-forced sequence.
+
+For each token step the GPU logit vector is compared with a fresh full-prefix CPU decoder reference using the exact current prefix. The greedy next-token ID must match CPU exactly. A separate CPU incremental-K/V implementation is also compared with full-prefix CPU at every position, and causal-prefix checks guard against future-token leakage. The output records per-step parity, generated IDs, cache byte counts, timings and environment.
+
+A CI-discovered GELU scaling mismatch in the first CPU cached reference version has been corrected; the CPU test now checks all internal block stages as well as final logits. This is only a source/CPU validation result. The new WGSL cache write/attention kernels and dynamic GPU token feedback have not yet been validated on the target iPhone.
+
+Device success criteria: `passed=true`, CPU cached-vs-full-prefix precheck passed, twelve GPU steps completed, all per-step logits parity and greedy token ID comparisons passed. It does not establish trained model inference, persistent app checkpointing, Transformer backpropagation/Adam, larger context performance, thermal/battery behavior, production PWA origin compatibility or Japanese conversation quality.
