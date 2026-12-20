@@ -46,8 +46,12 @@ These are debugging settings, **not** a final architecture recommendation.
 - `tokenizer.py`: project-owned byte-level BPE tokenizer.
 - `model.py`: project-owned decoder-only causal Transformer.
 - `train.py`: next-token pretraining loop from random initialization.
-- `generate.py`: small command-line inference test.
+- `finetune.py`: assistant-only supervised conversation fine-tuning for reviewed JSONL examples.
+- `chat.py`: chat prompt/inference entry point for an SFT checkpoint.
+- `generate.py`: raw next-token inference smoke test.
+- `tests/test_smoke.py`: tokenizer, gradient, generation and SFT-window tests.
 - `data/smoke_test.txt`: original, synthetic Japanese text used only to verify the pipeline.
+- `data/CHAT-DATA-FORMAT.md`: safe conversation dataset format and review rules.
 - `colab/zerochi_from_scratch_smoke_test.ipynb`: hosted-notebook entry point.
 
 ## Training phases
