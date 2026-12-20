@@ -72,8 +72,9 @@
     const out = new Float32Array(x.length);
     for (let i = 0; i < x.length; i++) {
       const value = x[i];
-      const sign = value >= 0 ? 1 : -1;
-      const a = Math.abs(value);
+      const scaled = value * 0.7071067811865476;
+      const sign = scaled >= 0 ? 1 : -1;
+      const a = Math.abs(scaled);
       const t = 1 / (1 + 0.3275911 * a);
       const poly = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592);
       const erf = sign * (1 - poly * t * Math.exp(-a * a));
