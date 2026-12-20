@@ -404,3 +404,18 @@ The complete two-layer decoder-only Transformer forward passed on the iPhone GPU
 Interpretation: the iPhone preview context has now executed a full two-block synthetic decoder forward from token IDs through the vocabulary logits and selected the same greedy next-token IDs as the CPU reference. This is an important architecture/compute milestone. It does not establish trained-model quality, imported checkpoint compatibility, incremental/KV-cache generation, backpropagation, Adam, sustained thermal/battery behavior, PWA-origin compatibility, or useful Japanese dialogue. All weights and input tokens were synthetic.
 
 Next gate: incremental token-by-token decoding with per-layer Key/Value caches, compared at each step against a fresh full-prefix CPU forward reference. Use a prompt plus short greedy continuation so generated GPU token IDs become subsequent inputs. Only after cache parity passes should longer context/performance and full training/optimizer integration be attempted.
+
+
+## Next device gate prepared: autoregressive generation with per-layer KV cache (2026-12-20)
+
+Added:
+- `zerochi-mobile-lab/kv-cache-decode.js`: incremental CPU reference with independent per-layer K/V arrays; direct WGSL GPU token-step path; per-layer persistent key/value buffers; greedy next-token feedback into the next position; full-prefix CPU parity checks at every position.
+- `zerochi-mobile-lab/kv-cache-test.html`: one-button iPhone Safari page with progress, environment metadata and copyable JSON report.
+- `zerochi-mobile-lab/tests/kv-cache-decode.test.cjs`: CPU cache-vs-full-prefix parity, per-stage intermediate checks, per-layer isolation/causal prefix checks, vocabulary-bound checks and safe dimension caps.
+- CI now syntax-checks the K/V module and page and runs its CPU regression suite.
+
+Default device run: 12 total token positions, first 6 supplied prompt IDs and 6 greedy-generated continuation IDs; 2 layers, width 96, 4 heads, FFN width 384, vocabulary 384, max sequence 16. Every GPU token step writes the current layer's K and V into that layer's cache, attends over positions 0..current, computes final vocabulary logits, and selects a greedy token. That token becomes the next GPU input after the prompt boundary. At every position, GPU logits and greedy ID are compared with a fresh CPU full-prefix decoder pass. The module also checks the independently implemented CPU incremental cache recurrence against full-prefix CPU recomputation.
+
+A source/CPU regression check initially caught that the new CPU cached reference used a GELU erf approximation without the required 1/sqrt(2) input scaling. This was corrected to match the already-verified full decoder reference. The test was expanded to compare all intermediate stages so future mismatches identify the exact layer/operator. GPU WGSL has not yet been run on iPhone for this new KV path.
+
+Next required user-side action: open `kv-cache-test.html` on the iPhone Safari preview origin, run once, and return the JSON. Success gates: `passed=true`, `cpuCachedVsFullPrefix.passed=true`, 12 step entries, all `logitsParity.passed=true`, and all `greedyTokenMatch=true`. This is still deterministic synthetic input/weights and not trained-model quality, backpropagation/Adam, long-context speed, or production PWA validation.
