@@ -912,19 +912,19 @@ async function runTinyTrainingStep(device){
     const predResult=new Float32Array(predBytes),dwResult=new Float32Array(dwBytes),dbResult=new Float32Array(dbBytes);
     const nextWResult=new Float32Array(newWBytes),nextBResult=new Float32Array(newBBytes);
     let gpuMse=0;for(let i=0;i<predResult.length;i++){const e=predResult[i]-target[i];gpuMse+=e*e;}gpuMse/=predResult.length;
-    return {
-      status:"tested",architecture:"one tiny linear layer with explicit MSE gradient and SGD update",
-      batch,inDim,outDim,learningRate,cpuReferenceMSE:round(mse),gpuPredictionMSE:round(gpuMse),
+    const checks={
       forward:compareArrays(predResult,expectedPrediction,0.0002,0.0002),
       weightGradient:compareArrays(dwResult,dW,0.0002,0.0002),
       biasGradient:compareArrays(dbResult,dB,0.0002,0.0002),
       updatedWeights:compareArrays(nextWResult,expectedW,0.0002,0.0002),
-      updatedBias:compareArrays(nextBResult,expectedB,0.0002,0.0002),
-      allChecksPassed:compareArrays(predResult,expectedPrediction,0.0002,0.0002).passed&&
-        compareArrays(dwResult,dW,0.0002,0.0002).passed&&
-        compareArrays(dbResult,dB,0.0002,0.0002).passed&&
-        compareArrays(nextWResult,expectedW,0.0002,0.0002).passed&&
-        compareArrays(nextBResult,expectedB,0.0002,0.0002).passed,
+      updatedBias:compareArrays(nextBResult,expectedB,0.0002,0.0002)
+    };
+    const passed=Object.values(checks).every(item=>item.passed===true);
+    return {
+      status:passed?"passed":"failed",passed,
+      architecture:"one tiny linear layer with explicit MSE gradient and SGD update",
+      batch,inDim,outDim,learningRate,cpuReferenceMSE:round(mse),gpuPredictionMSE:round(gpuMse),
+      ...checks,
       note:"This proves one GPU linear-layer training step only. It is not Transformer backpropagation."
     };
   }finally{destroyAll(buffers);}
