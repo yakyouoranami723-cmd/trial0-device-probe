@@ -134,23 +134,34 @@
       for (let layer = 0; layer < c.layers; layer++) {
         const b = fixture.blocks[layer];
         const kv = cache[layer];
+        const prefix = "block" + layer + ".";
         const norm1 = layerNorm(hidden, b.ln1Gamma, b.ln1Beta);
+        rowStages[prefix + "layerNorm1"] = norm1;
         const qkv = linear(norm1, b.qkvWeight, b.qkvBias, c.width, 3 * c.width);
+        rowStages[prefix + "qkvProjection"] = qkv;
         for (let d = 0; d < c.width; d++) {
           kv.keys[position * c.width + d] = qkv[c.width + d];
           kv.values[position * c.width + d] = qkv[2 * c.width + d];
         }
         const attended = cachedAttention(qkv, kv.keys, kv.values, position, c.width, c.heads);
+        rowStages[prefix + "causalAttention"] = attended;
         const projected = linear(attended, b.attentionWeight, b.attentionBias, c.width, c.width);
+        rowStages[prefix + "attentionProjection"] = projected;
         const residual1 = residual(hidden, projected);
+        rowStages[prefix + "residual1"] = residual1;
         const norm2 = layerNorm(residual1, b.ln2Gamma, b.ln2Beta);
+        rowStages[prefix + "layerNorm2"] = norm2;
         const up = linear(norm2, b.ffnUpWeight, b.ffnUpBias, c.width, c.hidden);
+        rowStages[prefix + "ffnUp"] = up;
         const activated = gelu(up);
+        rowStages[prefix + "gelu"] = activated;
         const down = linear(activated, b.ffnDownWeight, b.ffnDownBias, c.hidden, c.width);
+        rowStages[prefix + "ffnDown"] = down;
         hidden = residual(residual1, down);
-        rowStages["block" + layer + ".finalResidual"] = hidden;
+        rowStages[prefix + "finalResidual"] = hidden;
       }
       const finalNorm = layerNorm(hidden, fixture.finalGamma, fixture.finalBeta);
+      rowStages.finalNorm = finalNorm;
       // The output head is tied to tokenEmbedding, stored as [vocab, width], not [width, vocab].
       const logits = new Float32Array(c.vocab);
       for (let token = 0; token < c.vocab; token++) {
@@ -158,6 +169,7 @@
         for (let d = 0; d < c.width; d++) sum += finalNorm[d] * fixture.tokenEmbedding[token * c.width + d];
         logits[token] = sum;
       }
+      rowStages.logits = logits;
       let best = 0;
       for (let token = 1; token < c.vocab; token++) if (logits[token] > logits[best]) best = token;
       logitsByPosition.push(logits);
