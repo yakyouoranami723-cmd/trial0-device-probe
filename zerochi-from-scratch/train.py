@@ -1,0 +1,216 @@
+"""Train ZerochiGPT from random initialization on a plain UTF-8 text corpus."""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import time
+from pathlib import Path
+
+import torch
+
+from model import ModelConfig, ZerochiGPT
+from tokenizer import ByteBPETokenizer
+
+
+def read_documents(path: Path) -> list[str]:
+    if not path.is_file():
+        raise FileNotFoundError(f"Training corpus not found: {path}")
+    text = path.read_text(encoding="utf-8")
+    documents = [part.strip() for part in text.splitlines() if part.strip()]
+    if len(documents) < 2:
+        documents = [part.strip() for part in text.split("\n\n") if part.strip()]
+    if not documents:
+        raise ValueError("The corpus is empty")
+    return documents
+
+
+def encode_documents(tokenizer: ByteBPETokenizer, documents: list[str]) -> list[list[int]]:
+    bos_id = tokenizer.special_id("bos")
+    eos_id = tokenizer.special_id("eos")
+    return [[bos_id, *tokenizer.encode(document), eos_id] for document in documents]
+
+
+def make_stream(documents: list[list[int]]) -> torch.Tensor:
+    flattened = [token for document in documents for token in document]
+    return torch.tensor(flattened, dtype=torch.long)
+
+
+def get_batch(data: torch.Tensor, block_size: int, batch_size: int, device: torch.device):
+    if data.numel() <= block_size + 1:
+        raise ValueError(
+            f"Not enough tokens ({data.numel()}) for block_size={block_size}; "
+            "add more corpus text or lower block_size."
+        )
+    starts = torch.randint(0, data.numel() - block_size - 1, (batch_size,))
+    x = torch.stack([data[int(i) : int(i) + block_size] for i in starts])
+    y = torch.stack([data[int(i) + 1 : int(i) + block_size + 1] for i in starts])
+    return x.to(device), y.to(device)
+
+
+@torch.no_grad()
+def estimate_loss(
+    model: ZerochiGPT,
+    train_data: torch.Tensor,
+    val_data: torch.Tensor,
+    block_size: int,
+    batch_size: int,
+    device: torch.device,
+    eval_batches: int = 8,
+) -> dict[str, float]:
+    model.eval()
+    results: dict[str, float] = {}
+    for name, data in (("train", train_data), ("val", val_data)):
+        losses = []
+        for _ in range(eval_batches):
+            x, y = get_batch(data, block_size, batch_size, device)
+            _, loss = model(x, y)
+            if loss is not None:
+                losses.append(float(loss.item()))
+        results[name] = sum(losses) / max(1, len(losses))
+    model.train()
+    return results
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Train a small Zerochi language model from random weights.")
+    parser.add_argument("--data", default="data/smoke_test.txt")
+    parser.add_argument("--out", default="runs/smoke")
+    parser.add_argument("--vocab-size", type=int, default=384)
+    parser.add_argument("--block-size", type=int, default=64)
+    parser.add_argument("--n-layer", type=int, default=2)
+    parser.add_argument("--n-head", type=int, default=4)
+    parser.add_argument("--n-embd", type=int, default=96)
+    parser.add_argument("--dropout", type=float, default=0.1)
+    parser.add_argument("--steps", type=int, default=100)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--weight-decay", type=float, default=0.01)
+    parser.add_argument("--eval-interval", type=int, default=20)
+    parser.add_argument("--seed", type=int, default=20261220)
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    args = parser.parse_args()
+
+    if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1:
+        parser.error("steps, batch-size, and eval-interval must be positive")
+
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+
+    if args.device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA was requested but is not available in this runtime")
+    device = torch.device(
+        "cuda" if args.device == "cuda" or (args.device == "auto" and torch.cuda.is_available()) else "cpu"
+    )
+    print(f"Device: {device}")
+    print("Pretrained weights: NONE (all model weights are randomly initialized)")
+
+    data_path = Path(args.data)
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    documents = read_documents(data_path)
+    tokenizer_path = out_dir / "tokenizer.json"
+    if tokenizer_path.exists():
+        print(f"Loading this run's tokenizer: {tokenizer_path}")
+        tokenizer = ByteBPETokenizer.load(tokenizer_path)
+    else:
+        print(f"Training byte-BPE tokenizer from {len(documents)} text lines...")
+        tokenizer = ByteBPETokenizer.train(documents, vocab_size=args.vocab_size)
+        tokenizer.save(tokenizer_path)
+    print(f"Tokenizer vocabulary: {tokenizer.vocab_size}")
+
+    encoded_docs = encode_documents(tokenizer, documents)
+    if len(encoded_docs) >= 4:
+        split_at = max(1, min(len(encoded_docs) - 1, int(len(encoded_docs) * 0.9)))
+        train_docs, val_docs = encoded_docs[:split_at], encoded_docs[split_at:]
+        train_data, val_data = make_stream(train_docs), make_stream(val_docs)
+    else:
+        all_data = make_stream(encoded_docs)
+        split_at = int(all_data.numel() * 0.9)
+        train_data, val_data = all_data[:split_at], all_data[split_at:]
+        if val_data.numel() <= args.block_size + 1:
+            val_data = train_data
+    if train_data.numel() <= args.block_size + 1:
+        raise ValueError("Training corpus is too short for this block size")
+
+    config = ModelConfig(
+        vocab_size=tokenizer.vocab_size,
+        block_size=args.block_size,
+        n_layer=args.n_layer,
+        n_head=args.n_head,
+        n_embd=args.n_embd,
+        dropout=args.dropout,
+    )
+    config.validate()
+    model = ZerochiGPT(config).to(device)
+    print(f"Parameters: {model.count_parameters():,}")
+    print(f"Train tokens: {train_data.numel():,} | Validation tokens: {val_data.numel():,}")
+
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=args.learning_rate,
+        weight_decay=args.weight_decay,
+        betas=(0.9, 0.95),
+    )
+    best_val = float("inf")
+    started = time.time()
+    history = []
+
+    for step in range(1, args.steps + 1):
+        model.train()
+        x, y = get_batch(train_data, args.block_size, args.batch_size, device)
+        _, loss = model(x, y)
+        if loss is None or not torch.isfinite(loss):
+            raise RuntimeError(f"Non-finite training loss at step {step}")
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        optimizer.step()
+
+        if step == 1 or step % args.eval_interval == 0 or step == args.steps:
+            metrics = estimate_loss(
+                model, train_data, val_data, args.block_size, args.batch_size, device
+            )
+            elapsed = time.time() - started
+            record = {"step": step, **metrics, "elapsed_seconds": round(elapsed, 2)}
+            history.append(record)
+            print(
+                f"step {step:4d}/{args.steps} | "
+                f"train loss {metrics['train']:.4f} | "
+                f"val loss {metrics['val']:.4f} | "
+                f"{elapsed:.1f}s"
+            )
+            checkpoint = {
+                "model_state": model.state_dict(),
+                "model_config": model.config_dict(),
+                "step": step,
+                "train_loss": metrics["train"],
+                "val_loss": metrics["val"],
+                "training": {
+                    "seed": args.seed,
+                    "data_file": str(data_path),
+                    "data_documents": len(documents),
+                    "pretrained_weights": False,
+                    "optimizer": "AdamW",
+                },
+            }
+            torch.save(checkpoint, out_dir / "latest.pt")
+            if metrics["val"] < best_val:
+                best_val = metrics["val"]
+                torch.save(checkpoint, out_dir / "best.pt")
+
+    (out_dir / "training_history.json").write_text(
+        json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (out_dir / "run_config.json").write_text(
+        json.dumps(vars(args), ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print(f"Finished. Best validation loss: {best_val:.4f}")
+    print(f"Checkpoint: {out_dir / 'best.pt'}")
+
+
+if __name__ == "__main__":
+    main()
