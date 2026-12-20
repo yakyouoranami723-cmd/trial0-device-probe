@@ -35,9 +35,16 @@ test("incremental CPU K/V cache logits match fresh full-prefix decoder at every 
   for (let position = 0; position < fixture.config.sequence; position++) {
     fixture.config.sequence = position + 1;
     const full = Base.runCpuReference(fixture);
+    for (const [stage, actual] of Object.entries(cached.stageRows[position])) {
+      const fullStage = full.stages[stage];
+      const rowWidth = fullStage.length / fixture.config.sequence;
+      const expectedStage = fullStage.slice(position * rowWidth, (position + 1) * rowWidth);
+      const stageCheck = KV.compareArrays(actual, expectedStage, 1e-5, 1e-5);
+      assert.equal(stageCheck.passed, true, "position " + position + " stage " + stage + ": " + JSON.stringify(stageCheck));
+    }
     const expected = full.logits.slice(position * fixture.config.vocab, (position + 1) * fixture.config.vocab);
     const compared = KV.compareArrays(cached.logitsByPosition[position], expected, 1e-5, 1e-5);
-    assert.equal(compared.passed, true, "position " + position + ": " + JSON.stringify(compared));
+    assert.equal(compared.passed, true, "position " + position + " logits: " + JSON.stringify(compared));
     assert.equal(cached.nextTokenIds[position], full.nextTokenIds[position]);
   }
 });
