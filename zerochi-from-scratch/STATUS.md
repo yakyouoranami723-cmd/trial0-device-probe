@@ -116,4 +116,4 @@ Added and integrated:
 
 Scope limits remain explicit: this is still deterministic JavaScript, not open-domain language understanding or a trained chat model. The policy evaluator does not activate network, storage, external-write or Overdrive capabilities. Recent turns and session notes remain in-memory only. No production PWA, main branch, Trial Zero encrypted vault or Home Screen identity was changed.
 
-Awaiting the GitHub Actions result for the new v0.2 regression suite and a new iPhone browser test.
+GitHub Actions run 31 passed on commit 1b5170c81684c3b27b0bde54a2e0a99d1ba51668 (2026-12-20): mobile Worker syntax, embedded browser script syntax, specification/dialogue engine syntax, the expanded Japanese conversation and policy regression tests, Python reference compilation and byte-BPE tokenizer smoke test all succeeded. A new iPhone browser test is still required; CI is not device validation.
