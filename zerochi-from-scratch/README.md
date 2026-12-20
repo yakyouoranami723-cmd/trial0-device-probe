@@ -138,3 +138,10 @@ python finetune.py \
 ~~~
 
 Do not pass the test split to the training script. The current corpus register is data/CORPUS-RESEARCH.md; no external corpus has been downloaded or incorporated into model weights yet.
+
+
+## iPhone WebGPU diagnostic page
+
+The standalone page zerochi-mobile-lab/webgpu-compute-test.html is a single-file Safari diagnostic. It renders its status and UI independently of GPU availability and runs a small WGSL matrix multiply directly on the main thread. This intentionally avoids requiring a separate Worker file for the first GPU compute check. The separate webgpu-probe-worker.js is retained for a later dedicated-worker comparison.
+
+For browser preview, use an HTML-capable static host that sends a text/html MIME type. GitHub's raw file endpoint may serve HTML as text/plain, which displays source instead of rendering the page. The repo's HTML source itself should not be opened as a raw text URL when testing Safari.
