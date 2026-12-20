@@ -386,3 +386,21 @@ The actual iPhone run is the next user-side gate. Open the immutable page URL fo
 GitHub Actions run #152 (ID 50625022152) completed successfully on 2026-12-20 for commit 5ff5f71fdfbe50bca515650c0b29d5e43fe7e5ee. It passed JavaScript syntax checks (including the new GPU module and test page inline script), the new decoder CPU reference/causality tests, existing conversation and tokenizer tests, Python compilation, the Python regression suite, and tokenizer smoke test. It did not compile/execute WebGPU shaders in iPhone Safari; the target-device run remains outstanding.
 
 The branch head after documentation updates is e204a53f74b0ba7dd60fc6637817c051f5b92440. Comparing it with main reports 186 commits ahead, zero behind; the 49 reported project files are additions on the isolated branch. Nothing has been merged into main or deployed to the production Trial Zero PWA.
+
+
+## Actual iPhone result: full two-block decoder forward and logits passed (2026-12-20)
+
+User-run report timestamp: 2026-12-20T12:33:36.170Z. Device: iPhone / iOS 18_7 / Safari 26.6, secure Safari tab, not standalone PWA; hardwareConcurrency=4. Apple WebGPU adapter. The page was served from the separate rawcdn.githack preview origin. No private conversations, trained model files or production Trial Zero storage were accessed.
+
+The complete two-layer decoder-only Transformer forward passed on the iPhone GPU:
+- Shape: sequence 16, width 96, heads 4, head dimension 24, FFN hidden 384, vocabulary 384, two layers, max sequence 64.
+- 23/23 checkpoints passed: token+position embedding; ten internal outputs for each of two blocks; final LayerNorm; tied-output vocabulary logits.
+- Every stage had zero mismatches against the independent CPU reference.
+- Final logits had max absolute error 2.08616e-7.
+- Greedy token ID parity was exact at all 16 positions: tokenIdMismatches=0; CPU and GPU next-token ID arrays were identical.
+- Timings: CPU reference 14 ms, pipeline setup 164 ms, submitted GPU dispatch wall 6 ms, readback 3 ms.
+- Created device limits: maxBufferSize 256 MiB, maxStorageBufferBindingSize 128 MiB, maxComputeInvocationsPerWorkgroup 256.
+
+Interpretation: the iPhone preview context has now executed a full two-block synthetic decoder forward from token IDs through the vocabulary logits and selected the same greedy next-token IDs as the CPU reference. This is an important architecture/compute milestone. It does not establish trained-model quality, imported checkpoint compatibility, incremental/KV-cache generation, backpropagation, Adam, sustained thermal/battery behavior, PWA-origin compatibility, or useful Japanese dialogue. All weights and input tokens were synthetic.
+
+Next gate: incremental token-by-token decoding with per-layer Key/Value caches, compared at each step against a fresh full-prefix CPU forward reference. Use a prompt plus short greedy continuation so generated GPU token IDs become subsequent inputs. Only after cache parity passes should longer context/performance and full training/optimizer integration be attempted.
