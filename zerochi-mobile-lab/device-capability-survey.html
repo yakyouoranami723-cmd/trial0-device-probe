@@ -53,7 +53,7 @@ footer{color:#8ba6ae;font-size:11px;padding:12px 2px}
 </section>
 <footer>Zerochi isolated experiment · No production PWA files, identities, memories, keys, or model cache are accessed.</footer>
 </main>
-<script src="./tokenizer.js" defer></script>
+<!-- tokenizer.js is loaded on demand after the Run button is pressed. -->
 <script>
 "use strict";
 
@@ -392,9 +392,29 @@ async function runWorkerGpu(){
     worker.postMessage({type:"run",environment:envSnapshot()});
   });
 }
+async function loadTokenizerModule(){
+  if(typeof window.ZerochiByteBPETokenizer==="function")return window.ZerochiByteBPETokenizer;
+  return await new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src=new URL("./tokenizer.js",document.baseURI).href;
+    let settled=false;
+    const finish=(error)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      if(error){script.remove();reject(error);return;}
+      const Tokenizer=window.ZerochiByteBPETokenizer;
+      if(typeof Tokenizer!=="function"){reject(new Error("tokenizer.js loaded but did not register its browser module"));return;}
+      resolve(Tokenizer);
+    };
+    const timer=setTimeout(()=>finish(new Error("tokenizer.js load timed out after 12000ms")),12000);
+    script.onload=()=>finish(null);
+    script.onerror=()=>finish(new Error("tokenizer.js could not be loaded from the preview origin"));
+    document.head.appendChild(script);
+  });
+}
 async function runTokenizerBenchmark(){
-  const Tokenizer=window.ZerochiByteBPETokenizer;
-  if(typeof Tokenizer!=="function")throw new Error("Browser Byte-BPE module did not load");
+  const Tokenizer=await loadTokenizerModule();
   const samples=[
     "こんにちは。今日は何を話そうか？",
     "私はゼロちの製作者です。今の君の状態を教えて。",
